@@ -5,6 +5,9 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QScreen>
+#include <QSettings>
+#include <QStandardPaths>
 #include <KWindowEffects>
 
 class Systeme : public QObject {
@@ -29,7 +32,17 @@ Q_SIGNALS:
     void fini(const QString &id, int code, const QString &sortie);
 };
 
+// Taille du texte choisie dans « Confort » (ou les réglages de KDE), par rapport aux 10 points d'origine : toute l'appli grandit d'autant.
+static double agrandissement() {
+    if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) return 1;
+    const QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals"), QSettings::IniFormat);
+    const double points = s.value(QStringLiteral("font")).toStringList().value(1).toDouble();
+    return points > 10 ? qMin(points / 10, 1.4) : 1;
+}
+
 int main(int argc, char **argv) {
+    const double agrandi = agrandissement();
+    if (agrandi > 1) qputenv("QT_SCALE_FACTOR", QByteArray::number(agrandi));
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("tippos-" TIPPOS_NOM));
     QApplication::setDesktopFileName(QStringLiteral("org.tippos." TIPPOS_NOM));
@@ -39,6 +52,11 @@ int main(int argc, char **argv) {
     QQmlApplicationEngine moteur;
     moteur.rootContext()->setContextProperty(QStringLiteral("Systeme"), &systeme);
     moteur.load(QUrl(QStringLiteral("qrc:/Main.qml")));
-    return moteur.rootObjects().isEmpty() ? 1 : app.exec();
+    if (moteur.rootObjects().isEmpty()) return 1;
+    if (auto *f = qobject_cast<QQuickWindow *>(moteur.rootObjects().first()); f && f->screen()) {      // agrandie, la fenêtre doit quand même tenir dans l'écran
+        const QSize place = f->screen()->availableGeometry().size() - QSize(40, 70);
+        if (agrandi > 1 && (f->width() > place.width() || f->height() > place.height())) { f->setMinimumSize(f->minimumSize().boundedTo(place)); f->resize(f->size().boundedTo(place)); }
+    }
+    return app.exec();
 }
 #include "main.moc"

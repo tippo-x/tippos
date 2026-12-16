@@ -23,14 +23,16 @@ if os.path.exists(p):
         if l.startswith("["): cur = l[1:-1]; ordre.append(cur); d.setdefault(cur, {})
         elif "=" in l: x, y = l.split("=", 1); d[cur][x] = y
 gr = "][".join(g)
-if sup: d.get(gr, {}).pop(k, None)
+if sup:
+    d.setdefault(gr, {}).pop(k, None); gr in ordre or ordre.append(gr); d[gr][k + "[$d]"] = None      # comme le vrai kwriteconfig6 quand le système a un défaut
 else:
     if gr not in d: d[gr] = {}; ordre.append(gr)
     d[gr][k] = val
-open(p, "w", encoding="utf-8").write("".join("[%s]\\n%s\\n" % (n, "".join("%s=%s\\n" % kv for kv in d[n].items())) for n in dict.fromkeys(ordre) if d[n]))
+open(p, "w", encoding="utf-8").write("".join("[%s]\\n%s\\n" % (n, "".join(x + "\\n" if y is None else "%s=%s\\n" % (x, y) for x, y in d[n].items())) for n in dict.fromkeys(ordre) if d[n]))
 ''',
 "qdbus-qt6": 'import os, sys\nopen(os.environ["LOG"], "a").write("qdbus " + " ".join(sys.argv[1:]) + "\\n")\n',
 "dbus-send": 'import os, sys\nopen(os.environ["LOG"], "a").write("dbus-send " + " ".join(sys.argv[1:]) + "\\n")\n',
+"systemctl": 'import os, sys\nopen(os.environ["LOG"], "a").write("systemctl " + " ".join(sys.argv[1:]) + "\\n")\n',
 "fc-list": 'import os\nprint("Inter\\nNoto Sans")\nif os.environ.get("POLICES_LISIBLES"): print("Atkinson Hyperlegible Next,Atkinson Hyperlegible Next Medium\\nOpenDyslexic")\n',
 "pgrep": 'import os, sys\nsys.exit(0 if os.path.exists(os.environ["ORCA_ACTIF"]) else 1)\n',
 "orca": 'import os, sys\nopen(os.environ["LOG"], "a").write("orca " + " ".join(sys.argv[1:]) + "\\n")\nif sys.argv[1:] == ["--quit"]:\n    os.path.exists(os.environ["ORCA_ACTIF"]) and os.remove(os.environ["ORCA_ACTIF"])\nelse: open(os.environ["ORCA_ACTIF"], "w").close()\n',
@@ -45,7 +47,7 @@ def ini(chemin):
     for l in open(chemin, encoding="utf-8").read().splitlines():
         if l.startswith("["): g = l[1:-1]; d.setdefault(g, {})
         elif "=" in l: k, v = l.split("=", 1); d[g][k] = v
-    return d
+    return {g: v for g, v in d.items() if v}      # un groupe vide ne change rien
 
 with tempfile.TemporaryDirectory() as tmp:
     home, cfg, sysd, etat_d, bin_d = (os.path.join(tmp, x) for x in ("home", "home/.config", "sys", "home/.local/state", "bin"))

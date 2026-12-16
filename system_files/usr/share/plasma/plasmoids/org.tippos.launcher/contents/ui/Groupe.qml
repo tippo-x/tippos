@@ -40,6 +40,7 @@ Column {
             id: rang
             required property int index
             required property var model
+            visible: active      // une ligne sautée ne doit pas laisser de trou
             active: g.meilleur ? index === 0 : (index >= (g.sauter ? 1 : 0) && index < g.cap)
             width: g.width
             sourceComponent: Ligne {
@@ -68,6 +69,7 @@ Column {
             id: rangL
             required property int index
             required property var modelData
+            visible: active
             active: g.meilleur ? index === 0 : index >= (g.sauter ? 1 : 0)
             width: g.width
             sourceComponent: Ligne {

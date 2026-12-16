@@ -81,12 +81,33 @@ def sauver_etat(e):
     with open(tmp, "w", encoding="utf-8") as f: json.dump(e, f, ensure_ascii=False, indent=1)
     os.replace(tmp, chemin)
 
+def poser(fichier, groupe, cle, v):
+    cmd = ["kwriteconfig6", "--file", fichier, "--group", groupe, "--key", cle, "--notify"]
+    code, _ = lancer(cmd + ["--delete", "x"] if v is None else cmd + [v])
+    if v is None and code == 0: demasquer(fichier, groupe, cle)
+    return code
+
+def demasquer(fichier, groupe, cle):
+    """Quand le système fournit une valeur par défaut, kwriteconfig6 --delete laisse « clé[$d] », qui cache aussi ce défaut : on retire cette ligne."""
+    p = os.path.join(dossier_config(), fichier); dedans = False; garde = []
+    try: lignes = open(p, encoding="utf-8").read().splitlines(True)
+    except OSError: return
+    for l in lignes:
+        if l.startswith("["): dedans = l.strip() == f"[{groupe}]"
+        if not (dedans and re.match(re.escape(cle) + r"\[\$[a-z]*d[a-z]*\]", l)): garde.append(l)
+    if garde != lignes:
+        with open(p + ".tippos", "w", encoding="utf-8") as o: o.writelines(garde)
+        shutil.copymode(p, p + ".tippos"); os.replace(p + ".tippos", p)
+
+def relancer_bureau():
+    """La barre, le Dock et le menu ne relisent la taille du texte qu'à leur démarrage."""
+    if lancer(["systemctl", "--user", "is-active", "--quiet", "plasma-plasmashell.service"])[0] == 0: lancer(["systemctl", "--user", "restart", "--no-block", "plasma-plasmashell.service"])
+
 def ecrire(e, fichier, groupe, cle, v):
     """Écrit une clé (v = None pour la supprimer) après avoir noté sa valeur d'origine, une seule fois."""
     nom = f"{fichier}|{groupe}|{cle}"
     if nom not in e["cles"]: e["cles"][nom] = valeur_utilisateur(fichier, groupe, cle); sauver_etat(e)
-    cmd = ["kwriteconfig6", "--file", fichier, "--group", groupe, "--key", cle, "--notify"]
-    code, _ = lancer(cmd + ["--delete", "x"] if v is None else cmd + [v])
+    code = poser(fichier, groupe, cle, v)
     if code != 0: raise Echec(f"kwriteconfig6 a échoué ({code}) pour {nom}")
 
 # ---------- lecture de l'état ----------
@@ -161,7 +182,7 @@ def regler(nom, v):
         bases = e.setdefault("bases", {})
         for g, cle in POLICES: bases.setdefault(cle, valeur("kdeglobals", g, cle) or DEFAUT_POLICE[cle])
         for g, cle in POLICES: ecrire(e, "kdeglobals", g, cle, police_voulue(bases[cle], texte, police))
-        signal("/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts")
+        signal("/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts"); relancer_bureau()
         c["texte"], c["police"] = texte, police
     elif nom == "curseur":
         ecrire(e, "kcminputrc", "Mouse", "cursorSize", str(CURSEUR[v]))
@@ -187,17 +208,16 @@ def regler(nom, v):
     sauver_etat(e)
 
 def defaut():
-    e = charger_etat(); erreurs = 0
+    e = charger_etat(); erreurs = 0; texte_change = any(n.startswith("kdeglobals|") and "ont" in n.split("|")[2] for n in e["cles"])
     for nomc, v in e["cles"].items():
         fichier, groupe, cle = nomc.split("|")
-        cmd = ["kwriteconfig6", "--file", fichier, "--group", groupe, "--key", cle, "--notify"]
-        code, _ = lancer(cmd + ["--delete", "x"] if v is None else cmd + [v])
-        erreurs += code != 0
+        erreurs += poser(fichier, groupe, cle, v) != 0
     if erreurs: raise Echec("certaines valeurs d'origine n'ont pas pu être remises")
     signal("/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts")
     signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", 5, 0)
     signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", 3, 0)
     preciser_effets()
+    if texte_change: relancer_bureau()
     if e.get("lecteur_avant") is False and orca_actif(): lancer(["orca", "--quit"])
     try: os.remove(fichier_etat())
     except OSError: pass

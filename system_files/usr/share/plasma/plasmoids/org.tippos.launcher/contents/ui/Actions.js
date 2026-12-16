@@ -12,7 +12,7 @@ var ACTIONS = [
       mots: "lock|lock screen|verrouiller|verrouillage|ecran de verrouillage|ロック|画面ロック" },
     { id: "deconnexion", icone: "system-log-out-symbolic", t: ["Sign out", "Se déconnecter", "サインアウト"],
       mots: "sign out|log out|logout|deconnexion|deconnecter|ログアウト|サインアウト" },
-    { id: "capture", icone: "applets-screenshots-symbolic", t: ["Take a screenshot", "Capture d’écran", "スクリーンショット"],
+    { id: "capture", icone: "camera-photo-symbolic", t: ["Take a screenshot", "Capture d’écran", "スクリーンショット"],
       mots: "screenshot|screen shot|capture|capture d'ecran|capturer|copie d'ecran|スクリーンショット|画面キャプチャ|キャプチャ" },
     { id: "sombre", icone: "weather-clear-night-symbolic", t: ["Dark mode", "Mode sombre", "ダークモード"],
       mots: "dark|dark mode|night|mode sombre|sombre|theme sombre|nuit|ダーク|ダークモード|夜" },
