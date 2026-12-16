@@ -6,7 +6,7 @@ import QtQuick.Controls.impl
 ApplicationWindow {
     id: f
     visible: true
-    width: 700; height: 780; minimumWidth: 560; minimumHeight: 560
+    width: 700; height: 960; minimumWidth: 560; minimumHeight: 560
     title: t("Games", "Jeux", "ゲーム")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window })
@@ -90,7 +90,7 @@ ApplicationWindow {
         readonly property bool pris: f.en_cours !== ""
         readonly property string msg: f.messages[cle] ?? ""
         pal: f.pal
-        Layout.fillWidth: true; Layout.preferredWidth: 1
+        Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1
         implicitHeight: col.implicitHeight + 36
         border.color: ici ? "#3ddc97" : Qt.alpha(f.pal.texte, .10)
         ColumnLayout { id: col; anchors { fill: parent; margins: 18 } spacing: 8
@@ -115,11 +115,12 @@ ApplicationWindow {
         implicitHeight: 6
         clip: true
         Rectangle { anchors.fill: parent; radius: 3; color: Qt.alpha(f.pal.texte, .12) }
-        Rectangle { id: rempli; radius: 3; color: f.pal.accent; height: parent.height
+        property real va: 0
+        SequentialAnimation on va { running: parent.indeterminate; loops: Animation.Infinite
+            NumberAnimation { from: 0; to: 1; duration: 1100 } NumberAnimation { to: 0; duration: 1100 } }
+        Rectangle { radius: 3; color: f.pal.accent; height: parent.height
             width: parent.indeterminate ? parent.width * .3 : parent.width * parent.value
-            SequentialAnimation on x { running: parent.parent.indeterminate; loops: Animation.Infinite
-                NumberAnimation { from: 0; to: rempli.parent.width * .7; duration: 1100 } NumberAnimation { to: 0; duration: 1100 } }
-        }
+            x: parent.indeterminate ? parent.va * parent.width * .7 : 0 }
     }
 
     ScrollView {
@@ -134,7 +135,7 @@ ApplicationWindow {
             Doux { text: f.t("Pick your store, click Install, and play. Nothing is installed until you ask.", "Choisis ta boutique, clique sur Installer, et joue. Rien n'est installé tant que tu ne le demandes pas.", "ストアを選んで「インストール」を押すだけ。あなたが選ぶまで何もインストールされません。") }
 
             Etiquette { text: f.t("Stores", "Boutiques", "ストア") }
-            GridLayout { columns: f.width > 640 ? 2 : 1; columnSpacing: 14; rowSpacing: 14; Layout.fillWidth: true
+            GridLayout { uniformCellHeights: true; columns: f.width > 640 ? 2 : 1; columnSpacing: 14; rowSpacing: 14; Layout.fillWidth: true
                 Boutique { cle: "steam"; nom: "Steam"; detail: f.t("Your Steam library and the Steam store.", "Ta bibliothèque Steam et la boutique Steam.", "Steam のライブラリとストア。") }
                 Boutique { cle: "epic"; nom: "Epic Games"; detail: f.t("Your Epic Games library, through the Heroic app.", "Ta bibliothèque Epic Games, grâce à l'appli Heroic.", "Heroic アプリで Epic Games のライブラリを使えます。") }
                 Boutique { cle: "gog"; nom: "GOG"; detail: f.t("Your GOG library, through the Heroic app.", "Ta bibliothèque GOG, grâce à l'appli Heroic.", "Heroic アプリで GOG のライブラリを使えます。") }
