@@ -42,7 +42,7 @@ systemctl disable mdmonitor.service raid-check.timer NetworkManager-wait-online.
 
 ### 2. AJOUTS ###############################################################
 cp /ctx/repos/tippos-build.repo /etc/yum.repos.d/
-$DNF install rsms-inter-fonts google-carlito-fonts google-crosextra-caladea-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse NetworkManager-l2tp unrar-free tesseract tesseract-langpack-fra tesseract-langpack-eng tesseract-langpack-jpn tesseract-langpack-jpn_vert python3-pillow wl-clipboard
+$DNF install rsms-inter-fonts atkinson-hyperlegible-next-fonts google-carlito-fonts google-crosextra-caladea-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse NetworkManager-l2tp unrar-free tesseract tesseract-langpack-fra tesseract-langpack-eng tesseract-langpack-jpn tesseract-langpack-jpn_vert python3-pillow wl-clipboard
 # Mozc (japonais) : ses outils Qt5 entraîneraient 70 paquets Qt5/KF5 ; on ne prend que la base Qt5.
 mkdir -p /tmp/mozc && dnf5 -y download --arch=x86_64 --arch=noarch --destdir=/tmp/mozc fcitx5-mozc qt5-qtbase qt5-qtbase-common qt5-qtbase-gui
 rpm -Uvh --nodeps --oldpackage /tmp/mozc/*.rpm
