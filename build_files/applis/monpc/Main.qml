@@ -363,12 +363,12 @@ ApplicationWindow {
             Etiquette { visible: f.onglet === 0 && f.resume !== null; text: f.t("Your machine", "Ta machine", "あなたのPC") }
             GridLayout { visible: f.onglet === 0 && f.resume !== null; columns: f.width > 640 ? 2 : 1; columnSpacing: 14; rowSpacing: 14; Layout.fillWidth: true
                 Fait { titre: f.t("Processor", "Processeur", "プロセッサー"); lignes: f.resume ? [f.resume.cpu.nom, f.t("%1 cores, %2 threads", "%1 cœurs, %2 threads", "%1 コア、%2 スレッド").replace("%1", f.resume.cpu.coeurs).replace("%2", f.resume.cpu.threads)] : [] }
-                Fait { titre: f.t("Memory", "Mémoire", "メモリ"); lignes: f.resume ? [f.resume.memoire_go + " GB"] : [] }
+                Fait { titre: f.t("Memory", "Mémoire", "メモリ"); lignes: f.resume ? [f.resume.memoire_go + f.t(" GB", " Go", " GB")] : [] }
                 Fait { titre: f.t("Graphics", "Graphique", "グラフィック")
                     lignes: { const r = []; if (f.resume) for (const g of f.resume.gpus) { r.push(g.nom || "?"); r.push(f.t("Driver in use: ", "Pilote utilisé : ", "使用中のドライバー: ") + (g.pilote || f.t("none", "aucun", "なし"))); } return r; } }
                 Fait { titre: f.t("Screen", "Écran", "画面"); lignes: f.resume && f.resume.ecrans.length ? f.resume.ecrans.map(e => e.resolution + " · " + e.hz + " Hz") : [f.t("Not detected", "Non détecté", "検出できません")] }
                 Fait { titre: f.t("Disks", "Disques", "ディスク")
-                    lignes: { const r = []; if (f.resume) { for (const d of f.resume.disques) r.push(d.nom + " · " + (d.go >= 1000 ? (d.go / 1000).toFixed(d.go % 1000 ? 1 : 0) + " TB" : d.go + " GB")); r.push(f.t("%1 GB free out of %2 GB", "%1 Go libres sur %2 Go", "%2 GB 中 %1 GB 空き").replace("%1", f.resume.espace.libre_go).replace("%2", f.resume.espace.total_go)); } return r; } }
+                    lignes: { const r = []; if (f.resume) { for (const d of f.resume.disques) r.push(d.nom + " · " + (d.go >= 1000 ? (d.go / 1000).toFixed(d.go % 1000 ? 1 : 0) + f.t(" TB", " To", " TB") : d.go + f.t(" GB", " Go", " GB"))); r.push(f.t("%1 GB free out of %2 GB", "%1 Go libres sur %2 Go", "%2 GB 中 %1 GB 空き").replace("%1", f.resume.espace.libre_go).replace("%2", f.resume.espace.total_go)); } return r; } }
                 Fait { titre: "TippOS"; lignes: f.resume ? ["TippOS " + f.resume.tippos, f.t("Linux kernel ", "Noyau Linux ", "Linux カーネル ") + f.resume.noyau].concat(f.resume.virtuel ? [f.t("Virtual machine", "Machine virtuelle", "仮想マシン")] : []) : [] }
             }
 
