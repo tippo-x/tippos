@@ -20,7 +20,7 @@ Item {
     onModeChanged: {
         if (mode !== "off" && !voileObj) voileObj = voileComp.createObject(null);
         else if (mode === "off" && voileObj) { voileObj.destroy(30); voileObj = null; }
-        console.info("tippos_ranger: mode=" + mode + " voile=" + (voileObj ? voileObj.visible : "aucun"));
+        racine.dire("tippos_ranger: mode=" + mode + " voile=" + (voileObj ? voileObj.visible : "aucun"));
     }
     property rect zone: Qt.rect(0, 0, 1, 1) // zone de travail réelle (sans barre ni Dock)
     property var cible: null               // fenêtre à placer en premier
@@ -29,7 +29,9 @@ Item {
     property var restantes: []             // fenêtres pas encore rangées
     property int courant: 0                // zone / carte au clavier
     readonly property bool clair: Qt.styleHints.colorScheme === Qt.Light
-    readonly property color verre: clair ? "#d9f4f4f8" : "#d91c1e24"
+    // Muet : le journal du système n'a pas à contenir le titre des fenêtres. Le test l'allume ([Script-tippos_ranger] bavard=true)
+    function dire(t) { if (KWin.readConfig("bavard", false)) console.info(t); }
+    readonly property color verre: clair ? "#f2f4f4f8" : "#f21c1e24"
     readonly property color encre: clair ? "#1b1d22" : "#f2f3f6"
     readonly property color doux: clair ? "#8a8d96" : "#9a9ea8"
     readonly property color accent: "#4f7cff"
@@ -102,7 +104,7 @@ Item {
         if (w.tile) w.tile = null;
         if (w.maximizable !== false) w.setMaximize(false, false);
         var fin = Qt.rect(r.x, r.y, r.width, r.height);
-        console.info("tippos_ranger: place '" + w.caption + "' -> " + Math.round(r.x) + "," + Math.round(r.y) + " " + Math.round(r.width) + "x" + Math.round(r.height));
+        racine.dire("tippos_ranger: place '" + w.caption + "' -> " + Math.round(r.x) + "," + Math.round(r.y) + " " + Math.round(r.width) + "x" + Math.round(r.height));
         var duree = dureeAnim;
         var dep = w.frameGeometry;
         travaux = travaux.filter(function (j) { return j.w !== w; });
@@ -133,7 +135,7 @@ Item {
             var a = Workspace.clientArea(Workspace.MaximizeArea, s, Workspace.currentDesktop);
             var g = w.frameGeometry, c = dans(g, a);
             if (c.x !== g.x || c.y !== g.y || c.width !== g.width || c.height !== g.height) w.frameGeometry = c;
-            console.info("tippos_ranger: geometrie '" + w.caption + "' " + Math.round(w.frameGeometry.x) + "," + Math.round(w.frameGeometry.y) + " " + Math.round(w.frameGeometry.width) + "x" + Math.round(w.frameGeometry.height));
+            racine.dire("tippos_ranger: geometrie '" + w.caption + "' " + Math.round(w.frameGeometry.x) + "," + Math.round(w.frameGeometry.y) + " " + Math.round(w.frameGeometry.width) + "x" + Math.round(w.frameGeometry.height));
         }
     }
     Timer {
@@ -240,8 +242,8 @@ Item {
         width: racine.sortie ? racine.sortie.geometry.width : 1
         height: racine.sortie ? racine.sortie.geometry.height : 1
         // origine de la zone de travail dans la fenêtre
-        onVisibleChanged: console.info("tippos_ranger: voile visible=" + visible + " " + x + "," + y + " " + width + "x" + height)
-        onActiveChanged: console.info("tippos_ranger: voile active=" + active)
+        onVisibleChanged: racine.dire("tippos_ranger: voile visible=" + visible + " " + x + "," + y + " " + width + "x" + height)
+        onActiveChanged: racine.dire("tippos_ranger: voile active=" + active)
         readonly property real ox: racine.zone.x - x
         readonly property real oy: racine.zone.y - y
 

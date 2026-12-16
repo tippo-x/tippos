@@ -8,7 +8,7 @@ export XDG_RUNTIME_DIR=/tmp/xdg; mkdir -p $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTI
 export QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="kwin_scripting*=true;js*=true;qml*=true" LIBGL_ALWAYS_SOFTWARE=1
 cp -r "$RACINE/system_files/usr/share/kwin/scripts/tippos_ranger" /usr/share/kwin/scripts/
 mkdir -p /root/.config
-printf "[Plugins]\ntippos_rangerEnabled=true\nglassEnabled=false\n[KDE]\nAnimationDurationFactor=0\n" > /root/.config/kwinrc
+printf "[Plugins]\ntippos_rangerEnabled=true\nglassEnabled=false\n[Script-tippos_ranger]\nbavard=true\n[KDE]\nAnimationDurationFactor=0\n" > /root/.config/kwinrc
 printf '[KDE]\nAnimationDurationFactor=0\n' > /root/.config/kdeglobals
 sleep 2
 kwin_wayland --virtual --no-lockscreen --width 1920 --height 1080 --socket essai > /tmp/kwin.log 2>&1 &
