@@ -42,7 +42,7 @@ jobs:
           Q
           mkdir -p /root/.config; printf '[Plugins]\nsondeEnabled=true\n' > /root/.config/kwinrc
           export XDG_RUNTIME_DIR=/tmp/xdg; mkdir -p $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR
-          export QT_LOGGING_RULES="kwin_scripting*=true;js*=true;qml*=true" 
+          export QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="kwin_scripting*=true;js*=true;qml*=true;default=true"
           cat > /tmp/go.sh <<'G'
           kwin_wayland --virtual --no-lockscreen --width 1920 --height 1080 --socket essai > /tmp/kwin.log 2>&1 &
           sleep 5
