@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TippOS, un Linux de bureau pour ton PC</title>
-<meta name="description" content="TippOS est un Linux de bureau gratuit : interface de verre, raccourcis familiers, jeux, japonais prêt à l'emploi, mises à jour automatiques.">
+<meta name="description" content="TippOS est un Linux de bureau gratuit : interface de verre, recherche dans le menu, jeux, aide hors ligne, japonais prêt à l'emploi, mises à jour avec retour en arrière.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef2ff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080a1a">
@@ -124,6 +124,20 @@ kbd { font: 600 .875rem/1 var(--police); display: inline-block; padding: 7px 10p
 .raccourcis div { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--trait); }
 .raccourcis dd { order: -1; }
 
+/* Nouveautés */
+.puces { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: clamp(28px, 4vw, 44px); }
+.puces a { padding: 9px 17px; border-radius: 999px; background: var(--verre); border: 1px solid var(--trait); color: var(--texte); text-decoration: none; font-size: .9375rem; font-weight: 600; line-height: 1.3; }
+.puces a:hover { background: var(--trait); }
+.nouveau .cote { scroll-margin-top: 64px; }
+.nouveau .cote h3 { font-size: clamp(1.25rem, 2.4vw, 1.625rem); }
+.nouveau .cote .raccourci { margin-bottom: 12px; display: block; }
+.cote .etroit { max-width: 440px; justify-self: center; width: 100%; }
+@media (min-width: 761px) { .cote.inverse > :first-child { order: 2; } }
+.duo { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 32px); align-items: end; margin-top: 28px; }
+.duo img { border-radius: 18px; box-shadow: var(--ombre); width: 100%; }
+.duo figcaption { margin-top: 10px; font-size: .9375rem; color: var(--doux); }
+.sans-bloc { margin-top: clamp(44px, 7vw, 80px); }
+
 /* Étapes */
 .etapes { list-style: none; padding: 0; counter-reset: e; display: grid; gap: 26px; }
 .etapes li { counter-increment: e; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 16px; align-content: start; }
@@ -150,12 +164,14 @@ footer { margin-top: clamp(80px, 11vw, 140px); padding-top: 28px; border-top: 1p
 footer p { max-width: 84ch; }
 
 @media (max-width: 760px) {
+  .duo { grid-template-columns: minmax(0, 1fr); }
   .scene { grid-template-columns: minmax(0, 1fr); }
   .scene figure + figure { width: 78%; justify-self: end; margin-top: -90px; }
   .cote { grid-template-columns: minmax(0, 1fr); }
   .liste > div { grid-template-columns: minmax(0, 1fr); }
   .langues a { padding: 8px 7px; }
 }
+@media (max-width: 440px) { .dock { gap: 2px; padding-inline: 6px; } .dock img { width: 40px; height: 40px; } }
 @media (max-width: 380px) { .rangee { grid-template-columns: 1.4fr 2.6fr 1.4fr 1.2fr; } .rangee > :is(:first-child, :last-child) { display: none; } .dock { gap: 1px; padding-inline: 6px; } .dock img { width: 42px; height: 42px; } .barre > div { gap: 7px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 </style>
@@ -180,9 +196,10 @@ footer p { max-width: 84ch; }
       <a class="bouton" href="https://github.com/tippo-x/tippos/releases/tag/iso"><span class="t" lang="fr">Télécharger TippOS</span><span class="t" lang="en">Download TippOS</span><span class="t" lang="ja">TippOS をダウンロード</span></a>
       <a href="#installer"><span class="t" lang="fr">Comment l'installer</span><span class="t" lang="en">How to install it</span><span class="t" lang="ja">インストール方法</span></a>
     </div>
-    <p class="note"><span class="t" lang="fr">Projet jeune, surtout essayé en machine virtuelle. <a href="#etat">Lis où il en est</a> avant de l'installer.</span><span class="t" lang="en">A young project, tested mostly in virtual machines. <a href="#etat">See where it stands</a> before you install it.</span><span class="t" lang="ja">まだ新しいプロジェクトで、主に仮想マシンで試しています。インストールの前に<a href="#etat">現在の状況</a>をご確認ください。</span></p>
+    <p class="note"><span class="t" lang="fr">Projet jeune, fait par une seule personne avec l'aide d'une IA, surtout essayé en machine virtuelle. <a href="#etat">Lis où il en est</a> avant de l'installer.</span><span class="t" lang="en">A young project, made by one person with the help of an AI, tested mostly in virtual machines. <a href="#etat">See where it stands</a> before you install it.</span><span class="t" lang="ja">まだ新しいプロジェクトです。1人の開発者が AI の力を借りて作っており、主に仮想マシンで試しています。インストールの前に<a href="#etat">現在の状況</a>をご確認ください。</span></p>
   </div>
   <img class="ecran" src="images/bureau.webp" width="1600" height="900" fetchpriority="high" alt="Le bureau TippOS : barre fine en haut, Dock flottant en bas, fenêtre de bienvenue au centre." data-alt="Le bureau TippOS : barre fine en haut, Dock flottant en bas, fenêtre de bienvenue au centre.||The TippOS desktop: slim bar at the top, floating Dock at the bottom, welcome window in the center.||TippOS のデスクトップ。上に細いバー、下に浮かぶドック、中央にようこそ画面。">
+  <nav class="puces" aria-label="Nouveautés, What's new, 新機能"><a href="#recherche"><span class="t" lang="fr">Recherche du menu</span><span class="t" lang="en">Menu search</span><span class="t" lang="ja">メニューの検索</span></a><a href="#jeux"><span class="t" lang="fr">Jeux</span><span class="t" lang="en">Games</span><span class="t" lang="ja">ゲーム</span></a><a href="#confort"><span class="t" lang="fr">Confort</span><span class="t" lang="en">Comfort</span><span class="t" lang="ja">見やすさ・聞きやすさ</span></a><a href="#aide"><span class="t" lang="fr">Aide hors ligne</span><span class="t" lang="en">Offline help</span><span class="t" lang="ja">オフラインのヘルプ</span></a><a href="#texte"><span class="t" lang="fr">Texte de l'écran</span><span class="t" lang="en">Text from the screen</span><span class="t" lang="ja">画面の文字をコピー</span></a><a href="#versions"><span class="t" lang="fr">Retour en arrière</span><span class="t" lang="en">Roll back</span><span class="t" lang="ja">元に戻せる更新</span></a><a href="#fonds"><span class="t" lang="fr">Fonds d'écran</span><span class="t" lang="en">Wallpapers</span><span class="t" lang="ja">壁紙</span></a></nav>
 </div>
 
 <section id="interface" class="cadre" data-nom="Interface||Interface||画面">
@@ -192,21 +209,72 @@ footer p { max-width: 84ch; }
   </div>
   <div class="scene">
     <picture><source srcset="images/fond-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/fond-clair.webp" width="1600" height="900" alt=""></picture>
-    <figure><img src="images/menu.webp" width="654" height="679" alt="Le menu Démarrer en thème clair : recherche, applis épinglées, toutes les applications." data-alt="Le menu Démarrer en thème clair : recherche, applis épinglées, toutes les applications.||The Start menu in the light theme: search, pinned apps, all apps.||ライトテーマのスタートメニュー。検索、ピン留めしたアプリ、すべてのアプリ。"></figure>
-    <figure><img src="images/controle.webp" width="389" height="347" alt="Le centre de contrôle en thème sombre : réseau, Bluetooth, mode sombre, luminosité, son." data-alt="Le centre de contrôle en thème sombre : réseau, Bluetooth, mode sombre, luminosité, son.||The control center in the dark theme: network, Bluetooth, dark mode, brightness, sound.||ダークテーマのコントロールセンター。ネットワーク、Bluetooth、ダークモード、明るさ、音量。"></figure>
+    <figure><img src="images/menu.webp" width="654" height="679" loading="lazy" decoding="async" alt="Le menu Démarrer en thème clair : recherche, applis épinglées, toutes les applications." data-alt="Le menu Démarrer en thème clair : recherche, applis épinglées, toutes les applications.||The Start menu in the light theme: search, pinned apps, all apps.||ライトテーマのスタートメニュー。検索、ピン留めしたアプリ、すべてのアプリ。"></figure>
+    <figure><img src="images/controle-centre.webp" width="770" height="560" loading="lazy" decoding="async" alt="Le centre de contrôle en thème sombre : réseau, Bluetooth, mode sombre, ne pas déranger, performances, luminosité, son." data-alt="Le centre de contrôle en thème sombre : réseau, Bluetooth, mode sombre, ne pas déranger, performances, luminosité, son.||The control center in the dark theme: network, Bluetooth, dark mode, do not disturb, performance, brightness, sound.||ダークテーマのコントロールセンター。ネットワーク、Bluetooth、ダークモード、おやすみモード、パフォーマンス、明るさ、音量。"></figure>
   </div>
   <div class="cote bloc">
-    <img src="images/dock.webp" width="668" height="190" alt="Le Dock de près : sous la souris, l'icône Fichiers est plus grande que les autres." data-alt="Le Dock de près : sous la souris, l'icône Fichiers est plus grande que les autres.||The Dock up close: under the pointer, the Files icon is larger than the others.||ドックの拡大図。マウスを重ねた「ファイル」のアイコンが、ほかより大きくなっている。">
+    <img src="images/dock.webp" width="668" height="190" loading="lazy" decoding="async" alt="Le Dock de près : sous la souris, l'icône Fichiers est plus grande que les autres." data-alt="Le Dock de près : sous la souris, l'icône Fichiers est plus grande que les autres.||The Dock up close: under the pointer, the Files icon is larger than the others.||ドックの拡大図。マウスを重ねた「ファイル」のアイコンが、ほかより大きくなっている。">
     <div>
       <h3><span class="t" lang="fr">Un Dock qui suit la souris</span><span class="t" lang="en">A Dock that follows the pointer</span><span class="t" lang="ja">マウスに合わせて動くドック</span></h3>
       <p class="doux"><span class="t" lang="fr">L'icône que tu vises grossit, ses voisines aussi, un peu. Elle rebondit quand l'appli s'ouvre. Si tu coupes les animations dans les Réglages, tout reste immobile.</span><span class="t" lang="en">The icon you point at grows, and its neighbors do too, slightly. It bounces when the app opens. Turn animations off in Settings and everything stays still.</span><span class="t" lang="ja">マウスを重ねたアイコンが大きくなり、両隣も少しだけ大きくなります。アプリを開くと、アイコンが弾みます。設定でアニメーションを切れば、動かなくなります。</span></p>
     </div>
   </div>
   <div class="points">
+    <div><h3><span class="t" lang="fr">Un centre de contrôle</span><span class="t" lang="en">A control center</span><span class="t" lang="ja">コントロールセンター</span></h3><p class="doux"><span class="t" lang="fr">Win + A l'ouvre : réseau, Bluetooth, mode sombre, ne pas déranger, éclairage nocturne, luminosité, son, capture d'écran, et un bouton Performances pour les jeux et les gros travaux.</span><span class="t" lang="en">Win + A opens it: network, Bluetooth, dark mode, do not disturb, night light, brightness, sound, screenshots, and a Performance button for games and heavy work.</span><span class="t" lang="ja">Win + A で開きます。ネットワーク、Bluetooth、ダークモード、通知を止める機能、夜間の画面色、明るさ、音量、スクリーンショット、そしてゲームや重い作業向けの「パフォーマンス」ボタンがあります。</span></p></div>
     <div><h3><span class="t" lang="fr">Clair, sombre, automatique</span><span class="t" lang="en">Light, dark, automatic</span><span class="t" lang="ja">ライト、ダーク、自動</span></h3><p class="doux"><span class="t" lang="fr">Tu choisis au premier démarrage. Tu changes quand tu veux dans les Réglages.</span><span class="t" lang="en">Pick one on first start. Change it any time in Settings.</span><span class="t" lang="ja">初回起動時に選べます。あとから設定でいつでも変更できます。</span></p></div>
     <div><h3><span class="t" lang="fr">Dock ou barre des tâches</span><span class="t" lang="en">Dock or taskbar</span><span class="t" lang="ja">ドックか、タスクバーか</span></h3><p class="doux"><span class="t" lang="fr">Tu préfères une seule barre en bas ? C'est un bouton dans l'assistant de bienvenue.</span><span class="t" lang="en">Prefer a single bar at the bottom? It is one button in the welcome assistant.</span><span class="t" lang="ja">下にバーが1本だけのほうがよければ、ようこそ画面のボタンで切り替えられます。</span></p></div>
     <div><h3><span class="t" lang="fr">La connexion à ton goût</span><span class="t" lang="en">Sign in your way</span><span class="t" lang="ja">サインイン方法を選べる</span></h3><p class="doux"><span class="t" lang="fr">Mot de passe, code PIN ou ouverture directe, dans « Options de connexion ». Le PIN sert seulement à ouvrir la session. Avec l'ouverture directe, toute personne qui allume le PC y entre.</span><span class="t" lang="en">Password, PIN or straight to the desktop, under “Sign-in options”. The PIN only opens your session. If you go straight to the desktop, anyone who turns on the PC gets in.</span><span class="t" lang="ja">「サインイン オプション」で、パスワード、PIN、入力なしから選べます。PIN が使えるのはサインインのときだけです。入力なしにすると、電源を入れた人は誰でも使えます。</span></p></div>
     <div><h3><span class="t" lang="fr">Sept applis au départ</span><span class="t" lang="en">Seven apps to start with</span><span class="t" lang="ja">最初のアプリは7つ</span></h3><p class="doux"><span class="t" lang="fr">Chrome, images, PDF, calculatrice, vidéo, programmes Windows et AppImage. Au premier lancement de Chrome, Google demande d'accepter ses conditions. Steam est déjà là. Le reste, Firefox compris, est dans la boutique.</span><span class="t" lang="en">Chrome, pictures, PDF, calculator, video, Windows programs and AppImage files. The first time Chrome opens, Google asks you to accept its terms. Steam is already there. The rest, Firefox included, is in the store.</span><span class="t" lang="ja">Chrome、画像、PDF、電卓、動画、Windows プログラム用、AppImage 用の7つです。Chrome の初回起動時には、Google の利用規約への同意が必要です。Steam は最初から入っています。Firefox など、ほかのアプリはストアにあります。</span></p></div>
+  </div>
+</section>
+
+<section id="nouveau" class="cadre nouveau" data-nom="Nouveautés||What's new||新機能">
+  <div class="entete">
+    <h2><span class="t" lang="fr">Nouveau dans les versions 1.3 et 1.4</span><span class="t" lang="en">New in versions 1.3 and 1.4</span><span class="t" lang="ja">バージョン 1.3 と 1.4 の新機能</span></h2>
+    <p class="doux"><span class="t" lang="fr">Des applis faites pour TippOS : elles s'ouvrent depuis le menu et parlent français, anglais et japonais. Elles ont surtout été essayées en machine virtuelle.</span><span class="t" lang="en">Apps made for TippOS: they open from the menu and speak English, French and Japanese. They have mostly been tried in a virtual machine.</span><span class="t" lang="ja">TippOS のために作ったアプリです。メニューから開けて、日本語・英語・フランス語で表示されます。主に仮想マシンで試しています。</span></p>
+  </div>
+  <div class="cote bloc" id="recherche">
+    <img src="images/recherche.webp" width="900" height="720" loading="lazy" decoding="async" alt="Le menu de TippOS pendant une recherche : le mot « son » donne le réglage Son, des applis, des réglages et des actions." data-alt="Le menu de TippOS pendant une recherche : le mot « son » donne le réglage Son, des applis, des réglages et des actions.||The TippOS menu during a search: the word “sound” brings up the Sound setting, apps, settings and actions.||検索中の TippOS のメニュー。「son」（音）と入力すると、サウンドの設定、アプリ、設定項目、操作が並ぶ。">
+    <div>
+      <h3><span class="t" lang="fr">Tape dans le menu, et ça répond</span><span class="t" lang="en">Type in the menu, and it answers</span><span class="t" lang="ja">メニューに入力すると、すぐに答えが出ます</span></h3>
+      <p class="doux"><span class="t" lang="fr">Appuie sur <kbd>Win</kbd> et écris. Le menu cherche tes applis, tes réglages et tes fichiers. Il sait aussi faire un calcul, convertir des unités, donner l'heure, éteindre, redémarrer ou passer en mode sombre. À défaut, il lance une recherche sur le web dans ton navigateur. Tout se fait au clavier, et les actions se trouvent aussi en japonais (再起動, スリープ).</span><span class="t" lang="en">Press <kbd>Win</kbd> and start typing. The menu looks through your apps, settings and files. It can also do a calculation, convert units, tell the time, shut down, restart or switch to dark mode. Failing that, it runs a web search in your browser. Everything works from the keyboard, and actions can be found in Japanese too (再起動, スリープ).</span><span class="t" lang="ja"><kbd>Win</kbd> キーを押して、そのまま入力してください。アプリ、設定、ファイルのほか、計算、単位の換算、時刻の表示、シャットダウン、再起動、ダークモードへの切り替えもできます。見つからないときは、ブラウザーでウェブ検索ができます。操作はすべてキーボードで行えて、操作の名前は日本語（再起動、スリープなど）でも探せます。</span></p>
+    </div>
+  </div>
+  <div class="cote bloc inverse" id="confort">
+    <img class="etroit" src="images/confort.webp" width="700" height="794" loading="lazy" decoding="async" alt="La fenêtre Confort : taille du texte, curseur de la souris et couleurs pour les daltoniens." data-alt="La fenêtre Confort : taille du texte, curseur de la souris et couleurs pour les daltoniens.||The Comfort window: text size, mouse pointer and colors for color blindness.||「見やすさ・聞きやすさ」の画面。文字の大きさ、マウスカーソル、色覚に配慮した色の設定。">
+    <div>
+      <h3><span class="t" lang="fr">Confort : voir, lire et entendre mieux</span><span class="t" lang="en">Comfort: see, read and hear better</span><span class="t" lang="ja">見やすさ・聞きやすさ：もっと快適に</span></h3>
+      <p class="doux"><span class="t" lang="fr">Une seule fenêtre pour adapter l'écran à toi : taille du texte (quatre niveaux), taille du curseur, couleurs pour les daltoniens, animations réduites, police plus facile à lire, loupe et lecteur d'écran. Chaque réglage s'applique tout de suite, et « Tout remettre comme avant » défait tout. Quelques applis demandent à être rouvertes pour suivre.</span><span class="t" lang="en">One window to adapt the screen to you: text size (four levels), pointer size, colors for color blindness, reduced animations, an easier-to-read font, a magnifier and a screen reader. Every change applies right away, and “Put everything back as before” undoes them all. A few apps need to be reopened to follow.</span><span class="t" lang="ja">ひとつの画面で、見え方を自分に合わせられます。文字の大きさ（4段階）、マウスカーソルの大きさ、色覚に配慮した色、アニメーションの軽減、読みやすいフォント、拡大鏡、スクリーンリーダー。変更はすぐに反映され、ボタンひとつでまとめて元に戻せます。反映にアプリの再起動が必要なものもあります。</span></p>
+    </div>
+  </div>
+  <div class="cote bloc" id="aide">
+    <img src="images/aide.webp" width="980" height="763" loading="lazy" decoding="async" alt="L'appli Aide : cinq gestes à essayer pour se sentir chez soi, avec une barre de recherche et trois onglets." data-alt="L'appli Aide : cinq gestes à essayer pour se sentir chez soi, avec une barre de recherche et trois onglets.||The Help app: five things to try to feel at home, with a search bar and three tabs.||ヘルプアプリ。使い始めに試したい5つの操作、検索欄、3つのタブ。">
+    <div>
+      <h3><span class="t" lang="fr">Une aide qui marche sans Internet</span><span class="t" lang="en">Help that works offline</span><span class="t" lang="ja">インターネットなしで使えるヘルプ</span></h3>
+      <p class="doux"><span class="t" lang="fr">Appuie sur <kbd>Win + F1</kbd>. Trois onglets : cinq gestes à essayer pour te sentir chez toi, des « comment faire » (wifi, capture d'écran, japonais…) et tous les raccourcis. La barre de recherche retrouve chaque geste.</span><span class="t" lang="en">Press <kbd>Win + F1</kbd>. Three tabs: five things to try so you feel at home, how-tos (Wi-Fi, screenshots, Japanese…) and every shortcut. The search bar finds each one.</span><span class="t" lang="ja"><kbd>Win + F1</kbd> を押すと開きます。3つのタブがあり、使い始めに試したい5つの操作、「どうすれば？」の手順（Wi-Fi、スクリーンショット、日本語入力など）、ショートカットの一覧が見られます。検索欄から、目的の操作をすぐ探せます。</span></p>
+    </div>
+  </div>
+  <div class="cote bloc inverse" id="texte">
+    <img src="images/texte-ecran.webp" width="1100" height="522" loading="lazy" decoding="async" alt="Une zone de l'écran copiée : une fenêtre affiche une phrase en japonais, en français et en anglais, et une notification « Texte copié » montre le texte lu." data-alt="Une zone de l'écran copiée : une fenêtre affiche une phrase en japonais, en français et en anglais, et une notification « Texte copié » montre le texte lu.||A screen area copied: a window shows a sentence in Japanese, French and English, and a “Text copied” notification shows the text that was read.||画面の一部をコピーした例。日本語・フランス語・英語の文が表示されたウィンドウと、読み取った文字を示す「テキストをコピーしました」の通知。">
+    <div>
+      <h3><span class="t" lang="fr">Copie le texte qui est à l'écran</span><span class="t" lang="en">Copy the text on your screen</span><span class="t" lang="ja">画面に映っている文字を、そのままコピー</span></h3>
+      <p class="doux"><span class="t" lang="fr">Appuie sur <kbd>Win + Maj + T</kbd> et entoure une zone avec la souris. Quand tu relâches, le texte lu va dans le presse-papiers et une notification te le confirme. Français, anglais et japonais. Pratique pour un message d'erreur, un menu de jeu ou une image. La lecture n'est pas parfaite : relis avant de t'en servir.</span><span class="t" lang="en">Press <kbd>Win + Shift + T</kbd> and draw a box around an area with the mouse. When you let go, the text it reads goes to the clipboard and a notification confirms it. French, English and Japanese. Handy for an error message, a game menu or a picture. Reading is not perfect, so check the text before you use it.</span><span class="t" lang="ja"><kbd>Win + Shift + T</kbd> を押して、マウスで範囲を囲みます。ボタンを離すと、読み取った文字がクリップボードにコピーされ、通知でお知らせします。日本語、英語、フランス語に対応しています。エラーメッセージ、ゲームのメニュー、画像の中の文字などに便利です。読み取りは完璧ではないので、使う前に内容をご確認ください。</span></p>
+    </div>
+  </div>
+  <div class="cote bloc" id="versions">
+    <img class="etroit" src="images/versions.webp" width="620" height="676" loading="lazy" decoding="async" alt="L'appli Versions de TippOS : une nouvelle version prête au redémarrage, la version en cours et la version d'avant avec le bouton « Revenir à celle-ci »." data-alt="L'appli Versions de TippOS : une nouvelle version prête au redémarrage, la version en cours et la version d'avant avec le bouton « Revenir à celle-ci ».||The TippOS versions app: a new version ready at restart, the running version, and the previous version with a “Go back to this one” button.||「TippOS のバージョン」アプリ。再起動で使える新しいバージョン、現在のバージョン、前のバージョンと「戻す」ボタン。">
+    <div>
+      <h3><span class="t" lang="fr">Revenir à la version d'avant, en un clic</span><span class="t" lang="en">Back to the previous version, in one click</span><span class="t" lang="ja">前のバージョンへ、ワンクリックで</span></h3>
+      <p class="doux"><span class="t" lang="fr">Dans « Versions de TippOS », tu vois la version en cours, celle qui attend le redémarrage et celle d'avant. Un clic sur « Revenir à celle-ci », une confirmation, et la version d'avant démarre au prochain redémarrage. Tes fichiers ne bougent pas. Après un retour en arrière, TippOS ne se met pas à jour tout seul pendant 14 jours. La version d'avant apparaît après la première mise à jour.</span><span class="t" lang="en">In “TippOS versions” you see the running version, the one waiting for a restart and the previous one. One click on “Go back to this one”, a confirmation, and the previous version starts at the next restart. Your files stay where they are. After going back, TippOS does not update by itself for 14 days. The previous version shows up after the first update.</span><span class="t" lang="ja">「TippOS のバージョン」では、現在のバージョン、再起動を待っているバージョン、前のバージョンが見られます。前のバージョンの「戻す」ボタンを押して確認すると、次の再起動で前のバージョンが起動します。ファイルはそのままです。戻したあと、14日間は自動更新が止まります。前のバージョンは、最初の更新のあとに表示されます。</span></p>
+    </div>
+  </div>
+  <div class="bloc" id="fonds">
+    <h3><span class="t" lang="fr">Quatre nouveaux fonds d'écran</span><span class="t" lang="en">Four new wallpapers</span><span class="t" lang="ja">新しい壁紙が4種類</span></h3>
+    <p class="doux" style="margin-top:8px"><span class="t" lang="fr">Braise, Encre et papier, Graphite et Lagon rejoignent le fond d'origine. Tu les choisis dans les réglages du fond d'écran.</span><span class="t" lang="en">Embers, Ink and Paper, Graphite and Lagoon join the original wallpaper. Pick one in the wallpaper settings.</span><span class="t" lang="ja">Embers、Ink and Paper、Graphite、Lagoon の4種類が、もとの壁紙に加わりました。壁紙の設定から選べます。</span></p>
+    <div class="duo">
+      <figure><img class="ecran" src="images/fond-lagon.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Le bureau TippOS avec le fond Lagon : une vague turquoise sur un fond sombre." data-alt="Le bureau TippOS avec le fond Lagon : une vague turquoise sur un fond sombre.||The TippOS desktop with the Lagoon wallpaper: a turquoise wave on a dark background.||「Lagoon」の壁紙を設定した TippOS のデスクトップ。暗い背景にターコイズ色の波。"></figure>
+      <figure><img src="images/fonds-reglage.webp" width="720" height="640" loading="lazy" decoding="async" alt="Les réglages du fond d'écran, avec les fonds Braise et Encre et papier." data-alt="Les réglages du fond d'écran, avec les fonds Braise et Encre et papier.||The wallpaper settings, showing the Embers and Ink and Paper wallpapers.||壁紙の設定画面。Embers と Ink and Paper の壁紙が並んでいる。"></figure>
+    </div>
   </div>
 </section>
 
@@ -220,7 +288,7 @@ footer p { max-width: 84ch; }
     <div class="rangee" lang="ja"><span aria-hidden="true">Alt</span><span aria-hidden="true">無変換</span><span aria-hidden="true"></span><button type="button" id="henkan">変換</button><span aria-hidden="true">かな</span><span aria-hidden="true">Alt</span></div>
   </div>
   <div class="cote bloc">
-    <img src="images/japonais.webp" width="860" height="804" alt="L'assistant de TippOS après la détection d'un clavier japonais, avec les propositions de conversion de « nihongo »." data-alt="L'assistant de TippOS après la détection d'un clavier japonais, avec les propositions de conversion de « nihongo ».||The TippOS assistant after detecting a Japanese keyboard, showing conversion candidates for “nihongo”.||日本語キーボードを判別したあとの設定画面。「にほんご」の変換候補が表示されている。">
+    <img src="images/japonais.webp" width="860" height="804" loading="lazy" decoding="async" alt="L'assistant de TippOS après la détection d'un clavier japonais, avec les propositions de conversion de « nihongo »." data-alt="L'assistant de TippOS après la détection d'un clavier japonais, avec les propositions de conversion de « nihongo ».||The TippOS assistant after detecting a Japanese keyboard, showing conversion candidates for “nihongo”.||日本語キーボードを判別したあとの設定画面。「にほんご」の変換候補が表示されている。">
     <div>
       <h3><span class="t" lang="fr">Le japonais, sans rien installer</span><span class="t" lang="en">Japanese, with nothing to install</span><span class="t" lang="ja">日本語入力は、追加のインストール不要</span></h3>
       <p class="doux"><span class="t" lang="fr">La saisie Mozc est incluse. 変換 passe en japonais, 無変換 revient aux lettres latines. 半角/全角 et Win+Espace basculent de l'un à l'autre. Le coréen est prévu aussi.</span><span class="t" lang="en">Mozc input is included. 変換 switches to Japanese, 無変換 goes back to Latin letters. 半角/全角 and Win+Space toggle between the two. Korean is covered too.</span><span class="t" lang="ja">Mozc が最初から入っています。「変換」で日本語、「無変換」で英数字に切り替わります。「半角/全角」や Win+Space でも切り替えられます。韓国語の入力にも対応しています。</span></p>
@@ -243,15 +311,17 @@ footer p { max-width: 84ch; }
 <section id="jeux" class="cadre" data-nom="Jeux et programmes||Games and programs||ゲームとプログラム">
   <div class="entete">
     <h2><span class="t" lang="fr">Tes jeux, tes programmes .exe</span><span class="t" lang="en">Your games, your .exe programs</span><span class="t" lang="ja">ゲームも、Windows のプログラムも</span></h2>
-    <p class="doux"><span class="t" lang="fr">TippOS s'appuie sur Bazzite, un Linux pensé pour le jeu. Les pilotes graphiques sont déjà dans l'image.</span><span class="t" lang="en">TippOS builds on Bazzite, a Linux made with gaming in mind. Graphics drivers are already part of the image.</span><span class="t" lang="ja">TippOS は、ゲーム向けの Linux である Bazzite をもとにしています。グラフィックドライバーは最初から入っています。</span></p>
+    <p class="doux"><span class="t" lang="fr">TippOS s'appuie sur Bazzite, un Linux pensé pour le jeu. Les pilotes graphiques sont déjà dans l'image. L'appli Jeux réunit les boutiques : tu choisis, tu cliques sur Installer, tu joues. Rien n'est installé tant que tu ne le demandes pas.</span><span class="t" lang="en">TippOS builds on Bazzite, a Linux made with gaming in mind. Graphics drivers are already part of the image. The Games app puts the stores in one place: pick one, click Install, play. Nothing is installed until you ask.</span><span class="t" lang="ja">TippOS は、ゲーム向けの Linux である Bazzite をもとにしています。グラフィックドライバーは最初から入っています。「ゲーム」アプリにはストアが集まっていて、選んで「インストール」を押せばすぐ遊べます。お願いするまで、何もインストールされません。</span></p>
   </div>
   <dl class="liste">
     <div><dt>Steam</dt><dd><span class="t" lang="fr">Déjà installé. Connecte-toi et télécharge tes jeux.</span><span class="t" lang="en">Already installed. Sign in and download your games.</span><span class="t" lang="ja">インストール済みです。サインインして、ゲームをダウンロードしてください。</span></dd></div>
-    <div><dt>Battle.net</dt><dd><span class="t" lang="fr">Passe par Faugus, déjà installé lui aussi.</span><span class="t" lang="en">Goes through Faugus, also installed already.</span><span class="t" lang="ja">こちらも最初から入っている Faugus を使ってインストールします。</span></dd></div>
-    <div><dt>Epic, GOG</dt><dd><span class="t" lang="fr">Passent par Heroic. Coche-le dans l'assistant de bienvenue, il s'installe en arrière-plan.</span><span class="t" lang="en">Go through Heroic. Tick it in the welcome assistant and it installs in the background.</span><span class="t" lang="ja">Heroic を使います。ようこそ画面で選ぶと、バックグラウンドでインストールされます。</span></dd></div>
+    <div><dt>Epic Games, GOG</dt><dd><span class="t" lang="fr">Passent par Heroic, que l'appli Jeux installe d'un clic. Tu peux aussi le cocher dans l'assistant de bienvenue.</span><span class="t" lang="en">Go through Heroic, which the Games app installs with one click. You can also tick it in the welcome assistant.</span><span class="t" lang="ja">Heroic を使います。「ゲーム」アプリからワンクリックでインストールできます。ようこそ画面で選ぶこともできます。</span></dd></div>
+    <div><dt>Battle.net</dt><dd><span class="t" lang="fr">Passe par Faugus, que l'appli Jeux installe d'un clic, puis par l'installateur officiel de Blizzard. La première fois, la préparation prend quelques minutes.</span><span class="t" lang="en">Goes through Faugus, which the Games app installs with one click, then through Blizzard's official installer. The first time, setting it up takes a few minutes.</span><span class="t" lang="ja">Faugus を使います。「ゲーム」アプリからワンクリックでインストールし、そのあと Blizzard 公式のインストーラーを使います。初回は、準備に数分かかります。</span></dd></div>
     <div><dt>.exe, .msi</dt><dd><span class="t" lang="fr">Un double-clic les ouvre. La première fois, TippOS télécharge Proton, l'outil qui les fait tourner.</span><span class="t" lang="en">Double-click to open them. The first time, TippOS downloads Proton, the tool that runs them.</span><span class="t" lang="ja">ダブルクリックで開きます。初回だけ、実行に必要な Proton をダウンロードします。</span></dd></div>
+    <div><dt><span class="t" lang="fr">Performances</span><span class="t" lang="en">Performance</span><span class="t" lang="ja">パフォーマンス</span></dt><dd><span class="t" lang="fr">Affiche les images par seconde, la température et la charge par-dessus ton jeu. Ça marche dans Steam, Heroic et Battle.net pour les jeux qui utilisent Vulkan, ce qui est le cas de la plupart. Redémarre la boutique pour l'appliquer.</span><span class="t" lang="en">Shows frames per second, temperature and load on top of your game. It works in Steam, Heroic and Battle.net for games that use Vulkan, which is most of them. Restart the store to apply it.</span><span class="t" lang="ja">ゲームの上に、1秒あたりのフレーム数、温度、負荷を表示します。Steam、Heroic、Battle.net の Vulkan を使うゲーム（大半のゲームです）で使えます。反映するには、ストアを再起動してください。</span></dd></div>
+    <div><dt><span class="t" lang="fr">Manettes</span><span class="t" lang="en">Controllers</span><span class="t" lang="ja">コントローラー</span></dt><dd><span class="t" lang="fr">Les manettes branchées ou appairées en Bluetooth apparaissent dans l'appli, avec leur batterie quand elle est connue.</span><span class="t" lang="en">Controllers you plug in or pair by Bluetooth show up in the app, with their battery level when it is known.</span><span class="t" lang="ja">ケーブルで接続した、または Bluetooth でペアリングしたコントローラーがアプリに表示されます。バッテリー残量がわかる場合は、残量も表示されます。</span></dd></div>
   </dl>
-  <p class="doux sous"><span class="t" lang="fr">Tout ne marchera pas. Certains programmes refusent de s'ouvrir, et certains jeux en ligne bloquent Linux à cause de leur système anti-triche.</span><span class="t" lang="en">Not everything will work. Some programs refuse to open, and some online games block Linux because of their anti-cheat system.</span><span class="t" lang="ja">すべてが動くわけではありません。開けないプログラムもあります。また、オンラインゲームの中には、チート対策の仕組みのために Linux では遊べないものもあります。</span></p>
+  <p class="doux sous"><span class="t" lang="fr">Tout ne marchera pas. Certains programmes refusent de s'ouvrir, et certains jeux en ligne bloquent Linux à cause de leur système anti-triche : vérifie ton jeu avant.</span><span class="t" lang="en">Not everything will work. Some programs refuse to open, and some online games block Linux because of their anti-cheat system, so check your game first.</span><span class="t" lang="ja">すべてが動くわけではありません。開けないプログラムもあります。また、オンラインゲームの中には、チート対策の仕組みのために Linux では遊べないものもあります。事前にお使いのゲームをご確認ください。</span></p>
 </section>
 
 <section id="maj" class="cadre" data-nom="Mises à jour||Updates||更新">
@@ -263,7 +333,7 @@ footer p { max-width: 84ch; }
     <li><h3><span class="t" lang="fr">Téléchargée</span><span class="t" lang="en">Downloaded</span><span class="t" lang="ja">ダウンロード</span></h3><p><span class="t" lang="fr">En arrière-plan, pendant que tu utilises le PC.</span><span class="t" lang="en">In the background, while you use the PC.</span><span class="t" lang="ja">PC を使っている間に、裏側で進みます。</span></p></li>
     <li><h3><span class="t" lang="fr">Vérifiée</span><span class="t" lang="en">Checked</span><span class="t" lang="ja">検証</span></h3><p><span class="t" lang="fr">Une mise à jour sans la signature de TippOS est refusée.</span><span class="t" lang="en">An update without the TippOS signature is refused.</span><span class="t" lang="ja">TippOS の署名がない更新は、受け付けません。</span></p></li>
     <li><h3><span class="t" lang="fr">Activée au redémarrage</span><span class="t" lang="en">Active after a restart</span><span class="t" lang="ja">再起動で適用</span></h3><p><span class="t" lang="fr">Une notification te prévient. Tu redémarres quand tu veux.</span><span class="t" lang="en">A notification tells you. You restart when it suits you.</span><span class="t" lang="ja">通知でお知らせします。再起動は都合のよいときで大丈夫です。</span></p></li>
-    <li><h3><span class="t" lang="fr">Réversible</span><span class="t" lang="en">Reversible</span><span class="t" lang="ja">元に戻せる</span></h3><p><span class="t" lang="fr">La version d'avant reste sur le disque. Pour y revenir, appuie sur Échap ou Maj au tout début du démarrage, puis choisis-la.</span><span class="t" lang="en">The previous version stays on the disk. To go back, press Esc or Shift right as the PC starts, then pick it.</span><span class="t" lang="ja">前のバージョンはディスクに残ります。戻すときは、起動した直後に Esc か Shift を押して選びます。</span></p></li>
+    <li><h3><span class="t" lang="fr">Réversible</span><span class="t" lang="en">Reversible</span><span class="t" lang="ja">元に戻せる</span></h3><p><span class="t" lang="fr">La version d'avant reste sur le disque. Pour y revenir, ouvre <a href="#versions">Versions de TippOS</a>, ou appuie sur Échap ou Maj au tout début du démarrage, puis choisis-la.</span><span class="t" lang="en">The previous version stays on the disk. To go back, open <a href="#versions">TippOS versions</a>, or press Esc or Shift right as the PC starts, then pick it.</span><span class="t" lang="ja">前のバージョンはディスクに残ります。戻すときは、<a href="#versions">「TippOS のバージョン」</a>を開くか、起動した直後に Esc か Shift を押して選びます。</span></p></li>
   </ol>
   <div class="bloc">
     <h3><span class="t" lang="fr">Trois images, une par famille de cartes graphiques</span><span class="t" lang="en">Three images, one per family of graphics cards</span><span class="t" lang="ja">グラフィックカードに合わせた、3つのイメージ</span></h3>
@@ -279,7 +349,7 @@ footer p { max-width: 84ch; }
 <section id="etat" class="cadre" data-nom="État du projet||Project status||現在の状況">
   <div class="entete">
     <h2><span class="t" lang="fr">Où en est le projet</span><span class="t" lang="en">Where the project stands</span><span class="t" lang="ja">プロジェクトの現在の状況</span></h2>
-    <p class="doux"><span class="t" lang="fr">TippOS est jeune. Il a surtout tourné en machine virtuelle, et sur peu de matériels différents. Attends-toi à des défauts. Mieux vaut l'essayer sur un PC ou un disque de rechange.</span><span class="t" lang="en">TippOS is young. It has mostly run in virtual machines, and on few kinds of hardware. Expect rough edges. A spare PC or a spare disk is the best place to try it.</span><span class="t" lang="ja">TippOS はまだ新しいプロジェクトです。主に仮想マシンで動かしており、試した機種も多くありません。不具合があるかもしれませんので、まずは予備の PC やディスクでお試しいただくことをおすすめします。</span></p>
+    <p class="doux"><span class="t" lang="fr">TippOS est jeune, fait par une seule personne avec l'aide d'une IA. Il a surtout tourné en machine virtuelle, et sur peu de matériels différents. Attends-toi à des défauts. Mieux vaut l'essayer sur un PC ou un disque de rechange.</span><span class="t" lang="en">TippOS is young, made by one person with the help of an AI. It has mostly run in virtual machines, and on few kinds of hardware. Expect rough edges. A spare PC or a spare disk is the best place to try it.</span><span class="t" lang="ja">TippOS はまだ新しいプロジェクトで、1人の開発者が AI の力を借りて作っています。主に仮想マシンで動かしており、試した機種も多くありません。不具合があるかもしれませんので、まずは予備の PC やディスクでお試しいただくことをおすすめします。</span></p>
   </div>
   <div class="bilan">
     <div><h3><span class="t" lang="fr">Essayé en machine virtuelle</span><span class="t" lang="en">Tested in a virtual machine</span><span class="t" lang="ja">仮想マシンで確認したこと</span></h3><ul>
@@ -311,7 +381,14 @@ footer p { max-width: 84ch; }
       <li><h3><span class="t" lang="fr">Démarre sur la clé</span><span class="t" lang="en">Start the PC from the drive</span><span class="t" lang="ja">USB メモリから起動</span></h3><p><span class="t" lang="fr">Choisis ta langue, ton clavier, le disque et ton compte. Le compte reste sur le PC.</span><span class="t" lang="en">Choose your language, keyboard, disk and account. The account stays on the PC.</span><span class="t" lang="ja">言語、キーボード、ディスク、アカウントを選びます。アカウントはこの PC の中だけのものです。</span></p></li>
       <li><h3><span class="t" lang="fr">Laisse-le s'installer, puis redémarre</span><span class="t" lang="en">Let it install, then restart</span><span class="t" lang="ja">完了したら再起動</span></h3><p><span class="t" lang="fr">Le système est téléchargé à ce moment-là : compte 4 à 5 Go. Il est donc à jour dès le départ.</span><span class="t" lang="en">The system is downloaded at this point, 4 to 5 GB. It is therefore up to date from the start.</span><span class="t" lang="ja">この段階でシステム本体（4～5 GB）をダウンロードするので、最初から最新の状態です。</span></p></li>
     </ol>
-    <img src="images/installateur.webp" width="1400" height="788" alt="Premier écran de l'installateur : choix de la langue parmi six grandes cartes." data-alt="Premier écran de l'installateur : choix de la langue parmi six grandes cartes.||First screen of the installer: six large cards to choose a language.||インストーラーの最初の画面。6つの大きなカードから言語を選ぶ。">
+    <img src="images/installateur.webp" width="1400" height="788" loading="lazy" decoding="async" alt="Premier écran de l'installateur : choix de la langue parmi six grandes cartes." data-alt="Premier écran de l'installateur : choix de la langue parmi six grandes cartes.||First screen of the installer: six large cards to choose a language.||インストーラーの最初の画面。6つの大きなカードから言語を選ぶ。">
+  </div>
+  <div class="cote bloc inverse">
+    <img src="images/installateur-coupure.webp" width="1000" height="531" loading="lazy" decoding="async" alt="L'installateur après une coupure d'Internet, à 40 % : « Connexion coupée. L'installation reprend dès qu'elle revient. »" data-alt="L'installateur après une coupure d'Internet, à 40 % : « Connexion coupée. L'installation reprend dès qu'elle revient. »||The installer after an Internet cut, at 40%: “Connection lost. Installation resumes as soon as it is back.”||インターネットが切れたときのインストーラー（40%）。「接続が切れました。復旧しだい、自動で再開します。」と表示されている。">
+    <div>
+      <h3><span class="t" lang="fr">Si Internet se coupe, l'installation attend</span><span class="t" lang="en">If the Internet drops, the installation waits</span><span class="t" lang="ja">インターネットが切れても、待って再開します</span></h3>
+      <p class="doux"><span class="t" lang="fr">Si la connexion tombe pendant le téléchargement, l'installateur le dit et reprend dès qu'elle revient. Seul le téléchargement reprend, et ce qui est déjà reçu est gardé.</span><span class="t" lang="en">If the connection drops during the download, the installer says so and carries on as soon as it is back. Only the download resumes, and what has already been received is kept.</span><span class="t" lang="ja">ダウンロード中に接続が切れた場合は、インストーラーがその旨をお知らせし、接続が戻りしだい再開します。再開するのはダウンロードだけで、すでに受信した分は保持されます。</span></p>
+    </div>
   </div>
   <p class="alerte"><strong><span class="t" lang="fr">Le disque choisi est entièrement effacé.</span><span class="t" lang="en">The disk you choose is completely erased.</span><span class="t" lang="ja">選んだディスクの内容は、すべて消去されます。</span></strong><span class="t" lang="fr">Copie tes fichiers ailleurs avant de commencer. Les autres disques ne sont pas modifiés.</span><span class="t" lang="en">Copy your files somewhere else first. Other disks are left alone.</span><span class="t" lang="ja">始める前に、大切なファイルを別の場所にコピーしてください。ほかのディスクは変更されません。</span></p>
   <h3>Secure Boot</h3>
@@ -337,6 +414,7 @@ footer p { max-width: 84ch; }
 
 <nav class="dock" aria-label="Sections">
   <a href="#interface"><img src="images/i-interface.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Interface</span><span class="t" lang="en">Interface</span><span class="t" lang="ja">画面</span></span></a>
+  <a href="#nouveau"><img src="images/i-nouveau.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Nouveautés</span><span class="t" lang="en">What's new</span><span class="t" lang="ja">新機能</span></span></a>
   <a href="#clavier"><img src="images/i-clavier.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Clavier</span><span class="t" lang="en">Keyboard</span><span class="t" lang="ja">キーボード</span></span></a>
   <a href="#jeux"><img src="images/i-jeux.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Jeux</span><span class="t" lang="en">Games</span><span class="t" lang="ja">ゲーム</span></span></a>
   <a href="#maj"><img src="images/i-maj.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Mises à jour</span><span class="t" lang="en">Updates</span><span class="t" lang="ja">更新</span></span></a>
@@ -349,8 +427,8 @@ footer p { max-width: 84ch; }
   var html = document.documentElement, L = ["fr", "en", "ja"], $ = function (s) { return Array.from(document.querySelectorAll(s)); };
   var resume = document.querySelector("meta[name=description]");
   var TITRES = ["TippOS, un Linux de bureau pour ton PC", "TippOS, a desktop Linux for your PC", "TippOS：PC のためのデスクトップ Linux"];
-  var RESUMES = [resume.content, "TippOS is a free desktop Linux: glass interface, familiar shortcuts, games, Japanese typing, automatic updates.",
-    "TippOS は無料のデスクトップ Linux です。ガラスのような画面、なじみのショートカット、ゲーム、日本語入力、自動更新を備えています。"];
+  var RESUMES = [resume.content, "TippOS is a free desktop Linux: glass interface, searchable menu, games, offline help, Japanese typing, updates you can roll back.",
+    "TippOS は無料のデスクトップ Linux です。ガラスのような画面、メニューの検索、ゲーム、オフラインのヘルプ、日本語入力、元に戻せる更新を備えています。"];
   var ici = document.getElementById("ici"), section = null;
   function choisir(s) { return s.split("||")[L.indexOf(html.lang)]; }
   function nommer() { ici.textContent = section ? choisir(section.dataset.nom) : ""; }
