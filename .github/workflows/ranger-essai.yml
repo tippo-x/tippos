@@ -43,11 +43,14 @@ jobs:
           mkdir -p /root/.config; printf '[Plugins]\nsondeEnabled=true\n' > /root/.config/kwinrc
           export XDG_RUNTIME_DIR=/tmp/xdg; mkdir -p $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR
           export QT_LOGGING_RULES="kwin_scripting*=true;js*=true;qml*=true" 
-          dbus-run-session -- sh -c '
-            kwin_wayland --virtual --no-lockscreen --width 1920 --height 1080 --socket essai > /tmp/kwin.log 2>&1 &
-            sleep 4
-            export WAYLAND_DISPLAY=essai QT_QPA_PLATFORM=wayland
-            konsole >/tmp/k.log 2>&1 &
-            sleep 8
-            grep -E "SONDE|qml|Error|error" /tmp/kwin.log | head -40; tail -5 /tmp/kwin.log
-            kill %1' || true
+          cat > /tmp/go.sh <<'G'
+          kwin_wayland --virtual --no-lockscreen --width 1920 --height 1080 --socket essai > /tmp/kwin.log 2>&1 &
+          sleep 5
+          export WAYLAND_DISPLAY=essai QT_QPA_PLATFORM=wayland
+          konsole >/tmp/k.log 2>&1 &
+          sleep 10
+          echo "== kwin.log"; grep -E "SONDE|qml|rror" /tmp/kwin.log | cut -c1-3000 | head -40; tail -5 /tmp/kwin.log
+          echo "== k.log"; tail -5 /tmp/k.log
+          kill %1 || true
+          G
+          timeout 60 dbus-run-session -- sh /tmp/go.sh 2>&1 || echo "code $?"
