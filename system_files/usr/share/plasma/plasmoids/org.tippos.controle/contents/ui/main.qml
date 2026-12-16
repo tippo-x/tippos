@@ -37,9 +37,10 @@ PlasmoidItem {
         // Chaque bloc est isolé : si une interface privée de Plasma change, seul ce bloc disparaît.
         component Bloc: Loader {
             property string fichier
+            property var plus: ({})
             Layout.fillWidth: true
             visible: status === Loader.Ready && item.montrer !== false
-            Component.onCompleted: setSource(fichier, { centre: plein.ref })
+            Component.onCompleted: setSource(fichier, Object.assign({ centre: plein.ref }, plus))
         }
         component Lien: Rectangle {
             id: lien
@@ -70,11 +71,17 @@ PlasmoidItem {
                 }
                 Bloc { fichier: "NePasDeranger.qml" }
             }
+            RowLayout { Layout.fillWidth: true; spacing: 10; uniformCellSizes: true
+                Bloc { fichier: "Action.qml"; plus: ({ nom: "nuit", titre: centre.t("Night light", "Lumière douce", "夜間モード"), icone: "redshift-status-on-symbolic" }) }
+                Bloc { fichier: "Action.qml"; plus: ({ nom: "eveil", titre: centre.t("Stay awake", "Rester éveillé", "スリープしない"), icone: "caffeine-cup-full-symbolic" }) }
+            }
+            Bloc { fichier: "Action.qml"; plus: ({ nom: "perf", titre: centre.t("Performance", "Performances", "パフォーマンス"), detail: centre.t("For games and heavy work", "Pour les jeux et les gros travaux", "ゲームや重い作業向け"), icone: "speedometer-symbolic" }) }
             Bloc { fichier: "Luminosite.qml" }
             Bloc { fichier: "Son.qml" }
             Bloc { fichier: "Musique.qml" }
             RowLayout { Layout.fillWidth: true; spacing: 2
                 Lien { icone: "camera-photo-symbolic"; texte: centre.t("Screenshot", "Capture", "スクリーンショット"); onClique: { centre.expanded = false; centre.lancer("spectacle -r"); } }
+                Lien { icone: "media-record-symbolic"; texte: centre.t("Record", "Filmer", "録画"); onClique: { centre.expanded = false; centre.lancer("spectacle -R r"); } }
                 Item { Layout.fillWidth: true }
                 Lien { icone: "settings-configure-symbolic"; texte: centre.t("Settings", "Réglages", "設定"); onClique: centre.ouvrir("") }
             }
