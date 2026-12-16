@@ -1,0 +1,22 @@
+# Touche Échap au démarrage : les choix de secours
+title-text: ""
+desktop-image: "fond.jpg"
+desktop-color: "#000000"
+terminal-font: "Unifont Regular 16"
+terminal-left: "0"
+terminal-top: "50%"
+terminal-width: "100%"
+terminal-height: "50%"
+terminal-border: "0"
++ boot_menu {
+  left = 50%-330
+  top = 62%
+  width = 660
+  height = 230
+  item_font = "Unifont Regular 16"
+  item_color = "#ffffff"
+  selected_item_color = "#9fe0ff"
+  item_height = 34
+  item_spacing = 6
+  scrollbar = false
+}
