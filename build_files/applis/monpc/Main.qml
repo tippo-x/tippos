@@ -352,7 +352,7 @@ ApplicationWindow {
                                 : f.verdict === "regarder" ? f.t("Mostly fine, a few things to look at", "Presque tout va bien, quelques points à regarder", "ほぼ順調ですが、確認したい点があります")
                                 : f.t("Something needs your attention", "Quelque chose demande ton attention", "対処が必要なものがあります") }
                         Doux { font.pixelSize: 13; visible: f.verdict !== "attente"
-                            text: f.t("%1 problem(s), %2 to look at, %3 I can't tell. A missing part (no webcam, no battery…) is never a problem.", "%1 problème(s), %2 à regarder, %3 que je ne sais pas dire. Un matériel absent (pas de webcam, pas de batterie…) n'est jamais un problème.", "問題 %1 件、要確認 %2 件、判断不能 %3 件。ないもの (Webカメラやバッテリーなど) は問題ではありません。").replace("%1", f.nProbleme).replace("%2", f.nRegarder).replace("%3", f.nInconnu) }
+                            text: [f.nProbleme ? f.t("%1 to fix", "%1 à régler", "問題 %1 件").arg(f.nProbleme) : "", f.nRegarder ? f.t("%1 to look at", "%1 à regarder", "要確認 %1 件").arg(f.nRegarder) : "", f.nInconnu ? f.t("%1 I can't check", "%1 que je ne peux pas vérifier", "確認できない項目 %1 件").arg(f.nInconnu) : ""].filter(x => x).join(", ") || f.t("Everything I can check works.", "Tout ce que je peux vérifier marche.", "確認できる項目はすべて正常です。") }
                         Barre { visible: f.verdict === "attente"; Layout.fillWidth: true; value: 0.3
                             SequentialAnimation on value { running: f.verdict === "attente"; loops: Animation.Infinite; NumberAnimation { to: .9; duration: 1200 } NumberAnimation { to: .15; duration: 1200 } } }
                     }

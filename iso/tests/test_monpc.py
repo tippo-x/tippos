@@ -188,6 +188,9 @@ with tempfile.TemporaryDirectory() as dd:
 # ---------- le rapport : rien de personnel ne doit rester ----------
 U = ["alex", "Alexandre Dupont", "marie"]; H = ["alexandre-pc.local"]; W = ["MaBox-Dupont 5G", "Livebox-A1B2"]
 def F(t): return M.filtrer(t, U, H, W)
+for _t in ("ユーザー田中太郎さん", "カフェ東京に接続", "SN S5GXNX0T123456", "wwn-0x5002538f31234567", "disque S5GXNX0T123456 vu", "eui.0025385b21404321"):
+    _r = M.filtrer(_t, ["田中太郎"], [], ["カフェ東京"]); assert not any(x in _r for x in ("田中", "カフェ", "S5GXNX", "5002538f", "0025385b")), _r
+for _t in ("AMD Ryzen 7 7840HS", "NVIDIA GeForce RTX 4070 [10de:2786]", "TippOS 1.5, noyau 7.2.4-200.fc45.x86_64", "Intel Wi-Fi 6E AX211", "2560x1440@165 Hz", "nvme-cli et usb-c"): assert F(_t) == _t, F(_t)
 def nu(t, *interdits):
     r = F(t)
     for i in interdits: assert i.lower() not in r.lower(), (i, r)

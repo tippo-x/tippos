@@ -329,7 +329,10 @@ def juger_espace(libre, total):
 
 def analyser_bootc(texte):
     """Sortie JSON de `bootc status --json` -> {version, en_attente} ou None."""
-    try: s = json.loads(texte)["status"]; b = s["booted"]
+    try:
+        d = json.loads(texte)
+        if "en_cours" in d: return {"version": d["en_cours"]["version"], "en_attente": bool(d.get("attente"))}      # bootc demande l'administrateur : on passe par « versions etat », permis sans mot de passe
+        s = d["status"]; b = s["booted"]
     except (ValueError, KeyError, TypeError): return None
     if not isinstance(b, dict): return None
     return {"version": ((b.get("image") or {}).get("version") or ""), "en_attente": bool(s.get("staged"))}
@@ -393,7 +396,7 @@ def juger_3d(cartes_, vulkan, vulkan_present):
 def controles():
     with concurrent.futures.ThreadPoolExecutor(8) as ex:
         f_cartes = ex.submit(cartes); f_vk = ex.submit(lambda: lancer(["vulkaninfo", "--summary"], 20)); f_pw = ex.submit(peripheriques)
-        f_ud = ex.submit(lire_udisks); f_wifi = ex.submit(controle_wifi); f_bt = ex.submit(controle_bluetooth); f_bootc = ex.submit(lambda: lancer(["/usr/bin/bootc", "status", "--json"], 20))
+        f_ud = ex.submit(lire_udisks); f_wifi = ex.submit(controle_wifi); f_bt = ex.submit(controle_bluetooth); f_bootc = ex.submit(lambda: lancer(["pkexec", "/usr/libexec/tippos/versions", "etat"], 20))
         cs = f_cartes.result(); code, vk = f_vk.result(); n = f_pw.result(); ud = f_ud.result(); b = f_bootc.result()
         u = shutil.disk_usage(os.path.expanduser("~"))
         maj = analyser_bootc(b[1]) if not b[0] else None
@@ -409,8 +412,7 @@ def resume():
     c, s = lancer(["lsblk", "-dJ", "-b", "-o", "NAME,SIZE,MODEL,ROTA,TRAN,TYPE,RM"], 10); disques = analyser_lsblk(s) if not c else []
     c, s = lancer(["kscreen-doctor", "-j"], 15); ecrans = analyser_ecrans(s) if not c else []
     u = shutil.disk_usage(os.path.expanduser("~"))
-    c, s = lancer(["/usr/bin/bootc", "status", "--json"], 20); b = analyser_bootc(s) if not c else None
-    version = (b or {}).get("version") or (re.search(r'^VERSION_ID="?([^"\n]+)', lire("/etc/os-release"), re.M) or [0, ""])[1]
+    version = (re.search(r'^PRETTY_NAME="?TippOS ([\d.]+)', lire("/etc/os-release"), re.M) or re.search(r'^VERSION_ID="?([^"\n]+)', lire("/etc/os-release"), re.M) or [0, ""])[1]
     return {"cpu": cpu, "memoire_go": analyser_memoire(lire("/proc/meminfo")), "gpus": cs, "disques": disques, "espace": {"libre_go": round(u.free / 1e9), "total_go": round(u.total / 1e9)},
             "ecrans": ecrans, "tippos": version, "noyau": re.sub(r"\s.*", "", lire("/proc/sys/kernel/osrelease").strip()), "virtuel": cpu["virtuel"], "portable": est_portable()}
 
@@ -484,8 +486,13 @@ R_ADRESSES = [(re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-
               (re.compile(r"[\w.+%-]*[^\W\d_][\w.+%-]*@[^\W\d_][\w-]*(?:\.[\w-]+)*"), "[adresse]")]
 CLES_SERIE = r"serial(?:[ _-]?(?:number|no\.?|num))?|numéro de série|n° de série|s/n|sn|service[ _-]?tag|asset[ _-]?tag|(?:product|board|chassis)[ _-]?serial|machine[ _-]?id|boot[ _-]?id|hardware[ _-]?id|device[ _-]?id|uuid|guid|partuuid|imei|serial_short"
 R_SERIE = [(re.compile(r"(?i)\b(" + CLES_SERIE + r")\b(\s*[:=#]\s*)(\"[^\"\n]*\"|[^\n,;()]+)"), r"\1\2[retiré]"),
-           (re.compile(r"(?i)\b(numéro de série|n° de série|serial number|serial no\.?)(\s+)(?=[A-Za-z0-9]*\d)(\S+)"), r"\1\2[retiré]")]
+           (re.compile(r"(?i)\b(numéro de série|n° de série|serial number|serial no\.?)(\s+)(?=[A-Za-z0-9]*\d)(\S+)"), r"\1\2[retiré]"),
+           (re.compile(r"(?i)\b(s/?n)(\s+)(?=[A-Z0-9-]*\d)([A-Z0-9-]{6,})"), r"\1\2[retiré]"),
+           (re.compile(r"(?i)\b(wwn|eui|naa|ata|nvme|usb|scsi)([-.])(?:0x)?(?=[\w.-]*[0-9a-f]{8})[\w.-]+"), r"\1\2[retiré]"),
+           (re.compile(r"(?<![\w.-])(?=[A-Z0-9]*\d[A-Z0-9]*\d[A-Z0-9]*\d[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{12,}(?![\w.-])"), "[identifiant]")]      # longue suite de capitales et de chiffres : un numéro de série, même sans étiquette
 R_RESEAU = re.compile(r"(?im)^(.*?\b(?:b?ssid|essid|nom du réseau|réseau wi-?fi|network name|wi-?fi network|wifi network|wi-?fi name)\b\s*[:=]\s*).*$")
+
+COLLE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 
 def _noms(noms):
     """Noms à masquer -> motifs, du plus long au plus court. Les noms très courts ne sont masqués que là où ils sont sûrement un nom (chemin, guillemets, @)."""
@@ -493,6 +500,7 @@ def _noms(noms):
     for n in sorted({x.strip() for x in noms if x and x.strip()}, key=lambda x: -len(x)):
         if n.lower() in vus or n.lower() in GENERIQUES: continue
         vus.add(n.lower()); e = re.escape(n)
+        if COLLE.search(n): res.append(re.compile(e, re.I)); continue        # 田中さん : pas d'espace autour des mots en japonais, chinois, coréen
         res.append(re.compile(r"(?<![^\W_])" + e + r"(?![^\W_])", re.I) if len(n) >= 3 else re.compile(r"(?:(?<=[\"'@/=])" + e + r"(?=[\"'@/:\s]|$)|(?<=\s@)" + e + r")", re.I))
     return res
 
