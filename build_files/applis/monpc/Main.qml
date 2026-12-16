@@ -42,7 +42,7 @@ ApplicationWindow {
     property string rapportMsg: ""               // "", "copie", "enregistre", "erreur"
     property string fichierRapport: ""
 
-    function C(id, etat, code, valeur, action) { return { id: id, etat: etat, code: code, valeur: valeur === undefined ? null : valeur, action: action === undefined ? null : action }; }
+    function ct(id, etat, code, valeur, action) { return { id: id, etat: etat, code: code, valeur: valeur === undefined ? null : valeur, action: action === undefined ? null : action }; }
     function lire() {
         if (demo) return;
         charge = true;
@@ -57,29 +57,29 @@ ApplicationWindow {
 
     // ---------- fausses données pour --demo ----------
     function cas(c) {
-        const tout = [C("gpu", "ok", "bon", "nvidia"), C("3d", "ok", "bonne", "NVIDIA"), C("son", "ok", "bon", 1), C("micro", "ok", "bon", 1), C("webcam", "ok", "bonne", 1, "essayer:webcam"),
-            C("wifi", "ok", "connecte"), C("bluetooth", "ok", "allume"), C("espace", "ok", "bon", { libre_go: 612, total_go: 930, pct: 66 }), C("disques", "ok", "bon", 2),
-            C("temperatures", "ok", "bon", { max: { cpu: 52, gpu: 47, disque: 41 }, chaud: null }), C("batterie", "absent", "aucune"), C("maj", "ok", "rien"), C("secureboot", "ok", "actif"), C("manette", "ok", "presente")];
+        const tout = [ct("gpu", "ok", "bon", "nvidia"), ct("3d", "ok", "bonne", "NVIDIA"), ct("son", "ok", "bon", 1), ct("micro", "ok", "bon", 1), ct("webcam", "ok", "bonne", 1, "essayer:webcam"),
+            ct("wifi", "ok", "connecte"), ct("bluetooth", "ok", "allume"), ct("espace", "ok", "bon", { libre_go: 612, total_go: 930, pct: 66 }), ct("disques", "ok", "bon", 2),
+            ct("temperatures", "ok", "bon", { max: { cpu: 52, gpu: 47, disque: 41 }, chaud: null }), ct("batterie", "absent", "aucune"), ct("maj", "ok", "rien"), ct("secureboot", "ok", "actif"), ct("manette", "ok", "presente")];
         resume = { cpu: { nom: "AMD Ryzen 7 5800X", coeurs: 8, threads: 16, virtuel: false }, memoire_go: 32,
             gpus: [{ nom: "NVIDIA GeForce RTX 4070", pilote: "nvidia", virtuel: false }], disques: [{ nom: "Disque NVMe 1 To", go: 1000, genre: "nvme" }, { nom: "Disque dur 2 To", go: 2000, genre: "hdd" }],
             espace: { libre_go: 612, total_go: 930 }, ecrans: [{ resolution: "2560×1440", hz: 165 }], tippos: "1.5.0", noyau: "6.17.7", virtuel: false, portable: false };
         controles = tout; charge = false; onglet = 0;
         if (c === "alerte") {
-            controles = [C("gpu", "regarder", "libre", "nouveau", "versions"), C("3d", "regarder", "logiciel"), C("son", "regarder", "coupe", null, "corriger:son"), C("micro", "absent", "aucun"), C("webcam", "absent", "aucune"),
-                C("wifi", "regarder", "coupe", null, "corriger:wifi"), C("bluetooth", "inconnu", "service"), C("espace", "probleme", "plein", { libre_go: 1.4, total_go: 250, pct: 1 }, "fichiers"),
-                C("disques", "probleme", "echec", "Disque dur 2 To", "sauvegarde"), C("temperatures", "regarder", "chaud", { max: { cpu: 91, gpu: 60 }, chaud: "cpu" }),
-                C("batterie", "regarder", "usee", { usure: 46, niveau: 80, etat: "Discharging" }), C("maj", "regarder", "attente", null, "versions"), C("secureboot", "ok", "inactif"), C("manette", "absent", "aucune")];
+            controles = [ct("gpu", "regarder", "libre", "nouveau", "versions"), ct("3d", "regarder", "logiciel"), ct("son", "regarder", "coupe", null, "corriger:son"), ct("micro", "absent", "aucun"), ct("webcam", "absent", "aucune"),
+                ct("wifi", "regarder", "coupe", null, "corriger:wifi"), ct("bluetooth", "inconnu", "service"), ct("espace", "probleme", "plein", { libre_go: 1.4, total_go: 250, pct: 1 }, "fichiers"),
+                ct("disques", "probleme", "echec", "Disque dur 2 To", "sauvegarde"), ct("temperatures", "regarder", "chaud", { max: { cpu: 91, gpu: 60 }, chaud: "cpu" }),
+                ct("batterie", "regarder", "usee", { usure: 46, niveau: 80, etat: "Discharging" }), ct("maj", "regarder", "attente", null, "versions"), ct("secureboot", "ok", "inactif"), ct("manette", "absent", "aucune")];
             resume.gpus = [{ nom: "NVIDIA GeForce GTX 1050 Ti", pilote: "nouveau", virtuel: false }]; resume.portable = true;
         } else if (c === "portable") {
-            controles = [C("gpu", "ok", "bon", "amdgpu"), C("3d", "ok", "bonne", "radv"), C("son", "ok", "bon", 1), C("micro", "ok", "bon", 1), C("webcam", "ok", "bonne", 1, "essayer:webcam"), C("wifi", "ok", "connecte"),
-                C("bluetooth", "ok", "allume"), C("espace", "ok", "bon", { libre_go: 310, total_go: 476, pct: 65 }), C("disques", "inconnu", "jamais_lu"), C("temperatures", "ok", "bon", { max: { cpu: 49, disque: 38 }, chaud: null }),
-                C("batterie", "ok", "bonne", { usure: 9, niveau: 74, etat: "Discharging" }), C("maj", "ok", "rien"), C("secureboot", "ok", "actif"), C("manette", "absent", "aucune")];
+            controles = [ct("gpu", "ok", "bon", "amdgpu"), ct("3d", "ok", "bonne", "radv"), ct("son", "ok", "bon", 1), ct("micro", "ok", "bon", 1), ct("webcam", "ok", "bonne", 1, "essayer:webcam"), ct("wifi", "ok", "connecte"),
+                ct("bluetooth", "ok", "allume"), ct("espace", "ok", "bon", { libre_go: 310, total_go: 476, pct: 65 }), ct("disques", "inconnu", "jamais_lu"), ct("temperatures", "ok", "bon", { max: { cpu: 49, disque: 38 }, chaud: null }),
+                ct("batterie", "ok", "bonne", { usure: 9, niveau: 74, etat: "Discharging" }), ct("maj", "ok", "rien"), ct("secureboot", "ok", "actif"), ct("manette", "absent", "aucune")];
             resume = { cpu: { nom: "AMD Ryzen 5 7640U", coeurs: 6, threads: 12, virtuel: false }, memoire_go: 16, gpus: [{ nom: "AMD Radeon 760M Graphics", pilote: "amdgpu", virtuel: false }],
                 disques: [{ nom: "Disque NVMe 512 Go", go: 512, genre: "nvme" }], espace: { libre_go: 310, total_go: 476 }, ecrans: [{ resolution: "1920×1200", hz: 60 }], tippos: "1.5.0", noyau: "6.17.7", virtuel: false, portable: true };
         } else if (c === "vm") {
-            controles = [C("gpu", "ok", "virtuel", "virtio-pci"), C("3d", "ok", "vm"), C("son", "ok", "bon", 1), C("micro", "absent", "aucun"), C("webcam", "absent", "aucune"), C("wifi", "absent", "aucun"), C("bluetooth", "absent", "aucun"),
-                C("espace", "ok", "bon", { libre_go: 41, total_go: 60, pct: 68 }), C("disques", "absent", "aucun"), C("temperatures", "inconnu", "aucun_capteur"), C("batterie", "absent", "aucune"), C("maj", "ok", "rien"),
-                C("secureboot", "ok", "inactif"), C("manette", "absent", "aucune")];
+            controles = [ct("gpu", "ok", "virtuel", "virtio-pci"), ct("3d", "ok", "vm"), ct("son", "ok", "bon", 1), ct("micro", "absent", "aucun"), ct("webcam", "absent", "aucune"), ct("wifi", "absent", "aucun"), ct("bluetooth", "absent", "aucun"),
+                ct("espace", "ok", "bon", { libre_go: 41, total_go: 60, pct: 68 }), ct("disques", "absent", "aucun"), ct("temperatures", "inconnu", "aucun_capteur"), ct("batterie", "absent", "aucune"), ct("maj", "ok", "rien"),
+                ct("secureboot", "ok", "inactif"), ct("manette", "absent", "aucune")];
             resume = { cpu: { nom: "QEMU Virtual CPU version 2.5+", coeurs: 4, threads: 4, virtuel: true }, memoire_go: 8, gpus: [{ nom: "Red Hat Virtio 1.0 GPU", pilote: "virtio-pci", virtuel: true }],
                 disques: [{ nom: "QEMU HARDDISK", go: 64, genre: "ssd" }], espace: { libre_go: 41, total_go: 60 }, ecrans: [{ resolution: "1920×1080", hz: 60 }], tippos: "1.5.0", noyau: "6.17.7", virtuel: true, portable: false };
         } else if (c === "chargement") { controles = []; resume = null; charge = true; }
