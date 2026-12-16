@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <!-- L'outil n'accepte que trois commandes fixes (etat, maj, retour), sans argument libre. Sans mot de passe pour un administrateur présent devant la machine (règle 49-tippos-versions) ; les autres comptes : mot de passe administrateur -->
+  <action id="org.tippos.versions">
+    <description>Check, install or undo TippOS updates</description>
+    <description xml:lang="fr">Chercher, installer ou annuler une mise à jour de TippOS</description>
+    <description xml:lang="ja">TippOS の更新の確認・インストール・取り消し</description>
+    <message>Authentication is required to manage TippOS versions</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/tippos/versions</annotate>
+  </action>
+</policyconfig>

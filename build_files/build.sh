@@ -57,14 +57,14 @@ rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org
 
 # Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
 # Un composant compilé pour d'autres bibliothèques que celles de cette image ne se chargerait pas : il est écarté, bruyamment.
-for c in glass darkly dock connexion bienvenue; do
+for c in glass darkly dock connexion bienvenue versions; do
   [ -d "/composants/$c" ] || continue
   M=$(find "/composants/$c" -type f \( -name '*.so*' -o -path '*/bin/*' \) -exec ldd {} \; 2>&1 | grep -E 'not found|no version information' | sort -u | head -5 || true)
   [ -z "$M" ] && continue
   echo "::warning title=TippOS::$c incompatible avec cette image, écarté : $(tr '\n' ' ' <<< "$M")"; ECARTES="${ECARTES:-} $c"
-  [ "$c" = bienvenue ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }
+  [ "$c" = bienvenue ] || [ "$c" = versions ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }
 done
-for c in glass darkly dock connexion icones bienvenue; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
+for c in glass darkly dock connexion icones bienvenue versions; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
 [ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
 rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
 

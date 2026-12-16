@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=TippOS versions
+Name[fr]=Versions de TippOS
+Name[ja]=TippOS のバージョン
+Comment=See the current version, update, or go back to the previous one
+Comment[fr]=Voir la version en cours, mettre à jour, ou revenir à la version d'avant
+Comment[ja]=現在のバージョンの確認、更新、前のバージョンへの切り替え
+Exec=tippos-versions
+Icon=system-software-update
+Categories=Qt;KDE;System;Settings;
+Keywords=update;rollback;version;mise à jour;retour;バージョン;更新;
+StartupNotify=false
