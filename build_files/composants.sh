@@ -23,7 +23,7 @@ alerte() { echo "::warning title=TippOS::$*"; echo "!! $*" >> /out/alertes.txt; 
 $DNF install git cmake ninja-build gcc-c++ extra-cmake-modules gettext \
   qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qttools-devel \
   kf6-{kconfig,kconfigwidgets,kcoreaddons,kcmutils,kcolorscheme,kguiaddons,ki18n,kiconthemes,kwindowsystem,frameworkintegration,kirigami,kio,kglobalaccel,knotifications,kcrash,kservice,kpackage,kdbusaddons,kirigami-addons}-devel \
-  plasma-workspace-devel plasma-activities-devel plasma-activities-stats-devel libksysguard-devel kf6-{kxmlgui,kwidgetsaddons,ksvg}-devel kdecoration-devel kwayland-devel wayland-devel libepoxy-devel libdrm-devel vulkan-headers libplasma-devel \
+  plasma-workspace-devel plasma-activities-devel plasma-activities-stats-devel libksysguard-devel kf6-{kxmlgui,kwidgetsaddons,ksvg,kitemmodels,kidletime,knotifyconfig,kbookmarks,kparts,ktextwidgets}-devel kdecoration-devel kwayland-devel wayland-devel libepoxy-devel libdrm-devel vulkan-headers libplasma-devel \
   || alerte "Installation des outils de compilation incomplète"
 
 # kwin-devel doit avoir la même version que le KWin de l'image (l'effet est refusé sinon).
