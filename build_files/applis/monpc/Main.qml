@@ -331,7 +331,7 @@ ApplicationWindow {
             width: f.width - 64; x: 32; spacing: 14
             Item { Layout.preferredHeight: 18 }
             RowLayout { spacing: 14; Layout.fillWidth: true
-                IconImage { name: "computer"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
+                IconImage { name: "tippos-monpc"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
                 Text { text: f.title; color: f.pal.texte; font.pixelSize: 28; font.weight: Font.Bold; Layout.fillWidth: true }
             }
             Flow { Layout.fillWidth: true; spacing: 10

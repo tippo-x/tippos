@@ -171,7 +171,7 @@ ApplicationWindow {
             width: f.width - 64; x: 32; spacing: 14
             Item { Layout.preferredHeight: 18 }
             RowLayout { spacing: 14; Layout.fillWidth: true
-                IconImage { name: "applications-development"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
+                IconImage { name: "tippos-atelier"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
                 Text { text: f.title; color: f.pal.texte; font.pixelSize: 28; font.weight: Font.Bold; Layout.fillWidth: true }
             }
             Doux { text: f.t("Start coding, or use AI, in one click. Nothing is installed until you ask, and nothing touches the system itself.", "Mets-toi à coder, ou à utiliser l'IA, en un clic. Rien n'est installé tant que tu ne le demandes pas, et le système lui-même n'est jamais touché.", "ワンクリックでコーディングやAIを始められます。あなたが選ぶまで何もインストールされず、システム自体には一切手を加えません。") }

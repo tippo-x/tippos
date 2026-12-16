@@ -165,7 +165,7 @@ ApplicationWindow {
             width: f.width - 64; x: 32; spacing: 14
             Item { Layout.preferredHeight: 18 }
             RowLayout { spacing: 14; Layout.fillWidth: true
-                IconImage { name: "drive-harddisk"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
+                IconImage { name: "tippos-sauvegarde"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
                 Text { text: f.title; color: f.pal.texte; font.pixelSize: 28; font.weight: Font.Bold; Layout.fillWidth: true }
             }
             Doux { text: f.t("Plug in an external disk and click once. You can then get back any file as it was. Nothing on the disk is erased or formatted.",
