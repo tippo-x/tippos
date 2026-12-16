@@ -1,0 +1,241 @@
+#!/usr/bin/python3 -I
+"""Jeux de TippOS, en simple utilisateur (aucun mot de passe). Commandes fixes :
+  jeux etat                 JSON : boutiques (installée ou non), mesures (oui/non), applis où les mesures marchent
+  jeux installer <boutique> steam | epic | gog | battlenet ; l'avancement s'écrit dans un fichier lu par `avancement`
+                            codes : 0 fait, 5 pas d'Internet, 1 autre erreur
+  jeux ouvrir <boutique>    lance la boutique (détachée) et rend la main
+  jeux avancement           JSON : {"phase", "pct"} de l'installation en cours (pct -1 = on ne sait pas)
+  jeux mesures oui|non      images par seconde, température et charge dans les jeux (MangoHud)
+  jeux manettes             JSON : [{"nom", "batterie"}]
+Flatpak est installé au niveau UTILISATEUR (--user) : cela marche sans mot de passe pour tout le monde, administrateur ou non,
+et ne dépend pas de polkit. Les programmes sont rangés dans le dossier personnel, et se mettent à jour avec « flatpak update »."""
+import json, os, re, shutil, subprocess, sys, urllib.error, urllib.request
+from urllib.parse import urlparse
+
+# Boutique -> (identifiant Flatpak, ce qu'il faut installer)
+HEROIC = "com.heroicgameslauncher.hgl"; FAUGUS = "io.github.Faugus.faugus-launcher"; STEAM_FP = "com.valvesoftware.Steam"
+APPLIS = {"steam": STEAM_FP, "epic": HEROIC, "gog": HEROIC, "battlenet": FAUGUS}
+MESURES_FLATPAK = [STEAM_FP, HEROIC, FAUGUS]
+EXTENSION = "org.freedesktop.Platform.VulkanLayer.MangoHud"
+FLATHUB = "/etc/flatpak/remotes.d/flathub.flatpakrepo"; FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+BATTLENET_URL = "https://www.battle.net/download/getInstallerForGame?os=win&gameProgram=BATTLENET_APP&version=Live"
+RESEAU = re.compile(r"resolve|connect|network|dns|timed? ?out|unreachable|Temporary failure|dial tcp|no route|offline|internet", re.I)
+MARQUE = "# Fichier de TippOS (Jeux). Supprime cette ligne pour garder tes propres réglages."
+CONF_MANGOHUD = MARQUE + "\nfps\nframetime=0\ncpu_stats\ncpu_temp\ngpu_stats\ngpu_temp\nposition=top-left\nfont_size=20\nbackground_alpha=0.4\nround_corners=8\n"
+
+def home(*p): return os.path.join(os.path.expanduser("~"), *p)
+def xdg(var, defaut): return os.environ.get(var) or home(*defaut)
+CACHE = lambda: os.path.join(xdg("XDG_CACHE_HOME", (".cache",)), "tippos-jeux")
+CONFIG = lambda: xdg("XDG_CONFIG_HOME", (".config",))
+DONNEES = lambda: xdg("XDG_DATA_HOME", (".local", "share"))
+TEMOIN = lambda: os.path.join(CONFIG(), "tippos-jeux", "mesures")
+
+# ---------- analyse (testée à la main par iso/tests/test_jeux.py) ----------
+def analyser_manettes(proc):
+    """Contenu de /proc/bus/input/devices -> noms des manettes (les périphériques qui ont un « jsN »), sans doublon d'ordre."""
+    noms = []
+    for bloc in proc.split("\n\n"):
+        nom = re.search(r'^N: Name="(.*)"$', bloc, re.M); h = re.search(r"^H: Handlers=(.*)$", bloc, re.M)
+        if nom and h and re.search(r"\bjs\d+\b", h.group(1)): noms.append(nom.group(1))
+    return noms
+
+def analyser_upower(texte):
+    """Sortie de `upower -i <périphérique>` -> {model, pourcent, jeu} ; None si ce n'est pas une pile."""
+    def champ(k):
+        m = re.search(r"^\s*" + k + r":\s*(.+?)\s*$", texte, re.M); return m.group(1) if m else ""
+    p = re.search(r"^\s*percentage:\s*(\d+(?:[.,]\d+)?)\s*%", texte, re.M)
+    if not p: return None
+    return {"model": champ("model"), "pourcent": round(float(p.group(1).replace(",", "."))), "jeu": "gaming input" in texte.lower() or "gaming_input" in texte}
+
+def associer(noms, piles):
+    """Un nom de manette -> sa pile : même nom, sinon (une seule manette et une seule pile de manette) elles vont ensemble."""
+    res = []; jeu = [p for p in piles if p["jeu"]]
+    for n in noms:
+        b = next((p["pourcent"] for p in piles if p["model"] and p["model"].lower() == n.lower()), None)
+        if b is None and len(noms) == 1 and len(jeu) == 1: b = jeu[0]["pourcent"]
+        res.append({"nom": n, "batterie": b})
+    return res
+
+def progression(ligne, n_total=None):
+    """Une ligne de la sortie de flatpak -> pourcentage 0-100, ou -1 si elle n'en dit rien."""
+    m = re.findall(r"(\d{1,3})%", ligne)
+    if m: return min(100, int(m[-1]))
+    m = re.search(r"(\d+)/(\d+)", ligne)
+    if m and int(m.group(2)) > 0: return max(0, min(99, (int(m.group(1)) - 1) * 100 // int(m.group(2))))
+    return -1
+
+def prefixer_exec(desktop):
+    """Contenu d'un .desktop -> le même, où chaque commande démarre avec MANGOHUD=1 (Steam installé dans le système)."""
+    return "".join((re.sub(r"^(Exec=)(?!env MANGOHUD=1 )", r"\1env MANGOHUD=1 ", l) if l.startswith("Exec=") else l) for l in desktop.splitlines(True))
+
+def branche_extension(runtime, platforms_installes):
+    """Branche de l'extension MangoHud pour un runtime : celle du runtime Freedesktop, sinon la plus récente déjà installée, sinon 26.08."""
+    m = re.match(r"org\.freedesktop\.Platform/[^/]+/(.+)$", runtime or "")
+    if m: return m.group(1)
+    return max(platforms_installes, default="26.08", key=lambda b: [int(x) if x.isdigit() else 0 for x in b.split(".")])
+
+# ---------- système ----------
+def lancer(cmd, **kw): return subprocess.run(cmd, capture_output=True, text=True, **kw)
+def flatpak_installe(app):
+    try: return lancer(["flatpak", "info", app], timeout=30).returncode == 0
+    except (OSError, subprocess.SubprocessError): return False
+def steam_natif(): return shutil.which("steam")
+
+def trouver_battlenet():
+    """Cherche Battle.net.exe dans les préfixes de Faugus (profondeur limitée)."""
+    for racine in (home("Faugus"), home(".var/app", FAUGUS, "data"), home(".var/app", FAUGUS)):
+        base = racine.rstrip(os.sep).count(os.sep)
+        for d, sous, fichiers in os.walk(racine):
+            if d.count(os.sep) - base > 7: sous[:] = []; continue
+            if "Battle.net.exe" in fichiers: return os.path.join(d, "Battle.net.exe")
+    return None
+
+def mesures_actives(): return os.path.exists(TEMOIN())
+
+def etat():
+    steam = bool(steam_natif()) or flatpak_installe(STEAM_FP)
+    heroic = flatpak_installe(HEROIC); faugus = flatpak_installe(FAUGUS)
+    bn = faugus and trouver_battlenet() is not None
+    b = {"steam": steam, "epic": heroic, "gog": heroic, "battlenet": bn}
+    return {"boutiques": {k: {"installee": v} for k, v in b.items()}, "faugus": faugus,
+            "mesures": mesures_actives(), "steam_natif": bool(steam_natif())}
+
+# ---------- avancement ----------
+def ecrire_avancement(phase, pct):
+    os.makedirs(CACHE(), exist_ok=True); f = os.path.join(CACHE(), "avancement.json")
+    with open(f + ".tmp", "w") as o: json.dump({"phase": phase, "pct": pct}, o)
+    os.replace(f + ".tmp", f)
+def lire_avancement():
+    try: return json.load(open(os.path.join(CACHE(), "avancement.json")))
+    except (OSError, ValueError): return {"phase": "", "pct": -1}
+
+def flatpak_user(args, phase, pct_debut=0, pct_fin=100):
+    """flatpak en mode utilisateur ; renvoie (code, sortie). L'avancement est écrit au fil de l'eau."""
+    p = subprocess.Popen(["flatpak", "--user"] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    tout = ""
+    for l in p.stdout:
+        tout += l; q = progression(l)
+        if q >= 0: ecrire_avancement(phase, pct_debut + (pct_fin - pct_debut) * q // 100)
+    return p.wait(), tout
+
+def installer_flatpak(app):
+    ecrire_avancement("prepare", -1)
+    r = lancer(["flatpak", "--user", "remotes", "--columns=name"])
+    if "flathub" not in r.stdout.split():
+        src = FLATHUB if os.path.exists(FLATHUB) else FLATHUB_URL
+        c, s = flatpak_user(["remote-add", "--if-not-exists", "flathub", src], "prepare")
+        if c: return 5 if RESEAU.search(s) else 1
+    ecrire_avancement("installe", -1)
+    c, s = flatpak_user(["install", "-y", "--noninteractive", "flathub", app], "installe")
+    if c: return 5 if RESEAU.search(s) else 1
+    if mesures_actives(): appliquer_flatpak(app, True)
+    return 0
+
+def telecharger_battlenet():
+    dossier = CACHE(); os.makedirs(dossier, exist_ok=True); dest = os.path.join(dossier, "Battle.net-Setup.exe")
+    ecrire_avancement("telecharge", 0)
+    try:
+        with urllib.request.urlopen(BATTLENET_URL, timeout=30) as r:
+            h = urlparse(r.geturl()).hostname or ""
+            if not (h == "battle.net" or h.endswith(".battle.net")) or urlparse(r.geturl()).scheme != "https": return None, 1
+            total = int(r.headers.get("Content-Length") or 0); lu = 0
+            with open(dest + ".part", "wb") as o:
+                while True:
+                    b = r.read(65536)
+                    if not b: break
+                    o.write(b); lu += len(b)
+                    if total: ecrire_avancement("telecharge", min(99, lu * 100 // total))
+        if open(dest + ".part", "rb").read(2) != b"MZ": os.remove(dest + ".part"); return None, 1
+        os.replace(dest + ".part", dest); return dest, 0
+    except (urllib.error.URLError, OSError, ValueError): return None, 5
+
+def detacher(cmd, env=None):
+    e = dict(os.environ); e.update(env or {})
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=e)
+
+def installer(b):
+    if b == "battlenet":
+        if not flatpak_installe(FAUGUS): c = installer_flatpak(FAUGUS);
+        else: c = 0
+        if c: return c
+        f, c = telecharger_battlenet()
+        if c: return c
+        ecrire_avancement("ouvre", 100)
+        detacher(["flatpak", "run", FAUGUS, f])         # comme un double-clic sur un .exe
+        return 0
+    return installer_flatpak(APPLIS[b])
+
+def ouvrir(b):
+    env = {"MANGOHUD": "1"} if mesures_actives() else {}
+    if b == "steam":
+        if steam_natif(): detacher(["steam"], env)
+        else: detacher(["flatpak", "run", STEAM_FP])
+    elif b in ("epic", "gog"): detacher(["flatpak", "run", HEROIC])
+    elif b == "battlenet":
+        exe = trouver_battlenet()
+        detacher(["flatpak", "run", FAUGUS] + ([exe] if exe else []))
+    return 0
+
+# ---------- mesures (MangoHud) ----------
+def appliquer_flatpak(app, oui):
+    if not flatpak_installe(app): return "absente"
+    if oui:
+        lancer(["flatpak", "override", "--user", "--env=MANGOHUD=1", "--filesystem=xdg-config/MangoHud:ro", app])
+        rt = re.search(r"^\s*Runtime:\s*(\S+)", lancer(["flatpak", "info", app]).stdout, re.M)
+        pf = [l.split("/")[-1].strip() for l in lancer(["flatpak", "list", "--runtime", "--columns=ref"]).stdout.splitlines() if l.startswith("org.freedesktop.Platform/")]
+        br = branche_extension(rt.group(1) if rt else "", pf)
+        if lancer(["flatpak", "info", EXTENSION + "//" + br]).returncode:
+            c, s = flatpak_user(["install", "-y", "--noninteractive", "flathub", EXTENSION + "//" + br], "mesures")
+            if c: return "reseau" if RESEAU.search(s) else "extension"
+    else: lancer(["flatpak", "override", "--user", "--unset-env=MANGOHUD", app])
+    return "ok"
+
+def mesures(oui):
+    res = {}
+    t = TEMOIN()
+    if oui:
+        conf = os.path.join(CONFIG(), "MangoHud", "MangoHud.conf")
+        if not os.path.exists(conf) or MARQUE in open(conf).read():
+            os.makedirs(os.path.dirname(conf), exist_ok=True); open(conf, "w").write(CONF_MANGOHUD)
+        os.makedirs(os.path.dirname(t), exist_ok=True); open(t, "w").close()
+    else:
+        try: os.remove(t)
+        except OSError: pass
+    # Steam installé dans le système : une copie de son lanceur, dans le dossier personnel, qui démarre avec MangoHud
+    perso = os.path.join(DONNEES(), "applications", "steam.desktop"); src = "/usr/share/applications/steam.desktop"
+    if steam_natif():
+        if oui and os.path.exists(src):
+            os.makedirs(os.path.dirname(perso), exist_ok=True); open(perso, "w").write(prefixer_exec(open(src).read())); res["steam"] = "ok"
+        else:
+            try:
+                if "MANGOHUD=1" in open(perso).read(): os.remove(perso)
+            except OSError: pass
+            res["steam"] = "ok" if not oui else "absente"
+    for app, cle in ((STEAM_FP, "steam"), (HEROIC, "heroic"), (FAUGUS, "faugus")):
+        if cle == "steam" and steam_natif(): continue
+        res[cle] = appliquer_flatpak(app, oui)
+    return {"mesures": oui, "applis": res}
+
+def manettes():
+    try: noms = analyser_manettes(open("/proc/bus/input/devices").read())
+    except OSError: noms = []
+    piles = []
+    try: chemins = lancer(["upower", "-e"], timeout=10).stdout.split()
+    except (OSError, subprocess.SubprocessError): chemins = []
+    for c in chemins:
+        if "gaming_input" in c or "battery" in c:
+            try: p = analyser_upower(lancer(["upower", "-i", c], timeout=10).stdout)
+            except (OSError, subprocess.SubprocessError): p = None
+            if p: p["jeu"] = p["jeu"] or "gaming_input" in c; piles.append(p)
+    return associer(noms, piles)
+
+def main(argv):
+    a = argv[1:]
+    if a == ["etat"]: print(json.dumps(etat()))
+    elif a == ["avancement"]: print(json.dumps(lire_avancement()))
+    elif a == ["manettes"]: print(json.dumps(manettes()))
+    elif len(a) == 2 and a[0] == "mesures" and a[1] in ("oui", "non"): print(json.dumps(mesures(a[1] == "oui")))
+    elif len(a) == 2 and a[0] == "installer" and a[1] in APPLIS: sys.exit(installer(a[1]))
+    elif len(a) == 2 and a[0] == "ouvrir" and a[1] in APPLIS: sys.exit(ouvrir(a[1]))
+    else: sys.exit(__doc__)
+if __name__ == "__main__": main(sys.argv)

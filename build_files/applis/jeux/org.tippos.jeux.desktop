@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Games
+Name[fr]=Jeux
+Name[ja]=ゲーム
+Comment=Install your game stores, see performance in games, check your controllers
+Comment[fr]=Installer tes boutiques de jeux, voir les performances, vérifier tes manettes
+Comment[ja]=ゲームストアのインストール、パフォーマンス表示、コントローラーの確認
+Exec=tippos-jeux
+Icon=applications-games
+Categories=Qt;KDE;Game;
+Keywords=games;steam;epic;gog;battle.net;controller;fps;jeux;manette;ゲーム;
+StartupNotify=false
