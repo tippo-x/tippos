@@ -16,7 +16,7 @@ Item {
     // ---- état
     property string mode: "off"            // off | choix | remplir
     property var sortie: null              // écran concerné
-    onModeChanged: { var n = 0, w = Workspace.windows; for (var i = 0; i < w.length; i++) if (w[i].internal) n++; console.info("tippos_ranger: mode=" + mode + " fenetres internes=" + n + " sortie=" + sortie); }
+    onModeChanged: { var n = 0, w = Workspace.windows; for (var i = 0; i < w.length; i++) if (w[i].internal) n++; console.info("tippos_ranger: voile.visible=" + voile.visible + " mode=" + mode + " fenetres internes=" + n + " sortie=" + sortie); }
     property rect zone: Qt.rect(0, 0, 1, 1) // zone de travail réelle (sans barre ni Dock)
     property var cible: null               // fenêtre à placer en premier
     property var dispo: null               // disposition choisie
@@ -235,6 +235,7 @@ Item {
         // origine de la zone de travail dans la fenêtre
         onVisibleChanged: console.info("tippos_ranger: voile visible=" + visible + " " + x + "," + y + " " + width + "x" + height)
         onActiveChanged: console.info("tippos_ranger: voile active=" + active)
+        Component.onCompleted: console.info("tippos_ranger: voile cree visible=" + visible)
         readonly property real ox: racine.zone.x - x
         readonly property real oy: racine.zone.y - y
 

@@ -40,6 +40,7 @@ spectacle -b -n -f -o "$SORTIE/apres1.png" >> /tmp/spectacle.log 2>&1; sleep 1
 echo "== scenario 2 : quatre quarts, 3 fenêtres, puis Échap"
 inv TipposRanger 2; inv Ranger-5; inv Ranger-Entree 2; inv Ranger-Entree 2; spectacle -b -n -f -o "$SORTIE/remplir.png" >> /tmp/spectacle.log 2>&1; inv Ranger-Entree 2; inv Ranger-Echap 1
 sleep 8
+echo "== osd"; cat /usr/share/kwin/scripts/desktopchangeosd/contents/ui/osd.qml | head -60
 echo "== journal du script"; grep -E "tippos_ranger|SONDE|ReferenceError|TypeError|qml.*(rror|arning)" /tmp/kwin.log | cut -c1-600
 echo "== spectacle"; tail -3 /tmp/spectacle.log; ls -la "$SORTIE"
 grep -E "tippos_ranger: geometrie" /tmp/kwin.log | sed 's/.*geometrie //' > /tmp/geo.txt
