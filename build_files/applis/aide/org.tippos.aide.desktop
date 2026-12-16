@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Help
+Name[fr]=Aide
+Name[ja]=ヘルプ
+Comment=Learn TippOS in a few minutes and find any shortcut or how-to
+Comment[fr]=Apprendre TippOS en quelques minutes et retrouver n'importe quel geste
+Comment[ja]=数分で TippOS を覚えて、ショートカットや使い方をすぐ調べられます
+Exec=tippos-aide
+Icon=help-browser
+Categories=Qt;KDE;Utility;
+Keywords=help;shortcuts;tips;how to;guide;aide;raccourcis;astuces;comment faire;guide;ヘルプ;ショートカット;使い方;ガイド;
+StartupNotify=false
