@@ -37,4 +37,12 @@ with tempfile.TemporaryDirectory() as t:
         for f, x in (("class", "0x030000"), ("vendor", v), ("device", dev)): open(f"{t}/{n}/{f}", "w").write(x + "\n")
     carte("a", "0x1002", "0x744c"); assert m.variante(t, False) == "tippos-amd"; carte("b", "0x10de", "0x1b80"); assert m.variante(t, False) == "tippos-nvidia-ancien"
     carte("b", "0x10de", "0x2684"); assert m.variante(t, False) == "tippos"; assert m.variante(t, True) == "tippos-amd"
+# Avancement : Anaconda parle la langue de l'utilisateur, seul son journal technique reste en anglais
+with tempfile.TemporaryDirectory() as t:
+    m.TRAVAIL, m.PAQUETS, octets = t, f"{t}/p.log", [1000]; m.recu = lambda: octets[0]; i = m.Installation(c, 4000); ecrire = lambda f, x: open(f"{t}/{f}", "w").write(x)
+    i.suivre(); assert (i.etape, i.part) == ("preparation", 0); ecrire("anaconda.log", "Création de efi\n.\n.\n.\n.\n"); i.suivre(); assert i.etape == "disque"
+    ecrire("p.log", "INFO:x:ostree image deploy starting\n"); i.suivre(); octets[0] = 3000; i.suivre(); assert i.etape == "telechargement" and .44 < i.part < .46; octets[0] = 5200; i.suivre(); assert i.etape == "ecriture" and i.part <= .93
+    ecrire("p.log", "deploy starting\nostree admin deploy complete"); i.suivre(); assert i.etape == "finition" and not i.erreur and not i.fini
+    ecrire("fini", ""); i.suivre(); assert i.fini and i.part == 1
+    j = m.Installation(c, 0); os.remove(f"{t}/fini"); ecrire("erreur", ""); j.suivre(); assert "Création de efi" in j.erreur
 print("moteur : tout est bon")

@@ -2,7 +2,7 @@
 Le travail risqué (partitions, démarrage, comptes) est confié à Anaconda, l'installateur de Fedora, piloté par un kickstart."""
 import json, os, re, shlex, subprocess, time, urllib.request
 
-REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9; TRAVAIL = "/run/tippos-installateur"
+REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9; TRAVAIL = "/run/tippos-installateur"; PAQUETS = "/tmp/packaging.log"
 GPT_WINDOWS = {"de94bba4-06d1-4d40-a16a-bfd50179d6ac"}                       # partition de récupération de Windows
 GPT_EFI = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"; NTFS = {"ntfs", "bitlocker"}
 RESERVES = {"root", "bin", "daemon", "adm", "lp", "sync", "shutdown", "halt", "mail", "operator", "games", "ftp", "nobody", "dbus", "tss", "polkitd", "wheel", "sudo", "admin", "users", "audio", "video", "disk", "input", "render", "systemd", "sddm", "avahi", "chrony", "colord", "flatpak", "geoclue", "pipewire", "rtkit", "usbmuxd", "gamemode", "docker", "libvirt", "kvm", "sshd", "rpc", "bazzite"}
@@ -180,6 +180,10 @@ C=/etc/pki/akmods/certs/akmods-ublue.der
 if mokutil --sb-state 2>/dev/null | grep -q enabled && [ -e $C ]; then mokutil --timeout -1; printf 'tippos\\ntippos\\n' | mokutil --import $C; fi
 %end
 
+%onerror
+mkdir -p {TRAVAIL}; touch {TRAVAIL}/erreur
+%end
+
 %post --nochroot
 sync; mkdir -p {TRAVAIL}; touch {TRAVAIL}/fini
 # L'installateur affiche sa dernière page ; on redémarre quand l'utilisateur clique
@@ -196,25 +200,26 @@ class Installation:
         s.depart = s.base = None; s.vu = time.monotonic(); s.journal = f"{TRAVAIL}/anaconda.log"
     def lancer(s):
         os.makedirs(TRAVAIL, mode=0o700, exist_ok=True)
-        for f in ("fini", "redemarrer"):
-            if os.path.exists(f"{TRAVAIL}/{f}"): os.remove(f"{TRAVAIL}/{f}")
+        for f in (f"{TRAVAIL}/fini", f"{TRAVAIL}/redemarrer", f"{TRAVAIL}/erreur", PAQUETS):
+            if os.path.exists(f): os.remove(f)
         ks = f"{TRAVAIL}/installation.ks"
         with open(os.open(ks, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: f.write(recette(s.choix))
         e = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "GDK_BACKEND")}
         s.p = subprocess.Popen(["anaconda", "--cmdline", f"--kickstart={ks}"], stdin=subprocess.DEVNULL, stdout=open(s.journal, "w"), stderr=subprocess.STDOUT, env={**e, "LANG": "C.UTF-8"})
     def suivre(s):
         """À appeler chaque seconde."""
-        t = open(s.journal, errors="replace").read() if os.path.exists(s.journal) else ""
+        lire = lambda f: open(f, errors="replace").read() if os.path.exists(f) else ""
+        t = lire(s.journal); p = lire(PAQUETS)          # t est traduit dans la langue choisie, p reste toujours en anglais
         if os.path.exists(f"{TRAVAIL}/fini"): s.etape, s.part, s.fini = "fini", 1.0, True; return
-        if "installation was stopped due to an error" in t or "Traceback (most recent call last)" in t or (hasattr(s, "p") and s.p.poll() is not None):
-            s.erreur = "\n".join([l for l in t.splitlines() if l.strip(" .")][-14:]) or "anaconda"; return
-        if "Deployment starting" in t and "Deployment complete" not in t:
+        if os.path.exists(f"{TRAVAIL}/erreur") or (hasattr(s, "p") and s.p.poll() is not None):
+            s.erreur = "\n".join([l for l in t.splitlines() if l.strip(" .")][-14:] + p.splitlines()[-6:]) or "anaconda"; return
+        if "ostree admin deploy complete" in p: s.etape = "finition"; s.part = min(.99, max(.93, s.part + .0015))
+        elif "deploy starting" in p:
             if s.depart is None: s.depart, s.base = time.monotonic(), recu()
             f = min(1.0, (recu() - s.base) / s.total) if s.total else min(.95, (time.monotonic() - s.depart) / 1800)
             s.etape = "telechargement" if f < .995 else "ecriture"; s.part = max(s.part, .04 + .82 * f)
             if f >= .995: s.part = min(.93, s.part + .0004)
-        elif "Deployment complete" in t: s.etape = "finition"; s.part = min(.99, max(.93, s.part + .0015))
-        elif re.search(r"Creating|Formatting|partition|btrfs", t): s.etape = "disque"; s.part = max(s.part, .02)
+        elif t.count("\n") > 3: s.etape = "disque"; s.part = max(s.part, .02)
     def restant(s):
         """Secondes restantes pour le téléchargement, quand l'estimation est fiable."""
         if s.etape != "telechargement" or s.depart is None or not s.total: return None
