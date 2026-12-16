@@ -7,7 +7,9 @@ dnf -y install lorax xorriso cpio gnupg2 curl >/dev/null
 U=https://dl.fedoraproject.org/pub/fedora/linux/releases/$F/Everything/x86_64/iso
 ISO=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-netinst-x86_64-$F-[0-9.]+\.iso" | sort -V | tail -1)
 SOMMES=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-$F-[0-9.]+-x86_64-CHECKSUM" | sort -V | tail -1)
-cd "$W"; curl -fsSL --retry 5 -O "$U/$ISO"; curl -fsSL --retry 5 -O "$U/$SOMMES"
+cd "$W"; curl -fsSL --retry 5 -O "$U/$SOMMES"
+# Miroirs Fedora ; reprise là où la connexion a coupé. L'empreinte signée est vérifiée juste après.
+for i in 1 2 3 4 5 6 7 8; do curl -fL -sS --retry 3 -C - -o "$ISO" "https://download.fedoraproject.org/pub/fedora/linux/releases/$F/Everything/x86_64/iso/$ISO" && break; sleep 5; done
 # L'image de départ doit être signée par Fedora
 curl -fsSL https://fedoraproject.org/fedora.gpg | gpg --batch --import; gpg --batch --output sommes --decrypt "$SOMMES"
 grep "$ISO" sommes | sha256sum -c -
