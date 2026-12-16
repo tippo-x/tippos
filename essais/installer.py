@@ -97,6 +97,7 @@ def utiliser():
             if vues and time.monotonic() - debut > vues[0]: vm.capture(f"demarrage-{vues.pop(0)}s")
             return sessions("greeter")
         attendre(pret, 900, "écran de connexion", 5)
+        vm.qmp("query-status")            # relève les redémarrages survenus depuis la dernière capture
         if vm.redemarrages: constats.append(f"premier démarrage : la machine a redémarré {vm.redemarrages} fois avant l'écran de connexion")
         attendre(lambda: vm.nuances() > 100, 120, "image à l'écran de connexion"); time.sleep(12); vm.capture("connexion")
     with etape("Ouverture de la session"):
@@ -110,10 +111,12 @@ def utiliser():
         for l in ("esc", "meta_l"): vm.touche(l); time.sleep(5)
         vm.capture("menu"); vm.touche("esc"); time.sleep(2)
     with etape("État du système"):
-        note("Système", "bootc status; uname -r; uptime; systemd-analyze; free -m; df -h / /var /boot; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL,MOUNTPOINTS; efibootmgr")
-        note("Clavier", f"localectl; cat /etc/tippos/clavier; cat /home/{COMPTE}/.config/kxkbrc")
+        note("Système", "bootc status; uname -r; uptime; systemd-analyze; systemd-analyze blame | head -n 15; journalctl --list-boots --no-pager; timedatectl; free -m; df -h / /var /boot; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL,MOUNTPOINTS")
+        demarrage = note("Menu de démarrage du PC", "efibootmgr"); clavier = note("Clavier", f"localectl; cat /etc/tippos/clavier; cat /home/{COMPTE}/.config/kxkbrc")
+        if (m := re.search(r"BootCurrent: (\w+)", demarrage)) and (e := re.search(rf"Boot{m[1]}\*? (.+?)\t", demarrage)) and "TippOS" not in e[1]: constats.append(f"le PC annonce « {e[1]} » au lieu de TippOS dans son menu de démarrage")
+        if (m := re.search(r"LayoutList=(\S*)", clavier)) and m[1].split(",")[0] != o.clavier: constats.append(f"clavier de la session : « {m[1]} », alors que « {o.clavier} » a été choisi dans l'installateur")
         pannes = note("Services en panne", "systemctl --failed --no-legend --plain"); plantages = note("Programmes plantés", "coredumpctl --no-pager --no-legend list")
-        note("Erreurs du journal", "journalctl -b -p err --no-pager -o short-monotonic | tail -n 150"); note("Refus SELinux", "journalctl -b --no-pager -o cat _TRANSPORT=audit | grep denied | tail -n 40")
+        note("Erreurs du journal", "journalctl -b -p err --no-pager -o short-monotonic | grep -vE 'Failed to resolve group|NameOwnerChanged|systemd-analyze' | tail -n 150"); note("Refus SELinux", "journalctl -b --no-pager -o cat _TRANSPORT=audit | grep denied | tail -n 40")
         note("Installation, fin de recette", "cat /var/log/tippos-installation.log")
         constats.extend(f"service en panne : {l.split()[0]}" for l in pannes.splitlines() if l.strip())
         constats.extend(sorted({f"programme planté : {m[1]}" for m in re.finditer(r"(/\S+)\s+\S+\s*$", plantages, re.M)}))
