@@ -121,7 +121,7 @@ ApplicationWindow {
         implicitHeight: col.implicitHeight + 36
         border.color: bon ? f.pal.ok : Qt.alpha(f.pal.texte, .10)
         ColumnLayout { id: col; anchors { fill: parent; margins: 18 } spacing: 8
-            Text { text: c.nom; color: f.pal.texte; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true; elide: Text.ElideRight }
+            Text { text: c.nom; color: f.pal.texte; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
             Doux { text: c.detail; font.pixelSize: 13 }
             Doux { visible: c.note !== ""; text: c.note; font.pixelSize: 12; color: Qt.alpha(f.pal.texte, .58) }
             Text { Layout.fillWidth: true; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.Wrap
@@ -234,7 +234,7 @@ ApplicationWindow {
                         onClicked: f.claude ? f.lancer(["claude", "ouvrir"]) : f.op("claude", ["claude", "installer"]) }
                     Bouton { pal: f.pal; text: f.t("About accounts", "À propos des comptes", "アカウントについて"); onClicked: f.web("https://code.claude.com/docs/en/setup") }
                 }
-                Fiche { id: ol; cle: "ollama"; nom: f.t("AI on this computer (Ollama)", "L'IA sur cet ordinateur (Ollama)", "このPC上のAI（Ollama）")
+                Fiche { id: ol; cle: "ollama"; nom: f.t("AI on this PC (Ollama)", "L'IA ici (Ollama)", "PC上のAI（Ollama）")
                     bon: f.ollama.actif
                     statut: f.ollama.actif ? f.t("Running", "Allumée", "実行中") : f.ollama.installe ? f.t("Installed, switched off", "Installée, éteinte", "インストール済み（停止中）") : f.txtPas
                     detail: f.t("Chat with an AI model that runs on your own machine: nothing leaves it and no account is needed.", "Discute avec un modèle d'IA qui tourne sur ta machine : rien n'en sort et aucun compte n'est nécessaire.", "あなたのPC上で動くAIモデルと会話できます。データは外に出ず、アカウントも不要です。")
