@@ -1,10 +1,12 @@
 #!/usr/bin/python3 -I
-"""Versions de TippOS, en administrateur (par pkexec). Trois commandes fixes, aucun argument libre :
+"""Versions de TippOS, en administrateur (par pkexec). Commandes fixes, aucun argument libre :
   versions etat     JSON : en_cours, attente (prête au redémarrage), avant (version d'avant), retour_prevu
   versions maj      bootc upgrade, la sortie défile ; code 5 = pas d'Internet
-  versions retour   bootc rollback : la version d'avant démarrera au prochain redémarrage"""
-import json, re, subprocess, sys
-BOOTC = "/usr/bin/bootc"
+  versions retour   bootc rollback : la version d'avant démarrera au prochain redémarrage. Les mises à jour automatiques du système s'arrêtent
+                    ensuite PAUSE jours, sinon la nuit suivante réinstallerait la version qu'on vient de quitter ; `maj` les reprend tout de suite
+  versions auto     mise à jour automatique de la nuit (uupd.service) : tout, ou tout sauf le système pendant cette pause"""
+import datetime, json, os, re, subprocess, sys
+BOOTC = "/usr/bin/bootc"; UUPD = ["/usr/bin/uupd", "--log-level=debug", "--json"]; MEMO = "/var/lib/tippos/retour-le"; PAUSE = 14
 RESEAU = re.compile(r"resolve|connect|network|dns|timed? ?out|unreachable|Temporary failure|dial tcp|no route", re.I)
 
 def _ver(d):
@@ -20,22 +22,38 @@ def analyser(texte):
     if not isinstance(s, dict) or not s.get("booted"): raise ValueError("pas démarré depuis une image bootc")
     return {"en_cours": _ver(s["booted"]), "attente": _ver(s.get("staged")), "avant": _ver(s.get("rollback")), "retour_prevu": bool(s.get("rollbackQueued"))}
 
+def pause(aujourdhui=None):
+    """Date (AAAA-MM-JJ) jusqu'à laquelle le système ne se met pas à jour tout seul, ou None."""
+    try: fin = datetime.date.fromisoformat(open(MEMO).read().strip()) + datetime.timedelta(days=PAUSE)
+    except (OSError, ValueError): return None
+    return fin.isoformat() if (aujourdhui or datetime.date.today()) < fin else None
+def reprendre():
+    try: os.remove(MEMO)
+    except OSError: pass
+
 def etat():
     r = subprocess.run([BOOTC, "status", "--json"], capture_output=True, text=True)
     if r.returncode: sys.exit(2)
-    try: print(json.dumps(analyser(r.stdout)))
+    try: print(json.dumps({**analyser(r.stdout), "pause": pause()}))
     except ValueError: sys.exit(2)
 
 def maj():
     p = subprocess.Popen([BOOTC, "upgrade"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True); tout = ""
     for l in p.stdout: tout += l; print(l, end="", flush=True)
     c = p.wait()
+    if c == 0: reprendre()
     sys.exit(0 if c == 0 else 5 if RESEAU.search(tout) else 1)
 
 def main(argv):
     c = argv[1] if len(argv) == 2 else ""
     if c == "etat": etat()
     elif c == "maj": maj()
-    elif c == "retour": sys.exit(subprocess.run([BOOTC, "rollback"], stdout=subprocess.DEVNULL).returncode and 1)
+    elif c == "retour":
+        if subprocess.run([BOOTC, "rollback"], stdout=subprocess.DEVNULL).returncode: sys.exit(1)
+        if pause(): reprendre()                                       # retour annulé, ou version récente reprise
+        else:
+            os.makedirs(os.path.dirname(MEMO), exist_ok=True)
+            with open(MEMO, "w") as o: o.write(datetime.date.today().isoformat())
+    elif c == "auto": os.execv(UUPD[0], UUPD + (["--disable-module-system"] if pause() else []))
     else: sys.exit(__doc__)
 if __name__ == "__main__": main(sys.argv)
