@@ -319,15 +319,15 @@ Item {
                 model: racine.mode === "remplir" ? racine.dispo.length : 0
                 delegate: Rectangle {
                     id: lieu
-                    readonly property int z: index
-                    readonly property rect g: racine.rectZone(racine.dispo[z], racine.zone)
-                    readonly property bool faite: racine.zonesFaites[z]
+                    readonly property int nz: index
+                    readonly property rect g: racine.rectZone(racine.dispo[nz], racine.zone)
+                    readonly property bool faite: racine.zonesFaites[nz]
                     readonly property int pas: 50
                     x: g.x - voile.x; y: g.y - voile.y; width: g.width; height: g.height
                     radius: 16
                     color: faite ? "#264f7cff" : racine.verre
-                    border.width: racine.courant === z && !faite ? 2 : 1
-                    border.color: faite || racine.courant === z ? racine.accent : (racine.clair ? "#22000000" : "#26ffffff")
+                    border.width: racine.courant === nz && !faite ? 2 : 1
+                    border.color: faite || racine.courant === nz ? racine.accent : (racine.clair ? "#22000000" : "#26ffffff")
                     Text {
                         visible: lieu.faite; anchors.centerIn: parent
                         text: "✓"; color: racine.accent; font.pixelSize: 34; font.family: racine.police
@@ -340,7 +340,7 @@ Item {
                             delegate: Rectangle {
                                 readonly property var w: racine.restantes[index]
                                 width: parent.width; height: lieu.pas; radius: 11
-                                color: ma.containsMouse || (racine.courant === lieu.z && index === 0) ? "#334f7cff" : (racine.clair ? "#12000000" : "#14ffffff")
+                                color: ma.containsMouse || (racine.courant === lieu.nz && index === 0) ? "#334f7cff" : (racine.clair ? "#12000000" : "#14ffffff")
                                 Loader {
                                     id: ico
                                     x: 10; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28
@@ -356,7 +356,7 @@ Item {
                                     anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
                                     text: index < 9 ? "" + (index + 1) : ""; color: racine.doux; font.family: racine.police; font.pixelSize: 12
                                 }
-                                MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onEntered: racine.courant = lieu.z; onClicked: racine.remplir(lieu.z, w) }
+                                MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; onEntered: racine.courant = lieu.nz; onClicked: racine.remplir(lieu.nz, w) }
                             }
                         }
                     }
