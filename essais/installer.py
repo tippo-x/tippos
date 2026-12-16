@@ -12,7 +12,7 @@ COMPTE = "testeur"                        # lettres au même endroit sur tous le
 T = "/run/tippos-installateur"
 DISPOSITION = {"jp": ("jp", ""), "fr": ("fr", "oss")}
 CHIFFRE = {"jp": "", "fr": "shift-"}      # sur un clavier AZERTY, les chiffres demandent Maj
-DOCK = 1012, 1070; ICONE = 919, 1041; CARTE_PIN = 960, 400
+DOCK = 1012, 1070; ICONE = 919, 1041; CARTE_PIN = 960, 400; ZONE_PIN = 820, 330, 1100, 470
 # Touches dont le caractère dépend du clavier : si l'écran de connexion n'a pas le clavier choisi, le mot de passe est refusé
 PIEGES = {"jp": ["bracket_left"], "fr": ["q", "w"]}
 
@@ -102,6 +102,9 @@ def sessions(classe):
     r = vm.sh("for i in $(loginctl list-sessions --no-legend | awk '{print $1}'); do loginctl show-session $i -p Class -p Type -p State -p Name -p LockedHint --value | tr '\\n' ' '; echo; done", 10) or ""
     return [l for l in map(str.split, r.splitlines()) if classe in l and "active" in l and ("wayland" in l or "x11" in l)]
 
+def dans_session(c, delai=30):
+    """Commande lancée avec le compte de l'essai, dans sa session."""
+    return vm.sh(f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus {c}", delai)
 def ouverte(): return any(COMPTE in l for l in sessions("user"))
 def verrouillee(): return any(COMPTE in l and "yes" in l for l in sessions("user"))
 def bureau(): attendre(lambda: (vm.sh(f"pgrep -u {COMPTE} -x plasmashell", 10) or "").strip(), 180, "bureau (plasmashell)", 4)
@@ -113,12 +116,12 @@ def connecter(touches, nom):
     except Echec: pam("Connexion refusée"); raise
 def fermer():
     """Ferme la session comme le menu Démarrer, et attend le retour de l'écran de connexion."""
-    vm.sh(f"busctl --user -M {COMPTE}@ call org.kde.Shutdown /Shutdown org.kde.Shutdown logout"); attendre(lambda: not ouverte() and sessions("greeter"), 90, "retour à l'écran de connexion", 3)
+    dans_session("busctl --user call org.kde.Shutdown /Shutdown org.kde.Shutdown logout"); attendre(lambda: not ouverte() and sessions("greeter"), 90, "retour à l'écran de connexion", 3)
     attendre(lambda: vm.nuances() > 100, 60, "image à l'écran de connexion"); time.sleep(8)
 
 def nouveautes():
     with etape("Clavier de la session", vital=False):
-        r = note("Clavier", f"localectl; cat /etc/tippos/clavier; cat /home/{COMPTE}/.config/kxkbrc; busctl --user -M {COMPTE}@ call org.kde.keyboard /Layouts org.kde.KeyboardLayouts getLayoutsList; cat /home/{COMPTE}/.config/fcitx5/profile 2>/dev/null")
+        r = note("Clavier", f"localectl; cat /etc/tippos/clavier; cat /home/{COMPTE}/.config/kxkbrc; cat /home/{COMPTE}/.config/fcitx5/profile 2>/dev/null")
         lire = lambda c: (re.search(rf"^{c}=(.*)$", r, re.M) or ["", ""])[1].strip(); vu = lire("LayoutList"), lire("VariantList")
         if vu != DISPOSITION[o.clavier]: raise Echec(f"la session est en {vu}, l'installateur en {DISPOSITION[o.clavier]}")
     with etape("Dock et loupe", vital=False):
@@ -128,8 +131,11 @@ def nouveautes():
     regle = False
     with etape("Choix d'un code PIN", vital=False):
         if vm.sh("test -x /usr/libexec/tippos/connexion && echo oui") != "oui": raise Echec("cette version de TippOS n'a pas de code PIN")
-        vm.sh(f"systemd-run --user -M {COMPTE}@ --collect tippos-bienvenue --connexion"); time.sleep(8); vm.capture("pin-page")
-        vm.clic(*CARTE_PIN); time.sleep(2); vm.capture("pin-choisi"); vm.discret = True; vm.taper([*secret, "tab", *pin, "tab", *pin, "ret"])
+        r = dans_session("systemd-run --user --collect tippos-bienvenue --connexion"); attendre(lambda: vm.sh("pgrep tippos-bienvenu"), 20, f"page Connexion ({r})"); time.sleep(6); vm.capture("pin-page")
+        vm.clic(*CARTE_PIN); time.sleep(2); vm.souris(300, 500); time.sleep(1); vm.capture("pin-choisi")
+        # Rien n'est tapé tant que la carte « Code PIN » n'est pas entourée de bleu : ailleurs, le mot de passe partirait dans la recherche
+        if vm.part(*ZONE_PIN, BLEUS) < .02: raise Echec("la carte « Code PIN » n'est pas choisie")
+        vm.discret = True; vm.taper([*secret, "tab", *pin, "tab", *pin, "ret"])
         try: attendre(lambda: vm.sh(f"grep -c '\"pin\"' /var/lib/tippos/connexion/$(id -u {COMPTE}).json") == "1", 30, "enregistrement du PIN")
         except Echec: pam("PIN non enregistré"); raise
         vm.discret = False; time.sleep(1); vm.capture("pin-enregistre"); vm.sh("pkill tippos-bienvenu"); regle = True
