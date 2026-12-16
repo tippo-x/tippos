@@ -53,11 +53,6 @@ PlasmoidItem {
         for (let i = 0; i < modele.count; i++) { const m = modele.modelForRow(i); if (m && m !== favoris && m.count > n) { n = m.count; choix = m; } }
         toutes = choix;
     }
-    readonly property Kicker.RunnerModel runnerModel: Kicker.RunnerModel {
-        appletInterface: racine
-        mergeResults: true
-        favoritesModel: modele.favoritesModel
-    }
     Sessions.SessionManagement { id: session }
     MenuSysteme { id: systeme; ancre: racine.compactRepresentationItem; placement: PlasmaExtras.Menu.TopPosedLeftAlignedPopup }
 
