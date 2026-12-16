@@ -6,7 +6,9 @@ processus() { local p c r=1; for p in /proc/[0-9]*; do c=$(tr "\0" " " <$p/cmdli
 export XDG_RUNTIME_DIR=/run/user/0 XDG_SESSION_TYPE=wayland
 mkdir -p -m 700 $XDG_RUNTIME_DIR; udevadm settle -t 20
 vt=(); gnome-kiosk --help 2>&1 | grep -q enable-vt-switch && vt=(--enable-vt-switch)
-XDG_DATA_DIRS=/usr/share/anaconda/window-manager:/usr/share XDG_CONFIG_DIRS=/usr/share/anaconda \
+# Notre fond d'écran dès l'ouverture de l'environnement graphique, au lieu d'un éclair gris
+mkdir -p $T/reglages/glib-2.0/settings; printf "[org/gnome/desktop/background]\npicture-options='zoom'\npicture-uri='file://$D/fond.jpg'\npicture-uri-dark='file://$D/fond.jpg'\ncolor-shading-type='solid'\nprimary-color='#05030f'\nsecondary-color='#05030f'\n" >$T/reglages/glib-2.0/settings/keyfile
+GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME=$T/reglages XDG_DATA_DIRS=/usr/share/anaconda/window-manager:/usr/share XDG_CONFIG_DIRS=/usr/share/anaconda \
   /usr/libexec/anaconda/run-in-new-session --user root --service anaconda --session-type wayland --session-class user --vt 6 \
   gnome-kiosk --wayland --wayland-display $S "${vt[@]}" >>$J 2>&1 &
 K=$!

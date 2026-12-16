@@ -1,0 +1,20 @@
+# Premier écran de la clé : seulement le logo. GRUB ouvre toujours une zone de texte noire au lancement : sur ce fond noir, sous le logo, elle ne se voit pas.
+title-text: ""
+desktop-image: "fond.jpg"
+desktop-color: "#000000"
+terminal-font: "Unifont Regular 16"
+terminal-left: "0"
+terminal-top: "50%"
+terminal-width: "100%"
+terminal-height: "50%"
+terminal-border: "0"
+# Une touche quelconque arrête le compte à rebours : cette ligne dit quoi faire. GRUB l'efface lui-même au lancement.
++ label {
+  left = 0
+  top = 90%
+  width = 100%
+  align = "center"
+  font = "Unifont Regular 16"
+  color = "#7f86a8"
+  text = "Enter : TippOS        O : options"
+}
