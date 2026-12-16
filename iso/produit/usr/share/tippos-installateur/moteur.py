@@ -169,15 +169,29 @@ rootpw --lock
 user --name={c['identifiant']} --gecos="{nom}" --groups=wheel --password={c['empreinte']} --iscrypted
 ostreecontainer --url={image} --transport=registry --no-signature-verification
 firstboot --disable
+# Sans cette ligne, Anaconda (lancé sans écran) installe un système qui démarre en mode texte
+xconfig --startxonboot
 reboot
 
 %post --log=/var/log/tippos-installation.log
 set -x
+systemctl set-default graphical.target
 # Les mises à jour devront porter la signature TippOS
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry {image}
 # Secure Boot : la clé du noyau est proposée au premier démarrage (écran bleu « Enroll MOK », mot de passe : tippos)
 C=/etc/pki/akmods/certs/akmods-ublue.der
 if mokutil --sb-state 2>/dev/null | grep -q enabled && [ -e $C ]; then mokutil --timeout -1; printf 'tippos\\ntippos\\n' | mokutil --import $C; fi
+# Si cet écran bleu est manqué (il ne vient qu'une fois), le noyau est refusé : GRUB rouvre alors l'enregistrement, avec la clé rangée sur le disque
+if [ -e $C ] && [ -d /boot/efi/EFI ]; then
+cp $C /boot/efi/CLE-TIPPOS.der
+cat > /boot/grub2/custom.cfg <<'FIN'
+menuentry 'Secure Boot : enregistrer la cle TippOS / enroll the TippOS key' --id tippos-cle {{
+  search --no-floppy --file /EFI/fedora/mmx64.efi --set=esp
+  chainloader ($esp)/EFI/fedora/mmx64.efi
+}}
+set fallback=tippos-cle
+FIN
+fi
 %end
 
 %onerror
