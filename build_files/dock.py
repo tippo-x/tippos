@@ -36,7 +36,7 @@ changer(f"{T}/qml/Task.qml",
 
             // TippOS : dessinée à sa plus grande taille puis réduite, pour rester nette sous la loupe
             readonly property bool loupe: task.tasksRoot.tipposLoupe && !task.inPopup
-            readonly property real plein: loupe ? 1.28 : 1
+            readonly property real plein: loupe ? 1.22 : 1          // tient dans la hauteur du Dock : rien n'est coupé
             readonly property real portee: Math.max(1, task.width * 2.3)
             readonly property real ecart: !loupe || task.tasksRoot.tipposSouris < 0 ? portee : Math.min(portee, Math.abs(task.tasksRoot.tipposSouris - task.x - task.width / 2))
             property real zoom: (1 + (plein - 1) * (1 + Math.cos(Math.PI * ecart / portee)) / 2) * (loupe && leftTapHandler.pressed ? .88 : 1)
@@ -52,13 +52,12 @@ changer(f"{T}/qml/Task.qml",
             }
 
             anchors.horizontalCenter: parent.horizontalCenter
-            // Au repos, l'icône doit rester centrée sur sa place d'origine malgré le point fixe de l'agrandissement
-            y: parent.height / 2 - height * (.68 - .18 / plein)
+            y: (parent.height - height) / 2
             width: parent.width * plein
             height: parent.height * plein
             roundToIconSize: !loupe
             transform: [
-                Scale { origin.x: icon.width / 2; origin.y: icon.height * .68; xScale: icon.zoom / icon.plein; yScale: icon.zoom / icon.plein },
+                Scale { origin.x: icon.width / 2; origin.y: icon.height / 2; xScale: icon.zoom / icon.plein; yScale: icon.zoom / icon.plein },
                 Translate { y: icon.rebond }
             ]
 

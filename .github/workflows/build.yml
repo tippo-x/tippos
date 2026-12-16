@@ -13,6 +13,8 @@ on:
     paths-ignore:
       - '**/README.md'
       - 'iso/**'
+      - 'essais/**'
+      - '.github/workflows/essais.yml'
       - '.github/workflows/iso.yml'
   workflow_dispatch:
 

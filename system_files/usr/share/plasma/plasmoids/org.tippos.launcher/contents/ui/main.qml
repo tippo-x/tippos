@@ -77,10 +77,9 @@ PlasmoidItem {
             // Même loupe que les applis du Dock (build_files/dock.py)
             readonly property real repos: Math.round(Math.min(parent.width, parent.height) * 1.02)          // même taille que les autres icônes du Dock
             anchors.centerIn: parent
-            width: repos * 1.28; height: width
+            width: repos * 1.22; height: width
             source: "tippos-start"; roundToIconSize: false
-            transform: Translate { y: bouton.containsMouse ? -2 : 0 }
-            scale: (bouton.containsMouse ? 1 : 1 / 1.28) * (bouton.pressed ? .88 : 1)
+            scale: (bouton.containsMouse ? 1 : 1 / 1.22) * (bouton.pressed ? .88 : 1)
             Behavior on scale { SpringAnimation { spring: 6; damping: .42; mass: .7; epsilon: .002 } }
         }
     }
