@@ -19,7 +19,7 @@ cp -r "$ICI/produit" "$W/produit"; mkdir -p "$W/produit/usr/share/fonts/inter"; 
 find "$W/produit" -type f -exec chmod 644 {} +; chmod 755 "$W/produit/usr/libexec/tippos-installateur" "$W/produit/usr/libexec/tippos-outils/"*
 (cd "$W/produit" && find . | cpio -o -H newc --owner=0:0 --quiet | gzip -9) > ajout/images/product.img
 mkdir -p "$SORTIE"
-# Démarrage : le logo TippOS posé par GRUB (iso/menu), puis directement l'installateur ; Échap pour les options de secours. Plymouth est coupé : il n'a pas de
+# Démarrage : le logo TippOS posé par GRUB (iso/menu), puis directement l'installateur ; touche O pour les options de secours. Plymouth est coupé : il n'a pas de
 # thème sur cette clé, affichait donc tout le texte technique, et figeait parfois le démarrage (3 fois sur 85 essais ; jamais sur 180 sans lui).
 # Les messages du noyau vont sur l'écran caché n° 2 (Ctrl+Alt+F2).
 ARGS="inst.stage2=hd:LABEL=TIPPOS quiet systemd.show_status=false loglevel=3 vt.global_cursor_default=0 plymouth.enable=0 rd.plymouth=0 console=tty2${3:+ $3}"

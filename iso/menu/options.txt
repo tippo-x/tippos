@@ -1,4 +1,4 @@
-# Touche Échap au démarrage : les choix de secours
+# Touche O au démarrage : les choix de secours
 title-text: ""
 desktop-image: "fond.jpg"
 desktop-color: "#000000"
