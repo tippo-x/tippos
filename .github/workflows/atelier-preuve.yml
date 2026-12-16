@@ -9,50 +9,11 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Tailles des images et des modèles (registres)
-        continue-on-error: true
-        run: |
-          df -h / | tail -1
-          python3 - <<'PY'
-          import json, urllib.request
-          def get(u, h=None):
-              return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=h or {})))
-          A = "application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json"
-          tok = get("https://auth.docker.io/token?service=registry.docker.io&scope=repository:ollama/ollama:pull")["token"]
-          for tag in ("latest", "rocm"):
-              h = {"Authorization": "Bearer " + tok, "Accept": A}
-              m = get(f"https://registry-1.docker.io/v2/ollama/ollama/manifests/{tag}", h)
-              if "manifests" in m:
-                  d = next(x["digest"] for x in m["manifests"] if x["platform"]["architecture"] == "amd64" and x["platform"]["os"] == "linux")
-                  m = get(f"https://registry-1.docker.io/v2/ollama/ollama/manifests/{d}", h)
-              print("ollama", tag, round(sum(l["size"] for l in m["layers"]) / 1e9, 2), "Go compressés")
-          for mod in ("llama3.2:3b", "qwen2.5-coder:7b", "qwen2.5-coder:14b", "gpt-oss:20b"):
-              n, t = mod.split(":")
-              try:
-                  m = get(f"https://registry.ollama.ai/v2/library/{n}/manifests/{t}", {"Accept": "application/vnd.docker.distribution.manifest.v2+json"})
-                  print("modele", mod, round(sum(l["size"] for l in m["layers"]) / 1e9, 2), "Go")
-              except Exception as e: print("modele", mod, "ERREUR", e)
-          PY
-      - name: Ce que l'image fournit
-        continue-on-error: true
-        run: |
-          sudo docker run --rm ghcr.io/tippo-x/tippos-amd:latest bash -c '
-            for c in distrobox podman konsole flatpak ujust nvidia-smi nvidia-ctk xdg-open python3 bash curl; do printf "%s: " $c; command -v $c || echo ABSENT; done
-            distrobox --version; podman --version; python3 --version
-            cat /etc/os-release | head -3
-            ls /etc/distrobox/ 2>&1; head -12 /etc/distrobox/distrobox.ini 2>&1
-            ls /etc/flatpak/remotes.d/ 2>&1; ls /usr/lib/systemd/system | grep -i cdi
-            ujust --summary 2>&1 | tr " " "\n" | grep -i "distrobox\|ollama\|ai\|dev" | head -20'
-      - name: Flathub, tailles et permissions des éditeurs
-        continue-on-error: true
-        run: |
-          sudo docker run --rm ghcr.io/tippo-x/tippos-amd:latest bash -c '
-            flatpak remote-add --if-not-exists flathub /etc/flatpak/remotes.d/flathub.flatpakrepo 2>&1 || flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-            for a in com.visualstudio.code dev.zed.Zed com.github.Murmele.Gittyup; do echo "== $a"; flatpak remote-info --system flathub $a 2>&1 | grep -i "ID\|Download\|Installed\|Runtime\|Sdk\|Version"; flatpak remote-info --system --show-permissions flathub $a 2>&1 | head -20; done; true'
       - name: Espaces de code (distrobox dans podman dans docker)
         continue-on-error: true
         run: |
           sudo docker run --rm --privileged --security-opt seccomp=unconfined -e HOME=/root -e STORAGE_DRIVER=vfs -v "$PWD/system_files/usr/libexec/tippos:/s:ro" ghcr.io/tippo-x/tippos-amd:latest bash -c '
+            mkdir -p /etc/containers; printf "[containers]\ncgroups=\"disabled\"\nlog_driver=\"k8s-file\"\n[engine]\ncgroup_manager=\"cgroupfs\"\nevents_logger=\"file\"\n" > /etc/containers/containers.conf;
             export PATH=$PATH:/usr/bin
             for g in python web c rust; do
               echo "=== creer $g"; s=$(date +%s); timeout 900 /usr/bin/python3 -I /s/atelier espace creer $g; echo "code=$? en $(( $(date +%s) - s )) s"; cat /root/.cache/tippos-atelier/derniere-erreur.txt 2>&1 | tail -15
@@ -70,10 +31,11 @@ jobs:
         continue-on-error: true
         run: |
           sudo docker run --rm --privileged --security-opt seccomp=unconfined -e HOME=/root -e STORAGE_DRIVER=vfs -v "$PWD/system_files/usr/libexec/tippos:/s:ro" ghcr.io/tippo-x/tippos-amd:latest bash -c '
+            mkdir -p /etc/containers; printf "[containers]\ncgroups=\"disabled\"\nlog_driver=\"k8s-file\"\n[engine]\ncgroup_manager=\"cgroupfs\"\nevents_logger=\"file\"\n" > /etc/containers/containers.conf;
             /usr/bin/python3 -I /s/atelier machine
             echo "=== installer"; s=$(date +%s); timeout 1200 /usr/bin/python3 -I /s/atelier ollama installer; echo "code=$? en $(( $(date +%s) - s )) s"; cat /root/.cache/tippos-atelier/derniere-erreur.txt 2>&1 | tail -15; podman ps -a; podman logs tippos-ollama 2>&1 | tail -5
             /usr/bin/python3 -I /s/atelier etat | head -c 600; echo
-            echo "=== modele"; timeout 900 /usr/bin/python3 -I /s/atelier ollama modele llama3.2:3b; echo "code=$?"; cat /root/.cache/tippos-atelier/avancement.json
+            echo "=== modele"; timeout 900 /usr/bin/python3 -I /s/atelier ollama modele llama3.2:3b; echo "code=$?"
             /usr/bin/python3 -I /s/atelier etat | head -c 600; echo
             podman exec tippos-ollama ollama run llama3.2:3b "Dis bonjour en un mot." 2>&1 | tail -3
             /usr/bin/python3 -I /s/atelier ollama arreter; echo "arret=$?"; /usr/bin/python3 -I /s/atelier etat | head -c 400'
