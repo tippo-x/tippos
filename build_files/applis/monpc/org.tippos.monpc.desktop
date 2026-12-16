@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=My PC
+Name[fr]=Mon PC
+Name[ja]=このPC
+Comment=See what your computer has, check that everything works, and get help if something does not
+Comment[fr]=Voir ce que ton PC a dans le ventre, vérifier que tout marche et obtenir de l'aide sinon
+Comment[ja]=PCの構成を確認し、すべて正常に動いているかチェックして、問題があれば対処を案内します
+Exec=tippos-monpc
+Icon=computer
+Categories=Qt;KDE;System;
+Keywords=pc;computer;health;sante;santé;diagnostic;gpu;driver;pilote;wifi;bluetooth;battery;batterie;disk;disque;webcam;micro;sound;son;report;rapport;mon pc;マイ;
+StartupNotify=false
