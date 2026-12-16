@@ -38,7 +38,7 @@ def lire(image):
     """Texte de l'image. Essaie la lecture horizontale (français, anglais, japonais) et, si la zone est haute, la verticale à deux échelles ; garde la meilleure."""
     png = image + ".prep.png"; essais = []
     try:
-        for langue, psm, f in (("fra+eng+jpn", None, None), ("jpn_vert", None, 1), ("jpn_vert", None, 2)):
+        for langue, f in (("jpn+eng+fra", None), ("fra+eng+jpn", None), ("jpn_vert", 1), ("jpn_vert", 2)):   # l'ordre des langues change la lecture : japonais en premier lit mieux le japonais, français en premier garde les accents
             i = preparer(image, f)
             if langue == "jpn_vert" and i.height * 2 < i.width: continue       # zone large : pas de colonnes
             i.save(png); essais.append(lancer(png, langue, 5 if min(i.size) < 500 and langue == "jpn_vert" else (6 if i.height < 400 else 3)))
