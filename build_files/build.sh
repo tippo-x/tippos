@@ -140,7 +140,7 @@ for f, noms in NOMS.items():
     open(p, "w").write(tete.replace("[Desktop Entry]", "[Desktop Entry]\n" + ligne, 1).rstrip("\n") + "\n" + (sep[1:] + reste if sep else ""))
 PY
 
-case "$NOM" in *amd) V='AMD · Intel' ;; *ancien) V='NVIDIA (GTX 900 / 1000)' ;; *) V='NVIDIA' ;; esac; sed -i "s/^Variant=.*/Variant=$VERSION_TIPPOS · $V/" /etc/xdg/kcm-about-distrorc
+case "$NOM" in *amd) V='AMD · Intel' ;; *ancien) V='NVIDIA GTX 900 et 1000' ;; *) V='NVIDIA' ;; esac; sed -i "s/^Variant=.*/Variant=$VERSION_TIPPOS · $V/" /etc/xdg/kcm-about-distrorc
 
 ### 5. SERVICES #############################################################
 echo "$NOM" > /usr/share/tippos/variante
