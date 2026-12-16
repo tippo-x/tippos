@@ -12,13 +12,11 @@ Un Linux de bureau pour les gens qui quittent Windows : beau comme une Apple, fa
 
 ## Installer
 
-Il n'y a pas encore d'ISO TippOS. Installer [Bazzite](https://bazzite.gg) (variante NVIDIA, KDE), puis dans un terminal :
+1. Télécharger [TippOS-installation.iso](https://github.com/tippo-x/tippos/releases/tag/iso) (1,2 Go) et l'écrire sur une clé USB avec Fedora Media Writer ou Rufus.
+2. Démarrer sur la clé, choisir la langue, **le bon disque** (il sera effacé) et son compte.
+3. Redémarrer. TippOS est téléchargé pendant l'installation : il est donc à jour dès le premier jour, mais une connexion Internet est nécessaire.
 
-```bash
-sudo bootc switch ghcr.io/tippo-x/tippos:latest
-```
-
-Redémarrer : TippOS remplace le système d'un bloc.
+Déjà sur Bazzite ou une autre Fedora atomique ? `sudo bootc switch ghcr.io/tippo-x/tippos:latest`, puis redémarrer. L'ancien bureau est rangé dans `~/.config/avant-tippos-…`.
 
 ## Vérifier la signature d'une image
 
