@@ -16,10 +16,11 @@ RUN bash /ctx/composants.sh
 
 # Étape 2 : l'image TippOS
 FROM ${BASE}
+ARG NOM=tippos
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=composants,source=/out,target=/composants \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    bash /ctx/build.sh
+    NOM=${NOM} bash /ctx/build.sh
 RUN bootc container lint

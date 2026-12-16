@@ -4,6 +4,7 @@
 set -euxo pipefail
 
 VERSION_TIPPOS=1.0
+export NOM=${NOM:-tippos}; NOM=${NOM##*/}
 DNF="dnf5 -y --setopt=install_weak_deps=False"
 
 ### 1. MÉNAGE ###############################################################
@@ -90,12 +91,13 @@ PY
 
 # Confiance : seule la clé TippOS peut signer une mise à jour de TippOS
 python3 - <<'PY'
-import json
+import json, os
+nom = os.environ["NOM"].split("/")[-1]
 p = "/etc/containers/policy.json"; d = json.load(open(p))
-d["transports"]["docker"]["ghcr.io/tippo-x/tippos"] = [{"type": "sigstoreSigned", "keyPath": "/etc/pki/containers/tippos.pub", "signedIdentity": {"type": "matchRepository"}}]
+d["transports"]["docker"]["ghcr.io/tippo-x"] = [{"type": "sigstoreSigned", "keyPath": "/etc/pki/containers/tippos.pub", "signedIdentity": {"type": "matchRepository"}}]
 json.dump(d, open(p, "w"), indent=4)
 p = "/usr/share/ublue-os/image-info.json"; d = json.load(open(p))
-d.update({"image-vendor": "tippo-x", "image-ref": "ostree-image-signed:docker://ghcr.io/tippo-x/tippos", "image-tag": "latest"})
+d.update({"image-vendor": "tippo-x", "image-ref": f"ostree-image-signed:docker://ghcr.io/tippo-x/{nom}", "image-tag": "latest"})
 json.dump(d, open(p, "w"), indent=2)
 PY
 
@@ -138,8 +140,11 @@ for f, noms in NOMS.items():
     open(p, "w").write(tete.replace("[Desktop Entry]", "[Desktop Entry]\n" + ligne, 1).rstrip("\n") + "\n" + (sep[1:] + reste if sep else ""))
 PY
 
+case "$NOM" in *amd) V='AMD · Intel' ;; *ancien) V='NVIDIA (GTX 900 / 1000)' ;; *) V='NVIDIA' ;; esac; sed -i "s/^Variant=.*/Variant=$VERSION_TIPPOS · $V/" /etc/xdg/kcm-about-distrorc
+
 ### 5. SERVICES #############################################################
-systemctl enable tippos-applis.service fwupd-refresh.timer
+echo "$NOM" > /usr/share/tippos/variante
+systemctl enable tippos-applis.service tippos-variante.service fwupd-refresh.timer
 systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer
 
 ### 6. CACHES ET DÉMARRAGE ##################################################

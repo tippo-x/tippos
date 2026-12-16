@@ -98,7 +98,8 @@ build $target_image=image_name $tag=default_tag:
 
     set -euox pipefail
 
-    BUILD_ARGS=()
+    BUILD_ARGS=("--build-arg" "NOM=${target_image}")
+    if [[ -n "${BASE:-}" ]]; then BUILD_ARGS+=("--build-arg" "BASE=${BASE}"); fi
     LABELS=()
     if [[ -z "$(git status -s)" ]]; then
         GIT_SHA=$(git rev-parse --short HEAD)

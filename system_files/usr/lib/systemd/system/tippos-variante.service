@@ -1,0 +1,15 @@
+[Unit]
+Description=TippOS : image adaptée à la carte graphique
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/tippos/variante
+Restart=on-failure
+RestartSec=5min
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target
