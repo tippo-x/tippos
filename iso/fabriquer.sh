@@ -9,7 +9,7 @@ ISO=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-netinst-x86_64-$F-[0-9.]+\.
 SOMMES=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-$F-[0-9.]+-x86_64-CHECKSUM" | sort -V | tail -1)
 cd "$W"; curl -fsSL --retry 5 -O "$U/$ISO"; curl -fsSL --retry 5 -O "$U/$SOMMES"
 # L'image de départ doit être signée par Fedora
-gpg --batch --import /etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-"$F"-* ; gpg --batch --output sommes --decrypt "$SOMMES"
+curl -fsSL https://fedoraproject.org/fedora.gpg | gpg --batch --import; gpg --batch --output sommes --decrypt "$SOMMES"
 grep "$ISO" sommes | sha256sum -c -
 mkdir -p ajout/images
 (cd "$ICI/produit" && find . | cpio -o -H newc --owner=0:0 --quiet | gzip -9) > ajout/images/product.img
