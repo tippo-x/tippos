@@ -75,11 +75,11 @@ PlasmoidItem {
         Rectangle { anchors { fill: parent; margins: 3 } radius: 14; color: Kirigami.Theme.textColor; opacity: racine.expanded ? .13 : 0; Behavior on opacity { NumberAnimation { duration: 100 } } }
         Kirigami.Icon {
             // Même loupe que les applis du Dock (build_files/dock.py)
-            readonly property real repos: Math.round(Math.min(parent.width, parent.height) * .72)
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Math.round((parent.height - repos) / 2) }
+            readonly property real repos: Math.round(Math.min(parent.width, parent.height) * 1.02)          // même taille que les autres icônes du Dock
+            anchors.centerIn: parent
             width: repos * 1.28; height: width
             source: "tippos-start"; roundToIconSize: false
-            transformOrigin: Item.Bottom
+            transform: Translate { y: bouton.containsMouse ? -2 : 0 }
             scale: (bouton.containsMouse ? 1 : 1 / 1.28) * (bouton.pressed ? .88 : 1)
             Behavior on scale { SpringAnimation { spring: 6; damping: .42; mass: .7; epsilon: .002 } }
         }

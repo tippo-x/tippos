@@ -52,12 +52,13 @@ changer(f"{T}/qml/Task.qml",
             }
 
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
+            // Au repos, l'icône doit rester centrée sur sa place d'origine malgré le point fixe de l'agrandissement
+            y: parent.height / 2 - height * (.68 - .18 / plein)
             width: parent.width * plein
             height: parent.height * plein
             roundToIconSize: !loupe
             transform: [
-                Scale { origin.x: icon.width / 2; origin.y: icon.height; xScale: icon.zoom / icon.plein; yScale: icon.zoom / icon.plein },
+                Scale { origin.x: icon.width / 2; origin.y: icon.height * .68; xScale: icon.zoom / icon.plein; yScale: icon.zoom / icon.plein },
                 Translate { y: icon.rebond }
             ]
 
