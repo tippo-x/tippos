@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TippOS, un Linux de bureau pour ton PC</title>
+<meta name="description" content="TippOS est un Linux de bureau gratuit : interface de verre, raccourcis familiers, jeux, japonais prêt à l'emploi, mises à jour automatiques.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef2ff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080a1a">
+<meta property="og:title" content="TippOS">
+<meta property="og:description" content="Un Linux de bureau gratuit. A free desktop Linux. 無料のデスクトップ Linux。">
+<!-- Adresse prévue une fois GitHub Pages activé ; à changer si la page vit ailleurs. -->
+<meta property="og:image" content="https://tippo-x.github.io/tippos/images/partage.jpg">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<script>
+// Langue : ?lang=, puis dernier choix, puis langue du navigateur. Sans JavaScript, la page reste en français.
+(function () {
+  var L = ["fr", "en", "ja"], l = new URLSearchParams(location.search).get("lang");
+  try { l = L.includes(l) ? l : localStorage.getItem("tippos-langue"); } catch (e) {}
+  if (!L.includes(l)) l = (navigator.languages || [navigator.language || "fr"]).map(function (x) { return x.slice(0, 2); }).find(function (x) { return L.includes(x); }) || "en";
+  document.documentElement.lang = l;
+})();
+</script>
+<style>
+:root {
+  --fond: #eef2ff; --plan: #ffffff; --texte: #12152e; --doux: #4a5175; --trait: #12152e1f; --accent: #2b55d9; --sur-accent: #fff;
+  --verre: #ffffffb8; --touche: #fff; --ok: #0b7a4b; --ok-fond: #3ddc97; --ombre: 0 30px 70px -30px #1a237366;
+  --police: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fond: #080a1a; --plan: #12152c; --texte: #eef0ff; --doux: #adb3d6; --trait: #ffffff24; --accent: #8fabff; --sur-accent: #0a0d22;
+    --verre: #171b38b3; --touche: #252a4d; --ok: #3ddc97; --ombre: 0 30px 80px -30px #000; }
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 48px; -webkit-text-size-adjust: 100%; }
+html:lang(ja) { --police: "Inter", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", Meiryo, sans-serif; line-break: strict; }
+html[lang=fr] .t:not([lang=fr]), html[lang=en] .t:not([lang=en]), html[lang=ja] .t:not([lang=ja]) { display: none; }
+body { font: 400 1.0625rem/1.65 var(--police); background: var(--fond); color: var(--texte); padding-bottom: 120px; overflow-wrap: break-word; }
+html:lang(ja) body { line-height: 1.85; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--accent); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+h1, h2, h3 { line-height: 1.12; letter-spacing: -.025em; text-wrap: balance; font-weight: 700; }
+html:lang(ja) :is(h1, h2, h3) { line-height: 1.35; letter-spacing: 0; word-break: auto-phrase; }
+h1 { font-size: clamp(2.5rem, 7vw, 5rem); }
+html:lang(ja) h1 { font-size: clamp(2.1rem, 5.6vw, 4.1rem); }
+h2 { font-size: clamp(1.8rem, 3.8vw, 2.75rem); }
+h3 { font-size: 1.125rem; letter-spacing: -.01em; }
+p { max-width: 62ch; text-wrap: pretty; }
+.doux { color: var(--doux); }
+.cadre { width: min(1120px, 100% - 40px); margin-inline: auto; }
+section { padding-top: clamp(80px, 11vw, 144px); }
+.entete { display: grid; gap: 16px; margin-bottom: clamp(28px, 4vw, 48px); }
+.bloc { margin-top: clamp(44px, 7vw, 80px); }
+
+/* Barre du haut et Dock : la page reprend la disposition du bureau TippOS */
+.barre { position: sticky; top: 0; z-index: 5; background: var(--verre); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); border-bottom: 1px solid var(--trait); font-size: .875rem; }
+.barre > div { display: flex; align-items: center; gap: 10px; height: 48px; padding-inline: max(14px, env(safe-area-inset-left)); }
+.marque { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; font-weight: 700; }
+#ici { color: var(--doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.langues { margin-left: auto; display: flex; gap: 2px; }
+.langues a { color: var(--doux); text-decoration: none; padding: 8px 10px; border-radius: 9px; line-height: 1.2; white-space: nowrap; }
+.langues a:hover { color: var(--texte); background: var(--trait); }
+.langues a[aria-current] { color: var(--texte); font-weight: 650; background: var(--trait); }
+.dock { position: fixed; z-index: 6; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 4px; padding: 7px 9px 9px; border-radius: 22px; background: var(--verre); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); border: 1px solid var(--trait); box-shadow: 0 14px 40px -12px #0009; }
+.dock a { position: relative; display: block; padding: 3px; border-radius: 14px; }
+.dock img { width: 44px; height: 44px; max-width: none; }
+.dock a::after { content: ""; position: absolute; left: 25%; right: 25%; bottom: -4px; height: 3px; border-radius: 2px; background: var(--texte); opacity: 0; transition: opacity .2s; }
+.dock a[aria-current]::after { opacity: .75; }
+.bulle { position: absolute; bottom: calc(100% + 16px); left: 50%; transform: translateX(-50%); padding: 5px 11px; border-radius: 10px; background: var(--texte); color: var(--fond); font-size: .8125rem; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.dock a:focus-visible .bulle { opacity: 1; }
+@media (hover: hover) { .dock a:hover .bulle { opacity: 1; } .dock a:hover { background: var(--trait); } }
+/* La même loupe que dans TippOS : l'icône visée grossit, ses voisines suivent */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dock img { transform-origin: 50% 100%; transition: transform .16s ease-out; }
+  .dock a:hover img { transform: scale(1.3); }
+  .dock a:hover + a img, .dock a:has(+ a:hover) img { transform: scale(1.12); }
+  .dock a:hover .bulle { bottom: calc(100% + 24px); }
+}
+
+/* Accueil */
+.accueil { padding-top: clamp(48px, 8vw, 104px); }
+.accueil .texte { display: grid; justify-items: center; text-align: center; gap: 22px; margin-bottom: clamp(36px, 5vw, 64px); }
+.intro { font-size: clamp(1.0625rem, 1.8vw, 1.25rem); color: var(--doux); text-wrap: balance; }
+.bouton { display: inline-block; padding: 14px 26px; border-radius: 999px; background: var(--accent); color: var(--sur-accent); font-weight: 650; text-decoration: none; line-height: 1.3; }
+.bouton:hover { filter: brightness(1.1); }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 24px; }
+.note { font-size: .9375rem; color: var(--doux); }
+.accueil .note { max-width: none; text-wrap: balance; }
+.ecran { border-radius: clamp(12px, 2vw, 22px); box-shadow: var(--ombre), 0 0 0 1px var(--trait); width: 100%; }
+
+/* Interface : deux vrais morceaux du bureau, posés sur le vrai fond d'écran */
+.scene { position: relative; border-radius: clamp(18px, 3vw, 32px); overflow: hidden; padding: clamp(20px, 5vw, 64px); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(18px, 4vw, 52px); align-items: end; }
+.scene > picture { position: absolute; inset: 0; }
+.scene > picture img { width: 100%; height: 100%; object-fit: cover; }
+.scene figure { position: relative; }
+.scene figure img { border-radius: 16px; box-shadow: 0 26px 60px -20px #0008; width: 100%; }
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 28px 40px; margin-top: 44px; }
+.points h3 { margin-bottom: 6px; }
+
+/* Listes : nom, explication */
+.liste { border-top: 1px solid var(--trait); }
+.liste > div { display: grid; grid-template-columns: minmax(170px, 1fr) 2.4fr; gap: 6px 32px; padding: 18px 0; border-bottom: 1px solid var(--trait); }
+.liste dt { font-weight: 650; }
+.liste dd { color: var(--doux); }
+.sous { margin-top: 24px; }
+
+/* Clavier */
+.jis { background: var(--plan); border: 1px solid var(--trait); border-radius: 26px; padding: clamp(18px, 4vw, 40px); }
+.rangee { display: grid; grid-template-columns: 1fr 1.4fr 3.4fr 1.4fr 1.2fr 1fr; gap: clamp(4px, 1vw, 10px); margin-top: 18px; }
+.rangee > * { height: clamp(46px, 7vw, 66px); border-radius: clamp(8px, 1.2vw, 14px); background: var(--touche); color: var(--doux); border: 1px solid var(--trait); box-shadow: 0 2px 0 var(--trait); display: grid; place-items: center; font: 600 clamp(.72rem, 1.5vw, 1rem)/1 var(--police); padding: 0; white-space: nowrap; overflow: hidden; }
+.rangee button { cursor: pointer; background: var(--accent); color: var(--sur-accent); border-color: transparent; }
+.rangee button:active { transform: translateY(2px); }
+.jis[data-etat=jis] button { background: var(--ok-fond); color: #06301d; }
+.etat { font-weight: 600; max-width: none; }
+.jis[data-etat=jis] .etat { color: var(--ok); }
+.jis:not([data-etat=attente]) .s-attente, .jis:not([data-etat=jis]) .s-jis, .jis:not([data-etat=autre]) .s-autre { display: none; }
+.cote { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+.cote img { border-radius: 18px; box-shadow: var(--ombre); }
+.cote h3 { margin-bottom: 10px; }
+kbd { font: 600 .875rem/1 var(--police); display: inline-block; padding: 7px 10px; border-radius: 8px; background: var(--touche); border: 1px solid var(--trait); box-shadow: 0 2px 0 var(--trait); white-space: nowrap; }
+.raccourcis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); column-gap: 48px; margin-top: 10px; }
+.raccourcis div { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--trait); }
+.raccourcis dd { order: -1; }
+
+/* Étapes */
+.etapes { list-style: none; padding: 0; counter-reset: e; display: grid; gap: 26px; }
+.etapes li { counter-increment: e; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 16px; align-content: start; }
+.etapes li::before { content: counter(e); width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; line-height: 1; background: var(--accent); color: var(--sur-accent); }
+.etapes h3 { align-self: center; margin: 0; }
+.etapes p { grid-column: 2; color: var(--doux); }
+.boucle { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 30px 28px; }
+
+/* État du projet */
+.bilan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1px; background: var(--trait); border: 1px solid var(--trait); border-radius: 26px; overflow: hidden; }
+.bilan > div { background: var(--plan); padding: clamp(22px, 3vw, 34px); }
+.bilan ul { padding-left: 1.15em; margin-top: 12px; color: var(--doux); display: grid; gap: 7px; }
+.bilan .note { margin-top: 14px; }
+.alerte { margin-top: 36px; padding: 18px 22px; border-radius: 18px; background: #e5793b24; max-width: none; }
+.alerte strong { display: block; }
+.alerte + h3 { margin: 32px 0 6px; }
+pre { overflow-x: auto; background: var(--plan); border: 1px solid var(--trait); border-radius: 12px; padding: 14px 16px; font: .875rem/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; max-width: 100%; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; }
+details { border-top: 1px solid var(--trait); padding: 18px 0; }
+details:last-of-type { border-bottom: 1px solid var(--trait); }
+summary { cursor: pointer; font-weight: 650; }
+details > :not(summary) { margin-top: 10px; color: var(--doux); }
+footer { margin-top: clamp(80px, 11vw, 140px); padding-top: 28px; border-top: 1px solid var(--trait); font-size: .9375rem; color: var(--doux); display: grid; gap: 12px; }
+footer p { max-width: 84ch; }
+
+@media (max-width: 760px) {
+  .scene { grid-template-columns: minmax(0, 1fr); }
+  .scene figure + figure { width: 78%; justify-self: end; margin-top: -90px; }
+  .cote { grid-template-columns: minmax(0, 1fr); }
+  .liste > div { grid-template-columns: minmax(0, 1fr); }
+  .langues a { padding: 8px 7px; }
+}
+@media (max-width: 380px) { .rangee { grid-template-columns: 1.4fr 2.6fr 1.4fr 1.2fr; } .rangee > :is(:first-child, :last-child) { display: none; } .dock { gap: 1px; padding-inline: 6px; } .dock img { width: 42px; height: 42px; } .barre > div { gap: 7px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="barre"><div>
+  <a class="marque" href="#haut"><img src="images/logo.svg" width="24" height="24" alt="">TippOS</a>
+  <span id="ici" aria-hidden="true"></span>
+  <nav class="langues" aria-label="Langue, Language, 言語">
+    <a href="?lang=fr" hreflang="fr" lang="fr">Français</a>
+    <a href="?lang=en" hreflang="en" lang="en">English</a>
+    <a href="?lang=ja" hreflang="ja" lang="ja">日本語</a>
+  </nav>
+</div></header>
+
+<main id="haut">
+<div class="cadre accueil">
+  <div class="texte">
+    <h1><span class="t" lang="fr">Un système clair pour ton PC</span><span class="t" lang="en">A clear system for your PC</span><span class="t" lang="ja">すっきり使える、PCのためのOS</span></h1>
+    <p class="intro"><span class="t" lang="fr">TippOS est un Linux de bureau gratuit. Il s'installe seul sur la machine, sans Windows à côté ni compte en ligne. Jeux, web et japonais sont prévus dès le départ.</span><span class="t" lang="en">TippOS is a free desktop Linux. It runs on its own, with no Windows alongside and no online account. Games, the web and Japanese typing are covered from the start.</span><span class="t" lang="ja">TippOS は無料のデスクトップ Linux です。Windows もオンラインアカウントも必要なく、これだけで動きます。ゲームもウェブも日本語入力も、最初から使えるように用意しています。</span></p>
+    <div class="actions">
+      <a class="bouton" href="https://github.com/tippo-x/tippos/releases/tag/iso"><span class="t" lang="fr">Télécharger TippOS</span><span class="t" lang="en">Download TippOS</span><span class="t" lang="ja">TippOS をダウンロード</span></a>
+      <a href="#installer"><span class="t" lang="fr">Comment l'installer</span><span class="t" lang="en">How to install it</span><span class="t" lang="ja">インストール方法</span></a>
+    </div>
+    <p class="note"><span class="t" lang="fr">Projet jeune, surtout essayé en machine virtuelle. <a href="#etat">Lis où il en est</a> avant de l'installer.</span><span class="t" lang="en">A young project, tested mostly in virtual machines. <a href="#etat">See where it stands</a> before you install it.</span><span class="t" lang="ja">まだ新しいプロジェクトで、主に仮想マシンで試しています。インストールの前に<a href="#etat">現在の状況</a>をご確認ください。</span></p>
+  </div>
+  <img class="ecran" src="images/bureau.webp" width="1600" height="900" fetchpriority="high" alt="Le bureau TippOS : barre fine en haut, Dock flottant en bas, fenêtre de bienvenue au centre." data-alt="Le bureau TippOS : barre fine en haut, Dock flottant en bas, fenêtre de bienvenue au centre.||The TippOS desktop: slim bar at the top, floating Dock at the bottom, welcome window in the center.||TippOS のデスクトップ。上に細いバー、下に浮かぶドック、中央にようこそ画面。">
+</div>
+
+<section id="interface" class="cadre" data-nom="Interface||Interface||画面">
+  <div class="entete">
+    <h2><span class="t" lang="fr">Une barre fine, un Dock, et de la place</span><span class="t" lang="en">A slim bar, a Dock, and room to work</span><span class="t" lang="ja">細いバーとドック。あとは広い画面</span></h2>
+    <p class="doux"><span class="t" lang="fr">L'interface s'inspire du verre liquide : les menus laissent deviner ce qu'il y a derrière. La barre du haut tient sur une ligne. Le Dock flotte en bas avec tes applis.</span><span class="t" lang="en">The interface takes its cue from liquid glass: menus hint at what lies behind them. The top bar fits on one line. The Dock floats at the bottom and holds your apps.</span><span class="t" lang="ja">リキッドグラスに着想を得た画面です。メニューの向こうが、うっすらと透けて見えます。上のバーは1行だけ。アプリは、下に浮かぶドックに並びます。</span></p>
+  </div>
+  <div class="scene">
+    <picture><source srcset="images/fond-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/fond-clair.webp" width="1600" height="900" alt=""></picture>
+    <figure><img src="images/menu.webp" width="654" height="679" alt="Le menu Démarrer en thème clair : recherche, applis épinglées, toutes les applications." data-alt="Le menu Démarrer en thème clair : recherche, applis épinglées, toutes les applications.||The Start menu in the light theme: search, pinned apps, all apps.||ライトテーマのスタートメニュー。検索、ピン留めしたアプリ、すべてのアプリ。"></figure>
+    <figure><img src="images/controle.webp" width="389" height="347" alt="Le centre de contrôle en thème sombre : réseau, Bluetooth, mode sombre, luminosité, son." data-alt="Le centre de contrôle en thème sombre : réseau, Bluetooth, mode sombre, luminosité, son.||The control center in the dark theme: network, Bluetooth, dark mode, brightness, sound.||ダークテーマのコントロールセンター。ネットワーク、Bluetooth、ダークモード、明るさ、音量。"></figure>
+  </div>
+  <div class="cote bloc">
+    <img src="images/dock.webp" width="668" height="190" alt="Le Dock de près : sous la souris, l'icône Fichiers est plus grande que les autres." data-alt="Le Dock de près : sous la souris, l'icône Fichiers est plus grande que les autres.||The Dock up close: under the pointer, the Files icon is larger than the others.||ドックの拡大図。マウスを重ねた「ファイル」のアイコンが、ほかより大きくなっている。">
+    <div>
+      <h3><span class="t" lang="fr">Un Dock qui suit la souris</span><span class="t" lang="en">A Dock that follows the pointer</span><span class="t" lang="ja">マウスに合わせて動くドック</span></h3>
+      <p class="doux"><span class="t" lang="fr">L'icône que tu vises grossit, ses voisines aussi, un peu. Elle rebondit quand l'appli s'ouvre. Si tu coupes les animations dans les Réglages, tout reste immobile.</span><span class="t" lang="en">The icon you point at grows, and its neighbors do too, slightly. It bounces when the app opens. Turn animations off in Settings and everything stays still.</span><span class="t" lang="ja">マウスを重ねたアイコンが大きくなり、両隣も少しだけ大きくなります。アプリを開くと、アイコンが弾みます。設定でアニメーションを切れば、動かなくなります。</span></p>
+    </div>
+  </div>
+  <div class="points">
+    <div><h3><span class="t" lang="fr">Clair, sombre, automatique</span><span class="t" lang="en">Light, dark, automatic</span><span class="t" lang="ja">ライト、ダーク、自動</span></h3><p class="doux"><span class="t" lang="fr">Tu choisis au premier démarrage. Tu changes quand tu veux dans les Réglages.</span><span class="t" lang="en">Pick one on first start. Change it any time in Settings.</span><span class="t" lang="ja">初回起動時に選べます。あとから設定でいつでも変更できます。</span></p></div>
+    <div><h3><span class="t" lang="fr">Dock ou barre des tâches</span><span class="t" lang="en">Dock or taskbar</span><span class="t" lang="ja">ドックか、タスクバーか</span></h3><p class="doux"><span class="t" lang="fr">Tu préfères une seule barre en bas ? C'est un bouton dans l'assistant de bienvenue.</span><span class="t" lang="en">Prefer a single bar at the bottom? It is one button in the welcome assistant.</span><span class="t" lang="ja">下にバーが1本だけのほうがよければ、ようこそ画面のボタンで切り替えられます。</span></p></div>
+    <div><h3><span class="t" lang="fr">La connexion à ton goût</span><span class="t" lang="en">Sign in your way</span><span class="t" lang="ja">サインイン方法を選べる</span></h3><p class="doux"><span class="t" lang="fr">Mot de passe, code PIN ou ouverture directe, dans « Options de connexion ». Le PIN sert seulement à ouvrir la session. Avec l'ouverture directe, toute personne qui allume le PC y entre.</span><span class="t" lang="en">Password, PIN or straight to the desktop, under “Sign-in options”. The PIN only opens your session. If you go straight to the desktop, anyone who turns on the PC gets in.</span><span class="t" lang="ja">「サインイン オプション」で、パスワード、PIN、入力なしから選べます。PIN が使えるのはサインインのときだけです。入力なしにすると、電源を入れた人は誰でも使えます。</span></p></div>
+    <div><h3><span class="t" lang="fr">Sept applis au départ</span><span class="t" lang="en">Seven apps to start with</span><span class="t" lang="ja">最初のアプリは7つ</span></h3><p class="doux"><span class="t" lang="fr">Chrome, images, PDF, calculatrice, vidéo, programmes Windows et AppImage. Au premier lancement de Chrome, Google demande d'accepter ses conditions. Steam est déjà là. Le reste, Firefox compris, est dans la boutique.</span><span class="t" lang="en">Chrome, pictures, PDF, calculator, video, Windows programs and AppImage files. The first time Chrome opens, Google asks you to accept its terms. Steam is already there. The rest, Firefox included, is in the store.</span><span class="t" lang="ja">Chrome、画像、PDF、電卓、動画、Windows プログラム用、AppImage 用の7つです。Chrome の初回起動時には、Google の利用規約への同意が必要です。Steam は最初から入っています。Firefox など、ほかのアプリはストアにあります。</span></p></div>
+  </div>
+</section>
+
+<section id="clavier" class="cadre" data-nom="Clavier||Keyboard||キーボード">
+  <div class="entete">
+    <h2><span class="t" lang="fr">Une touche, et ton clavier est reconnu</span><span class="t" lang="en">One key, and your keyboard is recognized</span><span class="t" lang="ja">キーをひとつ押すだけで、キーボードを判別</span></h2>
+    <p class="doux"><span class="t" lang="fr">L'installateur te demande d'appuyer sur la touche à droite de la barre d'espace. Sur un clavier japonais, c'est 変換 : la disposition et la saisie du japonais se règlent toutes seules. Ton clavier est prêt dès la première session.</span><span class="t" lang="en">The installer asks you to press the key to the right of the space bar. On a Japanese keyboard that key is 変換, and the layout and Japanese input are then set up for you. Your keyboard is ready from the first session.</span><span class="t" lang="ja">インストール中に、スペースキーの右にあるキーを押します。それが「変換」なら日本語キーボードと判別し、配列と日本語入力を自動で設定します。最初のサインインから、そのまま使えます。</span></p>
+  </div>
+  <div class="jis" id="jis" data-etat="attente">
+    <p class="etat" aria-live="polite"><span class="s-attente"><span class="t" lang="fr">Essaie ici : appuie sur la touche à droite de ta barre d'espace, ou appuie sur 変換 ci-dessous.</span><span class="t" lang="en">Try it here: press the key to the right of your space bar, or press 変換 below.</span><span class="t" lang="ja">ここで試せます。スペースキーの右のキーを押すか、下の「変換」を押してください。</span></span><span class="s-jis"><span class="t" lang="fr">Clavier japonais reconnu. Dans TippOS, il serait déjà réglé.</span><span class="t" lang="en">Japanese keyboard recognized. In TippOS, it would already be set up.</span><span class="t" lang="ja">日本語キーボードです。TippOS なら、これで設定は完了です。</span></span><span class="s-autre"><span class="t" lang="fr">Ce n'est pas un clavier japonais. TippOS te propose alors AZERTY, QWERTY, QWERTZ…</span><span class="t" lang="en">Not a Japanese keyboard. TippOS then offers QWERTY, AZERTY, QWERTZ…</span><span class="t" lang="ja">日本語キーボードではありません。TippOS では、このあと QWERTY や AZERTY などから選べます。</span></span></p>
+    <div class="rangee" lang="ja"><span aria-hidden="true">Alt</span><span aria-hidden="true">無変換</span><span aria-hidden="true"></span><button type="button" id="henkan">変換</button><span aria-hidden="true">かな</span><span aria-hidden="true">Alt</span></div>
+  </div>
+  <div class="cote bloc">
+    <img src="images/japonais.webp" width="860" height="804" alt="L'assistant de TippOS après la détection d'un clavier japonais, avec les propositions de conversion de « nihongo »." data-alt="L'assistant de TippOS après la détection d'un clavier japonais, avec les propositions de conversion de « nihongo ».||The TippOS assistant after detecting a Japanese keyboard, showing conversion candidates for “nihongo”.||日本語キーボードを判別したあとの設定画面。「にほんご」の変換候補が表示されている。">
+    <div>
+      <h3><span class="t" lang="fr">Le japonais, sans rien installer</span><span class="t" lang="en">Japanese, with nothing to install</span><span class="t" lang="ja">日本語入力は、追加のインストール不要</span></h3>
+      <p class="doux"><span class="t" lang="fr">La saisie Mozc est incluse. 変換 passe en japonais, 無変換 revient aux lettres latines. 半角/全角 et Win+Espace basculent de l'un à l'autre. Le coréen est prévu aussi.</span><span class="t" lang="en">Mozc input is included. 変換 switches to Japanese, 無変換 goes back to Latin letters. 半角/全角 and Win+Space toggle between the two. Korean is covered too.</span><span class="t" lang="ja">Mozc が最初から入っています。「変換」で日本語、「無変換」で英数字に切り替わります。「半角/全角」や Win+Space でも切り替えられます。韓国語の入力にも対応しています。</span></p>
+      <p class="doux" style="margin-top:12px"><span class="t" lang="fr">Les kanji gardent leur forme japonaise, même si le système est en français ou en anglais.</span><span class="t" lang="en">Kanji keep their Japanese shapes, even when the system is in English or French.</span><span class="t" lang="ja">システムの言語が英語やフランス語でも、漢字は日本の字形で表示されます。</span></p>
+    </div>
+  </div>
+  <div class="bloc">
+    <h3><span class="t" lang="fr">Les raccourcis que tes doigts connaissent</span><span class="t" lang="en">The shortcuts your fingers already know</span><span class="t" lang="ja">手が覚えているショートカット</span></h3>
+    <dl class="raccourcis">
+      <div><dt><kbd>Win + E</kbd></dt><dd><span class="t" lang="fr">Fichiers</span><span class="t" lang="en">Files</span><span class="t" lang="ja">ファイル</span></dd></div>
+      <div><dt><kbd>Win + V</kbd></dt><dd><span class="t" lang="fr">Historique du presse-papiers</span><span class="t" lang="en">Clipboard history</span><span class="t" lang="ja">クリップボードの履歴</span></dd></div>
+      <div><dt><kbd><span class="t" lang="fr">Win + Maj + S</span><span class="t" lang="en">Win + Shift + S</span><span class="t" lang="ja">Win + Shift + S</span></kbd></dt><dd><span class="t" lang="fr">Capture d'écran</span><span class="t" lang="en">Screenshot</span><span class="t" lang="ja">スクリーンショット</span></dd></div>
+      <div><dt><kbd>Win + Tab</kbd></dt><dd><span class="t" lang="fr">Toutes les fenêtres</span><span class="t" lang="en">All windows</span><span class="t" lang="ja">すべてのウィンドウ</span></dd></div>
+      <div><dt><kbd>Win + A</kbd></dt><dd><span class="t" lang="fr">Centre de contrôle</span><span class="t" lang="en">Control center</span><span class="t" lang="ja">コントロールセンター</span></dd></div>
+      <div><dt><kbd><span class="t" lang="fr">Ctrl + Maj + Échap</span><span class="t" lang="en">Ctrl + Shift + Esc</span><span class="t" lang="ja">Ctrl + Shift + Esc</span></kbd></dt><dd><span class="t" lang="fr">Gestionnaire des tâches</span><span class="t" lang="en">Task Manager</span><span class="t" lang="ja">タスクマネージャー</span></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="jeux" class="cadre" data-nom="Jeux et programmes||Games and programs||ゲームとプログラム">
+  <div class="entete">
+    <h2><span class="t" lang="fr">Tes jeux, tes programmes .exe</span><span class="t" lang="en">Your games, your .exe programs</span><span class="t" lang="ja">ゲームも、Windows のプログラムも</span></h2>
+    <p class="doux"><span class="t" lang="fr">TippOS s'appuie sur Bazzite, un Linux pensé pour le jeu. Les pilotes graphiques sont déjà dans l'image.</span><span class="t" lang="en">TippOS builds on Bazzite, a Linux made with gaming in mind. Graphics drivers are already part of the image.</span><span class="t" lang="ja">TippOS は、ゲーム向けの Linux である Bazzite をもとにしています。グラフィックドライバーは最初から入っています。</span></p>
+  </div>
+  <dl class="liste">
+    <div><dt>Steam</dt><dd><span class="t" lang="fr">Déjà installé. Connecte-toi et télécharge tes jeux.</span><span class="t" lang="en">Already installed. Sign in and download your games.</span><span class="t" lang="ja">インストール済みです。サインインして、ゲームをダウンロードしてください。</span></dd></div>
+    <div><dt>Battle.net</dt><dd><span class="t" lang="fr">Passe par Faugus, déjà installé lui aussi.</span><span class="t" lang="en">Goes through Faugus, also installed already.</span><span class="t" lang="ja">こちらも最初から入っている Faugus を使ってインストールします。</span></dd></div>
+    <div><dt>Epic, GOG</dt><dd><span class="t" lang="fr">Passent par Heroic. Coche-le dans l'assistant de bienvenue, il s'installe en arrière-plan.</span><span class="t" lang="en">Go through Heroic. Tick it in the welcome assistant and it installs in the background.</span><span class="t" lang="ja">Heroic を使います。ようこそ画面で選ぶと、バックグラウンドでインストールされます。</span></dd></div>
+    <div><dt>.exe, .msi</dt><dd><span class="t" lang="fr">Un double-clic les ouvre. La première fois, TippOS télécharge Proton, l'outil qui les fait tourner.</span><span class="t" lang="en">Double-click to open them. The first time, TippOS downloads Proton, the tool that runs them.</span><span class="t" lang="ja">ダブルクリックで開きます。初回だけ、実行に必要な Proton をダウンロードします。</span></dd></div>
+  </dl>
+  <p class="doux sous"><span class="t" lang="fr">Tout ne marchera pas. Certains programmes refusent de s'ouvrir, et certains jeux en ligne bloquent Linux à cause de leur système anti-triche.</span><span class="t" lang="en">Not everything will work. Some programs refuse to open, and some online games block Linux because of their anti-cheat system.</span><span class="t" lang="ja">すべてが動くわけではありません。開けないプログラムもあります。また、オンラインゲームの中には、チート対策の仕組みのために Linux では遊べないものもあります。</span></p>
+</section>
+
+<section id="maj" class="cadre" data-nom="Mises à jour||Updates||更新">
+  <div class="entete">
+    <h2><span class="t" lang="fr">Les mises à jour se font sans toi</span><span class="t" lang="en">Updates take care of themselves</span><span class="t" lang="ja">更新は、おまかせで</span></h2>
+    <p class="doux"><span class="t" lang="fr">Le système est un bloc unique, remplacé d'un coup. Il n'est jamais à moitié à jour.</span><span class="t" lang="en">The system is a single image, replaced in one go. It is never half updated.</span><span class="t" lang="ja">システム全体をひとつのイメージとして、まるごと入れ替えます。更新が中途半端な状態で残ることはありません。</span></p>
+  </div>
+  <ol class="etapes boucle">
+    <li><h3><span class="t" lang="fr">Téléchargée</span><span class="t" lang="en">Downloaded</span><span class="t" lang="ja">ダウンロード</span></h3><p><span class="t" lang="fr">En arrière-plan, pendant que tu utilises le PC.</span><span class="t" lang="en">In the background, while you use the PC.</span><span class="t" lang="ja">PC を使っている間に、裏側で進みます。</span></p></li>
+    <li><h3><span class="t" lang="fr">Vérifiée</span><span class="t" lang="en">Checked</span><span class="t" lang="ja">検証</span></h3><p><span class="t" lang="fr">Une mise à jour sans la signature de TippOS est refusée.</span><span class="t" lang="en">An update without the TippOS signature is refused.</span><span class="t" lang="ja">TippOS の署名がない更新は、受け付けません。</span></p></li>
+    <li><h3><span class="t" lang="fr">Activée au redémarrage</span><span class="t" lang="en">Active after a restart</span><span class="t" lang="ja">再起動で適用</span></h3><p><span class="t" lang="fr">Une notification te prévient. Tu redémarres quand tu veux.</span><span class="t" lang="en">A notification tells you. You restart when it suits you.</span><span class="t" lang="ja">通知でお知らせします。再起動は都合のよいときで大丈夫です。</span></p></li>
+    <li><h3><span class="t" lang="fr">Réversible</span><span class="t" lang="en">Reversible</span><span class="t" lang="ja">元に戻せる</span></h3><p><span class="t" lang="fr">La version d'avant reste sur le disque. Pour y revenir, appuie sur Échap ou Maj au tout début du démarrage, puis choisis-la.</span><span class="t" lang="en">The previous version stays on the disk. To go back, press Esc or Shift right as the PC starts, then pick it.</span><span class="t" lang="ja">前のバージョンはディスクに残ります。戻すときは、起動した直後に Esc か Shift を押して選びます。</span></p></li>
+  </ol>
+  <div class="bloc">
+    <h3><span class="t" lang="fr">Trois images, une par famille de cartes graphiques</span><span class="t" lang="en">Three images, one per family of graphics cards</span><span class="t" lang="ja">グラフィックカードに合わせた、3つのイメージ</span></h3>
+    <p class="doux" style="margin:8px 0 20px"><span class="t" lang="fr">L'installateur regarde ta carte et prend la bonne.</span><span class="t" lang="en">The installer looks at your card and picks the right one.</span><span class="t" lang="ja">インストーラーがカードを調べて、合うものを選びます。</span></p>
+    <dl class="liste">
+      <div><dt><span class="t" lang="fr">NVIDIA récente</span><span class="t" lang="en">Recent NVIDIA</span><span class="t" lang="ja">新しい NVIDIA</span></dt><dd><span class="t" lang="fr">GTX 16, RTX et suivantes</span><span class="t" lang="en">GTX 16, RTX and newer</span><span class="t" lang="ja">GTX 16 シリーズ、RTX 以降</span></dd></div>
+      <div><dt><span class="t" lang="fr">NVIDIA plus ancienne</span><span class="t" lang="en">Older NVIDIA</span><span class="t" lang="ja">以前の NVIDIA</span></dt><dd><span class="t" lang="fr">GTX 900 et GTX 1000</span><span class="t" lang="en">GTX 900 and GTX 1000</span><span class="t" lang="ja">GTX 900、GTX 1000 シリーズ</span></dd></div>
+      <div><dt><span class="t" lang="fr">AMD et Intel</span><span class="t" lang="en">AMD and Intel</span><span class="t" lang="ja">AMD と Intel</span></dt><dd><span class="t" lang="fr">Pilotes libres, inclus dans le système</span><span class="t" lang="en">Open drivers, part of the system</span><span class="t" lang="ja">オープンソースのドライバーをシステムに内蔵</span></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="etat" class="cadre" data-nom="État du projet||Project status||現在の状況">
+  <div class="entete">
+    <h2><span class="t" lang="fr">Où en est le projet</span><span class="t" lang="en">Where the project stands</span><span class="t" lang="ja">プロジェクトの現在の状況</span></h2>
+    <p class="doux"><span class="t" lang="fr">TippOS est jeune. Il a surtout tourné en machine virtuelle, et sur peu de matériels différents. Attends-toi à des défauts. Mieux vaut l'essayer sur un PC ou un disque de rechange.</span><span class="t" lang="en">TippOS is young. It has mostly run in virtual machines, and on few kinds of hardware. Expect rough edges. A spare PC or a spare disk is the best place to try it.</span><span class="t" lang="ja">TippOS はまだ新しいプロジェクトです。主に仮想マシンで動かしており、試した機種も多くありません。不具合があるかもしれませんので、まずは予備の PC やディスクでお試しいただくことをおすすめします。</span></p>
+  </div>
+  <div class="bilan">
+    <div><h3><span class="t" lang="fr">Essayé en machine virtuelle</span><span class="t" lang="en">Tested in a virtual machine</span><span class="t" lang="ja">仮想マシンで確認したこと</span></h3><ul>
+      <li><span class="t" lang="fr">Installation complète, puis premier démarrage</span><span class="t" lang="en">Full installation, then first start</span><span class="t" lang="ja">インストールから初回起動まで</span></li>
+      <li><span class="t" lang="fr">Détection du clavier et saisie du japonais, y compris dans Chromium, le moteur de Chrome</span><span class="t" lang="en">Keyboard detection and Japanese typing, including in Chromium, the engine behind Chrome</span><span class="t" lang="ja">キーボードの判別と日本語入力（Chrome の土台である Chromium でも確認）</span></li>
+      <li><span class="t" lang="fr">Le Dock animé</span><span class="t" lang="en">The animated Dock</span><span class="t" lang="ja">ドックのアニメーション</span></li>
+      <li><span class="t" lang="fr">Connexion par mot de passe, par PIN et directe</span><span class="t" lang="en">Signing in with a password, with a PIN and directly</span><span class="t" lang="ja">パスワード、PIN、入力なしでのサインイン</span></li>
+      <li><span class="t" lang="fr">Un petit programme .exe ouvert d'un double-clic</span><span class="t" lang="en">A small .exe program opened with a double-click</span><span class="t" lang="ja">小さな .exe プログラムをダブルクリックで起動</span></li>
+      <li><span class="t" lang="fr">Une mise à jour signée, d'une version à la suivante</span><span class="t" lang="en">A signed update from one version to the next</span><span class="t" lang="ja">署名付きの更新で次のバージョンへ移行</span></li></ul></div>
+    <div><h3><span class="t" lang="fr">Pas encore éprouvé</span><span class="t" lang="en">Not proven yet</span><span class="t" lang="ja">まだ十分に確認できていないこと</span></h3><ul>
+      <li><span class="t" lang="fr">Les vraies cartes graphiques, NVIDIA en particulier</span><span class="t" lang="en">Real graphics cards, NVIDIA in particular</span><span class="t" lang="ja">実機のグラフィックカード（特に NVIDIA）</span></li>
+      <li><span class="t" lang="fr">Le son, le Bluetooth, plusieurs écrans</span><span class="t" lang="en">Sound, Bluetooth, several screens</span><span class="t" lang="ja">音声、Bluetooth、複数の画面</span></li>
+      <li><span class="t" lang="fr">Les jeux, et l'installation de Battle.net</span><span class="t" lang="en">Games, and installing Battle.net</span><span class="t" lang="ja">ゲームと、Battle.net のインストール</span></li>
+      <li><span class="t" lang="fr">La connexion par le visage, avec une caméra infrarouge, et par empreinte</span><span class="t" lang="en">Signing in with your face, with an infrared camera, and with a fingerprint</span><span class="t" lang="ja">赤外線カメラを使った顔認証と、指紋認証</span></li>
+      <li><span class="t" lang="fr">Les PC portables : batterie, mise en veille</span><span class="t" lang="en">Laptops: battery, sleep</span><span class="t" lang="ja">ノート PC のバッテリーやスリープ</span></li></ul></div>
+  </div>
+  <p class="sous"><span class="t" lang="fr">Tu l'as essayé ? <a href="https://github.com/tippo-x/tippos/issues">Raconte ce qui marche et ce qui casse</a>, avec le modèle de ta carte graphique.</span><span class="t" lang="en">Tried it? <a href="https://github.com/tippo-x/tippos/issues">Tell us what works and what breaks</a>, and include your graphics card model.</span><span class="t" lang="ja">お試しになった方は、<a href="https://github.com/tippo-x/tippos/issues">動いたこと、うまくいかなかったこと</a>をぜひお知らせください。グラフィックカードの型番もあると助かります。</span></p>
+</section>
+
+<section id="installer" class="cadre" data-nom="Installer||Install||インストール">
+  <div class="entete">
+    <h2><span class="t" lang="fr">Installer TippOS</span><span class="t" lang="en">Install TippOS</span><span class="t" lang="ja">TippOS をインストールする</span></h2>
+    <p class="doux"><span class="t" lang="fr">Il te faut un PC 64 bits (x86), un disque d'au moins 60 Go, une clé USB de 2 Go ou plus et une connexion Internet.</span><span class="t" lang="en">You need a 64-bit (x86) PC, a disk of at least 60 GB, a USB drive of 2 GB or more and an Internet connection.</span><span class="t" lang="ja">64 ビット（x86）の PC、60 GB 以上のディスク、2 GB 以上の USB メモリ、インターネット接続をご用意ください。</span></p>
+  </div>
+  <div class="cote" style="align-items:start">
+    <ol class="etapes">
+      <li><h3><span class="t" lang="fr">Télécharge l'image</span><span class="t" lang="en">Download the image</span><span class="t" lang="ja">イメージをダウンロード</span></h3><p><span class="t" lang="fr"><a href="https://github.com/tippo-x/tippos/releases/tag/iso">TippOS-installation.iso</a>, environ 1,3 Go.</span><span class="t" lang="en"><a href="https://github.com/tippo-x/tippos/releases/tag/iso">TippOS-installation.iso</a>, about 1.3 GB.</span><span class="t" lang="ja"><a href="https://github.com/tippo-x/tippos/releases/tag/iso">TippOS-installation.iso</a>（約 1.3 GB）です。</span></p></li>
+      <li><h3><span class="t" lang="fr">Écris-la sur la clé USB</span><span class="t" lang="en">Write it to the USB drive</span><span class="t" lang="ja">USB メモリに書き込む</span></h3><p><span class="t" lang="fr">Avec Fedora Media Writer ou Rufus. La clé sera effacée.</span><span class="t" lang="en">Use Fedora Media Writer or Rufus. The drive will be erased.</span><span class="t" lang="ja">Fedora Media Writer または Rufus を使います。USB メモリの中身は消去されます。</span></p></li>
+      <li><h3><span class="t" lang="fr">Démarre sur la clé</span><span class="t" lang="en">Start the PC from the drive</span><span class="t" lang="ja">USB メモリから起動</span></h3><p><span class="t" lang="fr">Choisis ta langue, ton clavier, le disque et ton compte. Le compte reste sur le PC.</span><span class="t" lang="en">Choose your language, keyboard, disk and account. The account stays on the PC.</span><span class="t" lang="ja">言語、キーボード、ディスク、アカウントを選びます。アカウントはこの PC の中だけのものです。</span></p></li>
+      <li><h3><span class="t" lang="fr">Laisse-le s'installer, puis redémarre</span><span class="t" lang="en">Let it install, then restart</span><span class="t" lang="ja">完了したら再起動</span></h3><p><span class="t" lang="fr">Le système est téléchargé à ce moment-là : compte 4 à 5 Go. Il est donc à jour dès le départ.</span><span class="t" lang="en">The system is downloaded at this point, 4 to 5 GB. It is therefore up to date from the start.</span><span class="t" lang="ja">この段階でシステム本体（4～5 GB）をダウンロードするので、最初から最新の状態です。</span></p></li>
+    </ol>
+    <img src="images/installateur.webp" width="1400" height="788" alt="Premier écran de l'installateur : choix de la langue parmi six grandes cartes." data-alt="Premier écran de l'installateur : choix de la langue parmi six grandes cartes.||First screen of the installer: six large cards to choose a language.||インストーラーの最初の画面。6つの大きなカードから言語を選ぶ。">
+  </div>
+  <p class="alerte"><strong><span class="t" lang="fr">Le disque choisi est entièrement effacé.</span><span class="t" lang="en">The disk you choose is completely erased.</span><span class="t" lang="ja">選んだディスクの内容は、すべて消去されます。</span></strong><span class="t" lang="fr">Copie tes fichiers ailleurs avant de commencer. Les autres disques ne sont pas modifiés.</span><span class="t" lang="en">Copy your files somewhere else first. Other disks are left alone.</span><span class="t" lang="ja">始める前に、大切なファイルを別の場所にコピーしてください。ほかのディスクは変更されません。</span></p>
+  <h3>Secure Boot</h3>
+  <p class="doux"><span class="t" lang="fr">Si Secure Boot est activé, l'installateur te le dit et ouvre les réglages du PC pour que tu le désactives. L'installation reprend ensuite.</span><span class="t" lang="en">If Secure Boot is on, the installer tells you and opens the PC settings so you can turn it off. The installation then picks up again.</span><span class="t" lang="ja">Secure Boot が有効な場合は、インストーラーがお知らせし、無効にするための PC の設定画面を開きます。そのあと、インストールを再開できます。</span></p>
+  <!-- À AJOUTER ici quand ce sera publié et essayé : démarrer avec Secure Boot activé sur AMD et Intel. Ne rien promettre avant. -->
+  <div class="bloc">
+    <details><summary><span class="t" lang="fr">J'ai déjà Bazzite ou une autre Fedora atomique</span><span class="t" lang="en">I already run Bazzite or another atomic Fedora</span><span class="t" lang="ja">すでに Bazzite などの Fedora Atomic を使っている場合</span></summary>
+      <p><span class="t" lang="fr">Passe à TippOS avec cette commande, puis redémarre. Ton ancien bureau est rangé dans <code>~/.config</code>, dans un dossier <code>avant-tippos-…</code>.</span><span class="t" lang="en">Switch to TippOS with this command, then restart. Your old desktop settings are kept in <code>~/.config</code>, in a folder named <code>avant-tippos-…</code>.</span><span class="t" lang="ja">次のコマンドで TippOS に切り替えて、再起動してください。以前のデスクトップ設定は <code>~/.config</code> の中の <code>avant-tippos-…</code> フォルダーに残ります。</span></p>
+      <pre>sudo bootc switch ghcr.io/tippo-x/tippos:latest</pre>
+      <p><span class="t" lang="fr">Avec une carte AMD ou Intel, écris <code>tippos-amd:latest</code> à la fin. Avec une GTX 900 ou 1000, <code>tippos-nvidia-ancien:latest</code>.</span><span class="t" lang="en">With an AMD or Intel card, end it with <code>tippos-amd:latest</code>. With a GTX 900 or 1000, use <code>tippos-nvidia-ancien:latest</code>.</span><span class="t" lang="ja">AMD または Intel の場合は最後を <code>tippos-amd:latest</code> に、GTX 900・1000 シリーズの場合は <code>tippos-nvidia-ancien:latest</code> にしてください。</span></p></details>
+    <details><summary><span class="t" lang="fr">Vérifier la signature d'une image</span><span class="t" lang="en">Check an image signature</span><span class="t" lang="ja">イメージの署名を確認する</span></summary>
+      <p><span class="t" lang="fr">La clé publique, <code>cosign.pub</code>, est dans le dépôt.</span><span class="t" lang="en">The public key, <code>cosign.pub</code>, is in the repository.</span><span class="t" lang="ja">公開鍵の <code>cosign.pub</code> はリポジトリにあります。</span></p>
+      <pre>cosign verify --key cosign.pub ghcr.io/tippo-x/tippos</pre></details>
+  </div>
+</section>
+</main>
+
+<footer class="cadre">
+  <p><span class="t" lang="fr">Le code est sur <a href="https://github.com/tippo-x/tippos">GitHub</a>, sous licence Apache 2.0. Chaque composant garde la sienne.</span><span class="t" lang="en">The code is on <a href="https://github.com/tippo-x/tippos">GitHub</a> under the Apache 2.0 license. Each component keeps its own.</span><span class="t" lang="ja">ソースコードは <a href="https://github.com/tippo-x/tippos">GitHub</a> で、Apache 2.0 ライセンスで公開しています。各コンポーネントには、それぞれのライセンスが適用されます。</span></p>
+  <p><span class="t" lang="fr">Construit avec</span><span class="t" lang="en">Built with</span><span class="t" lang="ja">使用しているもの：</span> <a href="https://github.com/ublue-os/bazzite">Bazzite</a>, <a href="https://universal-blue.org">Universal Blue</a>, <a href="https://kde.org">KDE Plasma</a>, <a href="https://github.com/4v3ngR/kwin-effects-glass">kwin-effects-glass</a>, <a href="https://github.com/Bali10050/Darkly">Darkly</a>, <a href="https://github.com/vinceliuice/Colloid-icon-theme">Colloid</a>, <a href="https://rsms.me/inter/">Inter</a>, <a href="https://fcitx-im.org">Fcitx5</a>, <a href="https://github.com/google/mozc">Mozc</a></p>
+  <p><span class="t" lang="fr">Projet indépendant. Les marques citées appartiennent à leurs propriétaires.</span><span class="t" lang="en">An independent project. Trademarks belong to their owners.</span><span class="t" lang="ja">独立したプロジェクトです。記載の商標は、それぞれの所有者に帰属します。</span></p>
+</footer>
+
+<nav class="dock" aria-label="Sections">
+  <a href="#interface"><img src="images/i-interface.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Interface</span><span class="t" lang="en">Interface</span><span class="t" lang="ja">画面</span></span></a>
+  <a href="#clavier"><img src="images/i-clavier.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Clavier</span><span class="t" lang="en">Keyboard</span><span class="t" lang="ja">キーボード</span></span></a>
+  <a href="#jeux"><img src="images/i-jeux.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Jeux</span><span class="t" lang="en">Games</span><span class="t" lang="ja">ゲーム</span></span></a>
+  <a href="#maj"><img src="images/i-maj.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Mises à jour</span><span class="t" lang="en">Updates</span><span class="t" lang="ja">更新</span></span></a>
+  <a href="#etat"><img src="images/i-etat.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">État du projet</span><span class="t" lang="en">Project status</span><span class="t" lang="ja">現在の状況</span></span></a>
+  <a href="#installer"><img src="images/i-installer.svg" width="44" height="44" alt=""><span class="bulle"><span class="t" lang="fr">Installer</span><span class="t" lang="en">Install</span><span class="t" lang="ja">インストール</span></span></a>
+</nav>
+
+<script>
+(function () {
+  var html = document.documentElement, L = ["fr", "en", "ja"], $ = function (s) { return Array.from(document.querySelectorAll(s)); };
+  var resume = document.querySelector("meta[name=description]");
+  var TITRES = ["TippOS, un Linux de bureau pour ton PC", "TippOS, a desktop Linux for your PC", "TippOS：PC のためのデスクトップ Linux"];
+  var RESUMES = [resume.content, "TippOS is a free desktop Linux: glass interface, familiar shortcuts, games, Japanese typing, automatic updates.",
+    "TippOS は無料のデスクトップ Linux です。ガラスのような画面、なじみのショートカット、ゲーム、日本語入力、自動更新を備えています。"];
+  var ici = document.getElementById("ici"), section = null;
+  function choisir(s) { return s.split("||")[L.indexOf(html.lang)]; }
+  function nommer() { ici.textContent = section ? choisir(section.dataset.nom) : ""; }
+  function marquer(a, oui) { if (oui) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
+  function langue(l) {
+    html.lang = l; document.title = TITRES[L.indexOf(l)]; resume.content = RESUMES[L.indexOf(l)];
+    $("[data-alt]").forEach(function (e) { e.alt = choisir(e.dataset.alt); });
+    $(".langues a").forEach(function (a) { marquer(a, a.hreflang === l); });
+    nommer();
+  }
+  $(".langues a").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      e.preventDefault(); langue(a.hreflang);
+      try { localStorage.setItem("tippos-langue", a.hreflang); history.replaceState(null, "", "?lang=" + a.hreflang + location.hash); } catch (x) {}
+    });
+  });
+  langue(html.lang);
+
+  // Section en cours : nommée dans la barre du haut, soulignée dans le Dock
+  var sections = $("section[id]"), prevu = false;
+  function situer() {
+    prevu = false; var s = null;
+    sections.forEach(function (x) { if (x.getBoundingClientRect().top < innerHeight * .45) s = x; });
+    if (s === section) return;
+    section = s; nommer(); $(".dock a").forEach(function (a) { marquer(a, s && a.hash === "#" + s.id); });
+  }
+  addEventListener("scroll", function () { if (!prevu) { prevu = true; requestAnimationFrame(situer); } }, { passive: true });
+  situer();
+
+  // Démonstration : la même question que l'installateur de TippOS
+  var jis = document.getElementById("jis");
+  document.getElementById("henkan").addEventListener("click", function () { jis.dataset.etat = "jis"; });
+  addEventListener("keydown", function (e) {
+    var r = jis.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+    if (["Convert", "NonConvert", "KanaMode"].includes(e.code)) jis.dataset.etat = "jis";
+    else if (["AltRight", "MetaRight", "ContextMenu", "ControlRight"].includes(e.code)) jis.dataset.etat = "autre";
+  });
+})();
+</script>
+</body>
+</html>
