@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{ "Name": "TippOS" }],
+        "Category": "Window Management",
+        "Description": "A glass panel to arrange windows into zones, then fill the other zones",
+        "Description[fr]": "Un panneau de verre pour ranger les fenêtres dans des zones, puis remplir les autres",
+        "Description[ja]": "ガラスのパネルでウィンドウをエリアに整え、残りのエリアも順に埋めます",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-windows-move",
+        "Id": "tippos_ranger",
+        "License": "GPL",
+        "Name": "Arrange windows",
+        "Name[fr]": "Ranger les fenêtres",
+        "Name[ja]": "ウィンドウを整える"
+    },
+    "X-KDE-ServiceTypes": ["KWin/Script"],
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
