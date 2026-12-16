@@ -30,7 +30,7 @@ CAS = [  # nom, image, texte attendu, taux minimal
 ]
 def taux(a, b): return difflib.SequenceMatcher(None, "".join(a.split()), "".join(b.split())).ratio()
 def principal():
-    echecs, d = [], tempfile.mkdtemp()
+    echecs, d = [], tempfile.mkdtemp(); os.environ["TEXTE_ECRAN_DEBUG"] = "1"
     for nom, img, attendu, mini in CAS:
         p = f"{d}/c.png"; img.save(p); lu = te.lire(p); r = taux(lu, attendu)
         print(f"{'OK ' if r >= mini else 'ECHEC'} {r:5.0%} (min {mini:.0%})  {nom} : {lu!r}"); r >= mini or echecs.append(nom)
@@ -43,6 +43,7 @@ def principal():
     run = f"{d}/run"; os.makedirs(run)
     env = {**os.environ, "PATH": f"{b}:{os.environ['PATH']}", "XDG_RUNTIME_DIR": run, "LANG": "fr_FR.UTF-8", "FAUX_PRESSE": f"{d}/presse", "FAUX_NOTIFS": f"{d}/notifs"}
     for contenu, attendu in ((CAS[0][1], True), (None, False)):
+        if os.path.exists(f"{d}/presse"): os.remove(f"{d}/presse")
         if contenu: contenu.save(f"{d}/zone.png"); env["FAUX_IMAGE"] = f"{d}/zone.png"
         else: open(f"{d}/vide", "w").close(); env["FAUX_IMAGE"] = f"{d}/vide"          # zone annulée : fichier vide
         subprocess.run([sys.executable, SCRIPT], env=env, check=True)

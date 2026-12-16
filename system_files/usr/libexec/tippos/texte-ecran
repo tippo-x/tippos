@@ -12,13 +12,13 @@ def nettoyer(t):
     t = re.sub(rf"(?<=[{CJ}])[ \t]+(?=[{CJ}])", "", t)
     t = re.sub(r"[ \t]+\n", "\n", t)
     return re.sub(r"\n{2,}", "\n", t).strip()
-def preparer(image):
+def preparer(image, f=None):
     """Gris, fond clair (texte clair sur fond sombre inversé), contraste étiré, agrandi pour que les caractères fassent au moins ~40 px."""
     from PIL import Image, ImageOps, ImageStat
     i = ImageOps.grayscale(Image.open(image).convert("RGB"))
     if ImageStat.Stat(i).mean[0] < 110: i = ImageOps.invert(i)
     i = ImageOps.autocontrast(i, cutoff=1)
-    f = max(1, min(4, round(1100 / max(1, i.height))))
+    f = f or max(1, min(4, round(1100 / max(1, i.height))))
     if f > 1: i = i.resize((i.width * f, i.height * f), Image.LANCZOS)
     return ImageOps.expand(i, 20, 255)                                # marge : Tesseract lit mal le texte collé au bord
 def lancer(png, langue, psm):
@@ -35,17 +35,17 @@ def lancer(png, langue, psm):
     score = sum(len(m[0]) * m[1] for m in mots if not isinstance(m, str))   # caractères lus, pondérés par la confiance
     return nettoyer(texte), score
 def lire(image):
-    """Texte de l'image. Essaie la lecture horizontale (japonais + anglais + français), et verticale si la zone s'y prête ; garde la meilleure."""
-    from PIL import Image
-    i = preparer(image); png = image + ".prep.png"
+    """Texte de l'image. Essaie la lecture horizontale (français, anglais, japonais) et, si la zone est haute, la verticale à deux échelles ; garde la meilleure."""
+    png = image + ".prep.png"; essais = []
     try:
-        i.save(png)
-        essais = [lancer(png, "jpn+eng+fra", 6 if i.height < 400 else 3)]
-        if i.height * 2 >= i.width:                                   # zone haute : colonnes japonaises possibles
-            essais.append(lancer(png, "jpn_vert", 5 if i.width < 400 else 3))
+        for langue, psm, f in (("fra+eng+jpn", None, None), ("jpn_vert", None, 1), ("jpn_vert", None, 2)):
+            i = preparer(image, f)
+            if langue == "jpn_vert" and i.height * 2 < i.width: continue       # zone large : pas de colonnes
+            i.save(png); essais.append(lancer(png, langue, 5 if min(i.size) < 500 and langue == "jpn_vert" else (6 if i.height < 400 else 3)))
     finally:
         try: os.remove(png)
         except OSError: pass
+    if os.environ.get("TEXTE_ECRAN_DEBUG"): print(essais, file=sys.stderr)
     return max(essais, key=lambda e: e[1])[0]
 def notifier(titre, texte=""):
     subprocess.run(["notify-send", "-a", "TippOS", "-i", "tippos", titre, texte], capture_output=True)
