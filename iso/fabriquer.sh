@@ -1,0 +1,18 @@
+#!/bin/bash
+# ISO TippOS = installateur officiel Fedora (inchangé, donc compatible Secure Boot) + nos réglages (images/product.img).
+#   fabriquer.sh <version Fedora> <dossier de sortie>       à lancer en root dans un conteneur Fedora
+set -euxo pipefail
+F=$1; SORTIE=$2; W=$(mktemp -d); ICI=$(cd "$(dirname "$0")" && pwd)
+dnf -y install lorax xorriso cpio gnupg2 curl >/dev/null
+U=https://dl.fedoraproject.org/pub/fedora/linux/releases/$F/Everything/x86_64/iso
+ISO=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-netinst-x86_64-$F-[0-9.]+\.iso" | sort -V | tail -1)
+SOMMES=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-$F-[0-9.]+-x86_64-CHECKSUM" | sort -V | tail -1)
+cd "$W"; curl -fsSL --retry 5 -O "$U/$ISO"; curl -fsSL --retry 5 -O "$U/$SOMMES"
+# L'image de départ doit être signée par Fedora
+gpg --batch --import /etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-"$F"-* ; gpg --batch --output sommes --decrypt "$SOMMES"
+grep "$ISO" sommes | sha256sum -c -
+mkdir -p ajout/images
+(cd "$ICI/produit" && find . | cpio -o -H newc --owner=0:0 --quiet | gzip -9) > ajout/images/product.img
+mkdir -p "$SORTIE"
+mkksiso --volid TIPPOS --add ajout/images -R "Install Fedora $F" "Installer TippOS / Install TippOS" -R "Test this media & install Fedora $F" "Verifier la cle puis installer TippOS" "$ISO" "$SORTIE/TippOS-installation.iso"
+cd "$SORTIE"; sha256sum TippOS-installation.iso > TippOS-installation.iso.sha256; ls -lh

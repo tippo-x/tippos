@@ -1,7 +1,8 @@
 #!/usr/bin/python3
-"""Pose les raccourcis TippOS dans le compte. KDE ne lit pas ceux du système : il faut les écrire ici, avant KWin.
+"""1. Compte venu d'un autre système KDE (Bazzite, Kinoite…) : range son ancien bureau et laisse TippOS poser le sien.
+2. Pose les raccourcis TippOS dans le compte. KDE ne lit pas ceux du système : il faut les écrire ici, avant KWin.
 Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé."""
-import os, re
+import os, re, shutil, time
 VERSION = "1"
 E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); M = f"{E}/raccourcis"
 C = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "kglobalshortcutsrc")
@@ -13,6 +14,25 @@ def lire(p):
         if l.startswith("["): g = l; d.setdefault(g, {})
         elif "=" in l and not l.startswith("#"): k, v = l.split("=", 1); d.setdefault(g, {})[k] = v
     return d
+
+# ---- 1. Migration, une seule fois. Rien n'est effacé : tout va dans ~/.config/avant-tippos-<date>.
+def migrer():
+    conf = os.path.dirname(C); temoin = f"{E}/migration"
+    if os.path.exists(temoin): return
+    os.makedirs(E, exist_ok=True)
+    bureau = f"{conf}/plasma-org.kde.plasma.desktop-appletsrc"
+    try: ancien = "org.tippos." not in open(bureau, encoding="utf-8").read()
+    except OSError: ancien = False                                   # compte neuf : rien à migrer
+    if ancien:
+        garde = f"{conf}/avant-tippos-{time.strftime('%Y%m%d-%H%M%S')}"; os.makedirs(garde)
+        for f in ("plasma-org.kde.plasma.desktop-appletsrc", "plasmashellrc", "plasmarc", "kdeglobals", "kwinrc", "ksplashrc", "kcminputrc", "breezerc", "kglobalshortcutsrc",
+                  "konsolerc", "gtkrc", "gtkrc-2.0", "kdedefaults", "autostart/bazzite-portal.desktop", "autostart/steam.desktop"):
+            src = f"{conf}/{f}"
+            if os.path.exists(src): os.makedirs(os.path.dirname(f"{garde}/{f}"), exist_ok=True); shutil.move(src, f"{garde}/{f}")
+    open(temoin, "w").write("bureau repris" if ancien else "compte neuf")
+try: migrer()
+except OSError: pass                                                 # ne jamais empêcher l'ouverture de la session
+
 try: fait = open(M).read() == VERSION
 except OSError: fait = False
 if not fait:
