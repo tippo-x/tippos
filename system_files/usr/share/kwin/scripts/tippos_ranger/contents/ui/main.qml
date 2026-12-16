@@ -1,7 +1,7 @@
 // TippOS : « Ranger les fenêtres » (Win+Z). Un panneau de verre propose 6 dispositions ; la fenêtre active va dans la zone choisie
 // (animation douce), puis les autres zones proposent les fenêtres restantes. Échap s'arrête là.
 import QtQuick
-import QtQuick.Window
+import QtQuick.Window as QW
 import org.kde.kwin
 
 Item {
@@ -222,7 +222,7 @@ Item {
     }
 
     // ---- affichage : une fenêtre transparente sur tout l'écran concerné
-    Window {
+    QW.Window {
         id: voile
         visible: racine.mode !== "off" && racine.sortie !== null
         flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool

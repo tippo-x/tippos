@@ -1,6 +1,7 @@
 #!/bin/sh
 # « Ranger les fenêtres » : lance KWin sans écran (--virtual) avec le script, ouvre des fenêtres, applique des dispositions
 # au clavier (raccourcis globaux) et vérifie les géométries. À lancer dans l'image TippOS, avec un nœud de rendu (/dev/dri/renderD*).
+[ -z "$DBUS_SESSION_BUS_ADDRESS" ] && exec dbus-run-session -- sh "$0" "$@"
 RACINE=$(cd "$(dirname "$0")/.." && pwd)
 SORTIE=${SORTIE:-/tmp/ranger-sortie}; mkdir -p "$SORTIE"
 export XDG_RUNTIME_DIR=/tmp/xdg; mkdir -p $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR
@@ -25,7 +26,7 @@ Item {
 Q
 printf '[Plugins]\ntippos_rangerEnabled=true\nsondeEnabled=true\nglassEnabled=false\n[KDE]\nAnimationDurationFactor=0\n' > /root/.config/kwinrc
 printf '[KDE]\nAnimationDurationFactor=0\n' > /root/.config/kdeglobals
-KG=$(find /usr -name 'kglobalacceld*' -type f 2>/dev/null | head -1); echo "kglobalacceld: $KG"
+KG=$(find /usr -name kglobalacceld -type f 2>/dev/null | head -1); echo "kglobalacceld: $KG"
 QT_QPA_PLATFORM=offscreen $KG > /tmp/kga.log 2>&1 &
 sleep 2
 kwin_wayland --virtual --no-lockscreen --width 1920 --height 1080 --socket essai > /tmp/kwin.log 2>&1 &
