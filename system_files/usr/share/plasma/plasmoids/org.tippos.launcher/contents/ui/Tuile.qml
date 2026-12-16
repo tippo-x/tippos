@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PC3
 import org.kde.plasma.extras as PlasmaExtras
+import "Textes.js" as Textes
 
 // Une application dans une grille.
 Item {
@@ -40,7 +41,7 @@ Item {
         }
         PC3.Label {
             Layout.fillWidth: true; Layout.fillHeight: true
-            text: tuile.model.display ?? ""
+            text: Textes.nom(tuile.model.favoriteId, tuile.model.display ?? "", Qt.locale().name)
             textFormat: Text.PlainText
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignTop
             wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight

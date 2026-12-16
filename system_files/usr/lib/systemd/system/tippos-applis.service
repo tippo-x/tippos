@@ -10,6 +10,9 @@ Restart=on-failure
 RestartSec=2min
 Nice=10
 IOSchedulingClass=idle
+CPUWeight=20
+IOWeight=10
+MemoryHigh=700M
 
 [Install]
 WantedBy=multi-user.target

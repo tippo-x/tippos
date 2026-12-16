@@ -1,3 +1,7 @@
+[Daemon]
+Timeout=15
+LockGrace=5
+
 [Greeter]
 WallpaperPlugin=org.kde.image
 

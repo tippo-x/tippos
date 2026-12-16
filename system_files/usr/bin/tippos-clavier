@@ -5,7 +5,7 @@
   tippos-clavier auto                                     première connexion : devine et applique
   tippos-clavier appliquer --disposition jp --langues ja  applique un choix
 """
-import argparse, glob, json, os, re, subprocess, sys
+import argparse, glob, json, os, re, subprocess, sys, time
 
 HOME = os.path.expanduser("~")
 CONF = os.environ.get("XDG_CONFIG_HOME", f"{HOME}/.config")
@@ -63,20 +63,25 @@ def appliquer(disposition, langues, variante=""):
     # Écran de connexion et console (règle polkit : sans mot de passe pour un administrateur présent)
     lancer("localectl", "--no-ask-password", "set-x11-keymap", disposition, modele, variante)
     moteurs = [MOTEURS[x] for x in langues if x in MOTEURS]
+    fcitx = "/usr/share/applications/org.fcitx.Fcitx5.desktop"; clavier_ecran = "/usr/share/applications/org.kde.plasma.keyboard.desktop"
+    # Fcitx doit toujours être lancé PAR KWin : démarré autrement, il n'est pas relié au clavier.
+    # D'où --auto-start=no sur tous les appels D-Bus, et un changement de réglage KWin pour le (re)lancer.
+    ctl = ["busctl", "--user", "--auto-start=no", "call", "org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1"]
     if moteurs:
-        base = f"keyboard-{disposition}" + (f"-{variante}" if variante else ""); items = [base] + moteurs
-        os.makedirs(f"{CONF}/fcitx5", exist_ok=True)
-        with open(f"{CONF}/fcitx5/profile", "w") as f:
-            f.write(f"[Groups/0]\nName=TippOS\nDefault Layout={disposition}{'-' + variante if variante else ''}\nDefaultIM={moteurs[0]}\n\n")
-            for i, m in enumerate(items): f.write(f"[Groups/0/Items/{i}]\nName={m}\nLayout=\n\n")
-            f.write("[GroupOrder]\n0=TippOS\n")
-        saisie = "/usr/share/applications/org.fcitx.Fcitx5.desktop"
-    else:
-        saisie = "/usr/share/applications/org.kde.plasma.keyboard.desktop"
-    ecrire_ini("kwinrc", ["Wayland"], "InputMethod", saisie); ecrire_ini("kwinrc", ["Wayland"], "VirtualKeyboardEnabled", "true")
+        nom = disposition + (f"-{variante}" if variante else ""); items = [f"keyboard-{nom}"] + moteurs
+        r = lancer(*ctl, "AddInputMethodGroup", "s", "TippOS")
+        if r and (r.returncode == 0 or "exist" in r.stderr.lower()) and "not provided" not in r.stderr:      # déjà en marche : réglage à chaud
+            lancer(*ctl, "SetInputMethodGroupInfo", "ssa(ss)", "TippOS", nom, str(len(items)), *[x for i in items for x in (i, "")])
+            lancer(*ctl, "SwitchInputMethodGroup", "s", "TippOS")
+        else:
+            os.makedirs(f"{CONF}/fcitx5", exist_ok=True)
+            with open(f"{CONF}/fcitx5/profile", "w") as f:
+                f.write(f"[Groups/0]\nName=TippOS\nDefault Layout={nom}\nDefaultIM={moteurs[0]}\n\n")
+                for i, m in enumerate(items): f.write(f"[Groups/0/Items/{i}]\nName={m}\nLayout=\n\n")
+                f.write("[GroupOrder]\n0=TippOS\n")
+            ecrire_ini("kwinrc", ["Wayland"], "InputMethod", ""); time.sleep(.6)
+    ecrire_ini("kwinrc", ["Wayland"], "InputMethod", fcitx if moteurs else clavier_ecran)
     lancer("busctl", "--user", "emit", "/Layouts", "org.kde.keyboard", "reloadConfig")
-    lancer("busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "reconfigure")
-    if moteurs: lancer("fcitx5-remote", "-r")
     os.makedirs(os.path.dirname(ETAT), exist_ok=True)
     json.dump({"disposition": disposition, "variante": variante, "langues": langues}, open(ETAT, "w"))
 

@@ -1,0 +1,2 @@
+# Avant le bureau : raccourcis Windows et réglages par compte (une fois par version, en quelques millisecondes).
+[ -x /usr/libexec/tippos/preparer-session ] && /usr/libexec/tippos/preparer-session >/dev/null 2>&1

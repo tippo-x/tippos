@@ -47,11 +47,20 @@ $DNF install rsms-inter-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse
 mkdir -p /tmp/mozc && dnf5 -y download --arch=x86_64 --arch=noarch --destdir=/tmp/mozc fcitx5-mozc qt5-qtbase qt5-qtbase-common qt5-qtbase-gui
 rpm -Uvh --nodeps --oldpackage /tmp/mozc/*.rpm
 rm -f /etc/yum.repos.d/tippos-build.repo
+# Fcitx n'est relié au clavier que si KWin le lance : empêcher son réveil par D-Bus ou par un lanceur
+rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org.fcitx.Fcitx5.desktop
 
 # Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
 for c in glass darkly icones bienvenue; do [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
 [ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
 rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
+
+# Index des pages de manuel : ralentit le premier démarrage, inutile ici
+systemctl disable fedora-atomic-desktop-mandb-update.service 2>/dev/null || true
+# Ce service NVIDIA boucle en erreur quand il n'y a pas de carte NVIDIA
+if [ -f /usr/lib/systemd/system/nvidia-cdi-refresh.service ]; then
+  mkdir -p /usr/lib/systemd/system/nvidia-cdi-refresh.service.d && printf '[Unit]\nConditionPathExists=/proc/driver/nvidia/version\n' > /usr/lib/systemd/system/nvidia-cdi-refresh.service.d/10-tippos.conf
+fi
 
 # Garder dans le menu Démarrer uniquement ce qu'un utilisateur ouvre vraiment
 for f in cardwire-gui firewall-config gkbd-keyboard-display gnome-disk-image-mounter gnome-disk-image-writer nvidia-settings kdesystemsettings signon-ui yad-icon-browser \
@@ -65,6 +74,7 @@ done
 cp -rf --no-preserve=mode,ownership /ctx/system_files/. /
 (cd /ctx/system_files && find . -type f -print0) | (cd / && xargs -0 chmod 0644)
 chmod 0755 /usr/bin/tippos-* /usr/libexec/tippos/*
+rm -f /etc/xdg/kglobalshortcutsrc
 chmod 0644 /etc/polkit-1/rules.d/49-tippos-clavier.rules
 
 # Si le verre liquide n'a pas compilé contre cette version de KWin, revenir au flou standard.

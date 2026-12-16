@@ -27,3 +27,13 @@ function t(cle, locale) {
     var i = locale.indexOf("fr") === 0 ? 1 : (locale.indexOf("ja") === 0 ? 2 : 0);
     return T[cle][i];
 }
+
+// Noms clairs pour les applis livrées sous leur nom de projet.
+var NOMS = {
+    "org.kde.gwenview": ["Photos", "Photos", "フォト"], "org.kde.okular": ["Documents", "Documents", "ドキュメント"], "org.kde.kcalc": ["Calculator", "Calculatrice", "電卓"],
+    "org.kde.haruna": ["Videos", "Vidéos", "ビデオ"], "io.github.Faugus.faugus-launcher": ["Windows apps", "Programmes Windows", "Windows アプリ"], "it.mijorus.gearlever": ["AppImages", "AppImages", "AppImage"]
+};
+function nom(id, defaut, locale) {
+    var k = (id || "").replace(/^applications:/, "").replace(/\.desktop$/, "");
+    return NOMS[k] ? NOMS[k][locale.indexOf("fr") === 0 ? 1 : (locale.indexOf("ja") === 0 ? 2 : 0)] : defaut;
+}
