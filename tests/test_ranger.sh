@@ -26,8 +26,6 @@ Item {
 Q
 printf '[Plugins]\ntippos_rangerEnabled=true\nsondeEnabled=true\nglassEnabled=false\n[KDE]\nAnimationDurationFactor=0\n' > /root/.config/kwinrc
 printf '[KDE]\nAnimationDurationFactor=0\n' > /root/.config/kdeglobals
-KG=$(sed -n 's/^Exec=//p' /usr/share/dbus-1/services/org.kde.kglobalaccel.service | head -1); echo "kglobalacceld: $KG"; cat /usr/share/dbus-1/services/org.kde.kglobalaccel.service | head -5
-QT_QPA_PLATFORM=offscreen $KG > /tmp/kga.log 2>&1 &
 sleep 2
 kwin_wayland --virtual --no-lockscreen --width 1920 --height 1080 --socket essai > /tmp/kwin.log 2>&1 &
 sleep 6
@@ -40,10 +38,9 @@ inv TipposRanger 2; spectacle -b -n -f -o "$SORTIE/panneau.png" > /tmp/spectacle
 inv Ranger-2; inv Ranger-Entree 2; inv Ranger-Entree 2
 spectacle -b -n -f -o "$SORTIE/apres1.png" >> /tmp/spectacle.log 2>&1; sleep 1
 echo "== scenario 2 : quatre quarts, 3 fenêtres, puis Échap"
-inv TipposRanger 2; inv Ranger-5; inv Ranger-Entree 2; inv Ranger-Entree 2; inv Ranger-Echap 1
+inv TipposRanger 2; inv Ranger-5; inv Ranger-Entree 2; inv Ranger-Entree 2; spectacle -b -n -f -o "$SORTIE/remplir.png" >> /tmp/spectacle.log 2>&1; inv Ranger-Entree 2; inv Ranger-Echap 1
 sleep 8
 echo "== journal du script"; grep -E "tippos_ranger|SONDE|ReferenceError|TypeError|qml.*(rror|arning)" /tmp/kwin.log | cut -c1-600
-echo "== kglobalacceld"; tail -3 /tmp/kga.log
 echo "== spectacle"; tail -3 /tmp/spectacle.log; ls -la "$SORTIE"
 grep -E "tippos_ranger: geometrie" /tmp/kwin.log | sed 's/.*geometrie //' > /tmp/geo.txt
 python3 -I - <<'P'
