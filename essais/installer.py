@@ -92,7 +92,12 @@ def sessions(classe):
 
 def utiliser():
     with etape("Écran de connexion"):
-        vm.demarrer(disques); attendre(lambda: sessions("greeter"), 900, "écran de connexion", 5)
+        vm.demarrer(disques); debut = time.monotonic(); vues = [15, 40, 70, 120, 240, 480]          # secondes
+        def pret():
+            if vues and time.monotonic() - debut > vues[0]: vm.capture(f"demarrage-{vues.pop(0)}s")
+            return sessions("greeter")
+        attendre(pret, 900, "écran de connexion", 5)
+        if vm.redemarrages: constats.append(f"premier démarrage : la machine a redémarré {vm.redemarrages} fois avant l'écran de connexion")
         attendre(lambda: vm.nuances() > 100, 120, "image à l'écran de connexion"); time.sleep(12); vm.capture("connexion")
     with etape("Ouverture de la session"):
         vm.clic(960, 700); time.sleep(3); vm.capture("connexion-mot-de-passe"); vm.taper(secret); vm.touche("ret"); time.sleep(6); vm.capture("connexion-envoyee")

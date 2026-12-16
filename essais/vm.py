@@ -37,7 +37,7 @@ class VM:
         """disques : [(fichier, modèle affiché)]. Avec une ISO, la machine démarre dessus et s'éteint au lieu de redémarrer."""
         for f in ("qmp.sock", "agent.sock"):
             if os.path.exists(f"{s.d}/{f}"): os.remove(f"{s.d}/{f}")
-        c = ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-cpu", "host", "-smp", str(coeurs), "-m", ram, "-display", "none", "-no-reboot",
+        c = ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-cpu", "host", "-smp", str(coeurs), "-m", ram, "-display", "none", *(["-no-reboot"] if iso else []),
              "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF.format('CODE')}", "-drive", f"if=pflash,format=raw,file={s.d}/vars.fd",
              "-device", f"virtio-vga,xres={LARGEUR},yres={HAUTEUR}", "-device", "virtio-scsi-pci,id=scsi",
              "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0", "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "virtio-rng-pci",
@@ -48,7 +48,7 @@ class VM:
             c += ["-drive", f"file={f},format=raw,if=none,id=d{i},cache=unsafe,discard=unmap", "-device", f"scsi-hd,drive=d{i},bus=scsi.0,vendor=Essai,product={modele},serial=ESSAI{i},rotation_rate=1"]
         if iso: c += ["-drive", f"file={iso},format=raw,media=cdrom,readonly=on,if=none,id=cd", "-device", "scsi-cd,drive=cd,bus=scsi.0,bootindex=0"]
         for nom, texte in REGLAGES.items(): c += ["-smbios", f"type=11,value=io.systemd.credential.binary:{nom}={base64.b64encode(texte.encode()).decode()}"]
-        s.p = subprocess.Popen(c, stdin=subprocess.DEVNULL); s.tampon = b""
+        s.p = subprocess.Popen(c, stdin=subprocess.DEVNULL); s.tampon = b""; s.redemarrages = 0
         s.q = attendre(lambda: s._connecter("qmp.sock"), 20, "démarrage de QEMU", .3); s.f = s.q.makefile("rw"); s.f.readline(); s.qmp("qmp_capabilities")
         s.agent = s._connecter("agent.sock"); s.agent.settimeout(1)
     def _connecter(s, f):
@@ -69,7 +69,7 @@ class VM:
             while True:
                 l = s.f.readline()
                 if not l: raise Echec("la machine s'est éteinte toute seule")
-                r = json.loads(l)
+                r = json.loads(l); s.redemarrages += r.get("event") == "RESET"
                 if "error" in r: raise Echec(f"QEMU refuse {commande} : {r['error'].get('desc')}")
                 if "return" in r: return r["return"]
         except OSError: raise Echec("la machine ne répond plus")
@@ -111,9 +111,10 @@ class VM:
             try: r = s.agent.recv(65536)
             except TimeoutError: continue
             except OSError: return None
-            if not r: return None
+            if not r: break
             s.tampon += r
             if (b := re.search(rf"D-{m}\n(.*)F-{m}\n".encode(), s.tampon, re.S)): return s.propre(b[1].decode(errors="replace")).strip()
+        if s.eteinte(): raise Echec("la machine s'est éteinte toute seule")
         return None
     def propre(s, t):
         """Pas d'empreinte de mot de passe dans ce qui est publié."""
