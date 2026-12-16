@@ -24,6 +24,7 @@ public:
         p->closeWriteChannel();
     }
     Q_INVOKABLE void detacher(const QStringList &cmd) { QProcess::startDetached(cmd.first(), cmd.mid(1)); }
+    Q_INVOKABLE void capturer(QQuickWindow *f, const QString &fichier) { if (f) f->grabWindow().save(fichier); }
     Q_INVOKABLE void verre(QQuickWindow *f) { if (f) KWindowEffects::enableBlurBehind(f, true); }
 Q_SIGNALS:
     void fini(const QString &id, int code, const QString &sortie);

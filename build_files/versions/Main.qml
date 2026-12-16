@@ -32,7 +32,7 @@ ApplicationWindow {
         Systeme.verre(f);
         if (demo) { cas(demo); if (arg("--capture")) minuteur.start(); } else lire();
     }
-    Timer { id: minuteur; interval: 1200; onTriggered: f.contentItem.grabToImage(r => { r.saveToFile(f.arg("--capture")); Qt.quit(); }) }
+    Timer { id: minuteur; interval: 1200; onTriggered: { Systeme.capturer(f, f.arg("--capture")); Qt.quit(); } }
 
     readonly property var exEnCours: ({ version: "43.20261210.0", date: "2026-12-10T04:12:00Z" })
     readonly property var exAttente: ({ version: "43.20261217.0", date: "2026-12-17T04:10:00Z" })
