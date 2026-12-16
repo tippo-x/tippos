@@ -73,7 +73,7 @@ ApplicationWindow {
 
     Component.onCompleted: {
         Systeme.verre(f);
-        if (demo) { cas(demo); if (arg("--capture")) minuteur.start(); } else lire();
+        if (demo) { cas(demo); if (arg("--capture")) minuteur.start(); } else Systeme.executer("monter", [outil, "monter"]);
     }
     Timer { id: minuteur; interval: 1200; onTriggered: { Systeme.capturer(f, f.arg("--capture")); Qt.quit(); } }
     Timer { interval: 4000; repeat: true; running: !f.demo && !f.en_cours; onTriggered: f.lire() }
@@ -106,6 +106,7 @@ ApplicationWindow {
     Connections {
         target: Systeme
         function onFini(id, code, sortie) {
+            if (id === "monter") { f.lire(); return; }
             if (id === "etat") {
                 try { const e = JSON.parse(sortie); f.dernier = e.dernier; f.auto = e.auto; f.groupes = e.groupes; f.perso = e.perso; f.mode = e.disque ? e.disque.mode : "";
                     if (e.disque && f.choisi === "") f.choisi = e.disque.montage; } catch (x) {}

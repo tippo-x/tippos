@@ -242,5 +242,10 @@ A(cli("perso", "ajouter", "Mes Films").returncode == 0 and S.config()["perso"] =
 A(cli("auto", "non").returncode == 0 and S.config()["auto"] is False and cli("auto").returncode == 0, "CLI : automatique coupé = rien ne se passe")
 A(cli("n'importe quoi").returncode == 2 and cli("avancement").returncode == 0, "CLI : commandes fixes")
 
+L = json.dumps({"blockdevices": [{"path": "/dev/sda", "fstype": None, "mountpoints": [None], "type": "disk", "children": [{"path": "/dev/sda1", "fstype": "ntfs", "mountpoints": [None], "type": "part"}]},
+    {"path": "/dev/sdb", "fstype": None, "mountpoints": [None], "type": "disk", "children": [{"path": "/dev/sdb1", "fstype": "exfat", "mountpoints": [None], "type": "part"}, {"path": "/dev/sdb2", "fstype": "ext4", "mountpoints": ["/run/media/x/y"], "type": "part"}, {"path": "/dev/sdb3", "fstype": "crypto_LUKS", "mountpoints": [None], "type": "part"}]}]})
+assert S.a_monter(L, lambda p: p.startswith("/dev/sdb")) == ["/dev/sdb1"], "seulement les partitions externes, lisibles et pas encore montées ; jamais un disque interne"
+assert S.a_monter("n'importe quoi") == []
+
 shutil.rmtree(T, ignore_errors=True)
 print("sauvegarde : tout est bon")

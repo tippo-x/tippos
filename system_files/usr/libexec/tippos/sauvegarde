@@ -134,6 +134,24 @@ def lister_disques(montages=None, sys_root="/sys", rac=None, systeme=None):
                     "total": st.f_blocks * st.f_frsize, "utilisable": raison == "", "raison": raison})
     return res
 
+def a_monter(texte, externe=est_externe):
+    """Sortie de `lsblk -J -o PATH,FSTYPE,MOUNTPOINTS,TYPE` → partitions externes, lisibles, et montées nulle part."""
+    res = []
+    def voir(l):
+        for d in l or []:
+            if d.get("type") in ("part", "disk") and (d.get("fstype") or "") in ("exfat", "vfat", "ntfs", "ext4", "btrfs", "xfs") and not [m for m in d.get("mountpoints") or [] if m] and externe(d["path"]): res.append(d["path"])
+            voir(d.get("children"))
+    try: voir(json.loads(texte)["blockdevices"])
+    except (ValueError, KeyError, TypeError): pass
+    return res
+def monter_externes():
+    """Un disque branché avant l'ouverture de la session n'est pas monté par KDE. Seulement à l'ouverture de l'appli et une fois par session : ne jamais rouvrir un disque qu'on vient d'éjecter."""
+    try: t = subprocess.run(["lsblk", "-J", "-o", "PATH,FSTYPE,MOUNTPOINTS,TYPE"], capture_output=True, text=True, timeout=15).stdout
+    except (OSError, subprocess.SubprocessError): return
+    for p in a_monter(t):
+        try: subprocess.run(["udisksctl", "mount", "--no-user-interaction", "-b", p], capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError): pass
+
 def disque_de_sauvegarde(disques, cfg):
     """Le disque à utiliser : celui qui contient déjà nos sauvegardes, sinon celui qu'on a choisi."""
     for d in disques:
@@ -432,7 +450,7 @@ def parcourir(base, i, rel):
                 except OSError: t = 0
                 vus.setdefault(nom, ("fichier", t))
         res = [{"nom": n, "type": t, "taille": s} for n, (t, s) in vus.items()]
-    return sorted(res, key=lambda e: (e["type"] != "dossier", e["nom"].casefold()))
+    return sorted(res, key=lambda e: (e["nom"].startswith("."), e["type"] != "dossier", e["nom"].casefold()))      # les dossiers techniques (.config…) à la fin
 
 def _copier(src, dst):
     if os.path.islink(src): os.symlink(os.readlink(src), dst); return
@@ -566,6 +584,8 @@ def cmd_sauvegarder(args, auto=False):
 def cmd_auto():
     cfg = config(); d0 = dernier()
     if not cfg["auto"] or not (cfg["disque"] or d0): return 0
+    temoin = os.path.join(env("XDG_RUNTIME_DIR", "/tmp"), "tippos-sauvegarde-session")
+    if not os.path.exists(temoin): open(temoin, "w").close(); monter_externes()
     maintenant = dt.datetime.now(); t = T.get((env("LANG", "en"))[:2], T["en"])
     d = disque_de_sauvegarde(lister_disques(), cfg)
     if not d:
@@ -611,6 +631,7 @@ def main(argv):
             a = lire_json(os.path.join(dossier_etat(), "avancement.json"), {})
             try: os.kill(a["pid"], signal.SIGTERM); dire({"arret": True})
             except (OSError, KeyError): dire({"arret": False})
+        elif c == "monter": monter_externes(); dire({"ok": True})
         elif c == "groupe" and a[0] in GROUPES:
             cfg = config(); off = [g for g in cfg["groupes_off"] if g != a[0]] + ([] if a[1] == "oui" else [a[0]]); cfg["groupes_off"] = off; ecrire_config(cfg); dire({"ok": True})
         elif c == "perso" and a[0] in ("ajouter", "retirer"):

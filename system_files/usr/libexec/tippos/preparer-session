@@ -3,9 +3,10 @@
 2. Pose les raccourcis TippOS dans le compte. KDE ne lit pas ceux du système : il faut les écrire ici, avant KWin.
 Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé."""
 import os, re, shutil, time
-VERSION = "4"
+VERSION = "5"
 E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); M = f"{E}/raccourcis"
 C = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "kglobalshortcutsrc")
+def actif(v): return re.split(r"(?<!\\),", v)[0]
 def lire(p):
     d, g = {}, ""
     try: t = open(p, encoding="utf-8").read().splitlines()
@@ -48,13 +49,15 @@ except OSError: pass
 try: fait = open(M).read() == VERSION
 except OSError: fait = False
 if not fait:
-    u = lire(C)
+    u = lire(C); poses = lire(f"{E}/raccourcis-poses.ini")                        # ce que TippOS avait posé lui-même la fois d'avant : à mettre à jour, ce n'est pas un choix de l'utilisateur
+    ANCIENS = {("[kwin]", "Edit Tiles"): "Meta+Z"}                                  # posé par les versions 1.0 à 1.4, qui ne gardaient pas cette trace
     for g, kv in lire("/usr/share/tippos/raccourcis.ini").items():
         for k, v in kv.items():
             a = u.setdefault(g, {}).get(k, "")
             p = re.split(r"(?<!\\),", a)
-            if len(p) >= 2 and p[0] != p[1]: continue        # modifié à la main
+            if len(p) >= 2 and p[0] != p[1] and p[0] != (poses.get(g, {}).get(k) or ANCIENS.get((g, k), "")): continue        # modifié à la main
             u[g][k] = v if len(p) < 3 or not p[2] else ",".join(v.split(",")[:2] + p[2:])
     os.makedirs(os.path.dirname(C), exist_ok=True); os.makedirs(E, exist_ok=True)
     open(C + ".tmp", "w", encoding="utf-8").write("\n".join(g + "\n" + "".join(f"{k}={v}\n" for k, v in kv.items()) for g, kv in u.items())); os.replace(C + ".tmp", C)
+    open(f"{E}/raccourcis-poses.ini", "w", encoding="utf-8").write("\n".join(g + "\n" + "".join(f"{k}={actif(v)}\n" for k, v in kv.items()) for g, kv in lire("/usr/share/tippos/raccourcis.ini").items()))
     open(M, "w").write(VERSION)
