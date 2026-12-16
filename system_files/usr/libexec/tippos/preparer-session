@@ -33,6 +33,18 @@ def migrer():
 try: migrer()
 except OSError: pass                                                 # ne jamais empêcher l'ouverture de la session
 
+# ---- 2. Explorateur de fichiers : masquer le système en lecture seule, affiché comme un disque sans nom « plein à 100 % »
+def masquer_systeme():
+    p = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "user-places.xbel")
+    try: t = open(p, encoding="utf-8").read()
+    except OSError: return                                           # créé par KDE à la première ouverture ; fait à la session suivante
+    if "/org/kde/fstab/overlay/" in t or "</xbel>" not in t: return
+    e = ' <separator>\n  <info>\n   <metadata owner="http://www.kde.org">\n    <UDI>/org/kde/fstab/overlay/</UDI>\n    <isSystemItem>true</isSystemItem>\n    <IsHidden>true</IsHidden>\n   </metadata>\n  </info>\n </separator>\n'
+    i = t.rindex("</xbel>"); open(p + ".tmp", "w", encoding="utf-8").write(t[:i] + e + t[i:]); os.replace(p + ".tmp", p)
+try: masquer_systeme()
+except OSError: pass
+
+# ---- 3. Raccourcis
 try: fait = open(M).read() == VERSION
 except OSError: fait = False
 if not fait:
