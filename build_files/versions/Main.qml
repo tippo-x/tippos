@@ -24,8 +24,8 @@ ApplicationWindow {
     property string message: ""          // "", "ajour", "pret", "retour", "reseau", "erreur", "illisible"
     property string fait: ""             // "maj" | "retour" : ce qui vient d'être fait
 
-    function date(s) { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString(Qt.locale(), Locale.LongFormat); }
-    function ver(v) { return v && v.version ? v.version : t("unknown", "inconnue", "不明"); }
+    function date(s) { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleDateString(Qt.locale(), Locale.LongFormat) + t(", ", " à ", " ") + d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat); }
+    function ver(v) { return v && v.version ? v.version : v && v.date ? date(v.date) : t("unknown", "inconnue", "不明"); }      // les versions d'avant la 1.3 ne portent pas leur numéro
     function lire() { occupe = true; Systeme.executer("etat", ["pkexec", "/usr/libexec/tippos/versions", "etat"]); }
 
     Component.onCompleted: {
@@ -77,8 +77,8 @@ ApplicationWindow {
     component Version: ColumnLayout {
         property var v
         spacing: 2
-        Text { text: f.ver(v); color: f.pal.texte; font.pixelSize: 22; font.weight: Font.Bold; Layout.fillWidth: true; elide: Text.ElideRight }
-        Text { visible: text.length > 0; text: v && v.date ? f.date(v.date) : ""; color: Qt.alpha(f.pal.texte, .72); font.pixelSize: 14 }
+        Text { text: f.ver(v); color: f.pal.texte; font.pixelSize: v && v.version ? 22 : 17; font.weight: Font.Bold; Layout.fillWidth: true; elide: Text.ElideRight }
+        Text { visible: text.length > 0; text: v && v.version && v.date ? f.date(v.date) : ""; color: Qt.alpha(f.pal.texte, .72); font.pixelSize: 14 }
     }
 
     ColumnLayout {
