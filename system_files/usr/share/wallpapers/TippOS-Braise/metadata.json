@@ -1,13 +1,11 @@
 {
   "KPlugin": {
     "Id": "TippOS-Braise",
-    "Name": "Braise",
+    "Name": "Embers",
     "Name[fr]": "Braise",
-    "Name[en]": "Embers",
-    "Name[ja]": "燠火",
-    "Description": "Lames de verre incandescentes et braises en suspension",
+    "Name[ja]": "残り火",
+    "Description": "Glowing glass blades and drifting embers",
     "Description[fr]": "Lames de verre incandescentes et braises en suspension",
-    "Description[en]": "Glowing glass blades and drifting embers",
     "Description[ja]": "燃えるガラスの刃と舞い上がる火の粉",
     "Authors": [
       {
