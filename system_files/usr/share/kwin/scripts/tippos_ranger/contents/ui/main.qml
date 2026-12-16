@@ -242,7 +242,6 @@ Item {
         // origine de la zone de travail dans la fenêtre
         onVisibleChanged: console.info("tippos_ranger: voile visible=" + visible + " " + x + "," + y + " " + width + "x" + height)
         onActiveChanged: console.info("tippos_ranger: voile active=" + active)
-        Component.onCompleted: console.info("tippos_ranger: voile cree visible=" + visible)
         readonly property real ox: racine.zone.x - x
         readonly property real oy: racine.zone.y - y
 

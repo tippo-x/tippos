@@ -7,24 +7,8 @@ SORTIE=${SORTIE:-/tmp/ranger-sortie}; mkdir -p "$SORTIE"
 export XDG_RUNTIME_DIR=/tmp/xdg; mkdir -p $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR
 export QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="kwin_scripting*=true;js*=true;qml*=true" LIBGL_ALWAYS_SOFTWARE=1
 cp -r "$RACINE/system_files/usr/share/kwin/scripts/tippos_ranger" /usr/share/kwin/scripts/
-mkdir -p /usr/share/kwin/scripts/sonde/contents/ui /root/.config
-cat > /usr/share/kwin/scripts/sonde/metadata.json <<'J'
-{"KPackageStructure":"KWin/Script","KPlugin":{"Id":"sonde","Name":"sonde","Version":"1"},"X-Plasma-API":"declarativescript","X-Plasma-MainScript":"ui/main.qml"}
-J
-cat > /usr/share/kwin/scripts/sonde/contents/ui/main.qml <<'Q'
-import QtQuick
-import org.kde.kwin
-Item {
-  Timer { interval: 14000; running: true; onTriggered: {
-    var sc = Workspace.screens; console.warn("SONDE screens " + sc.length + " " + sc[0].geometry + " area " + Workspace.clientArea(Workspace.MaximizeArea, sc[0], Workspace.currentDesktop));
-    try { var tm = Workspace.tilingForScreen(sc[0]); var r = tm.rootTile; var ks=[]; for (var k in r) ks.push(k); console.warn("SONDE TILE " + ks.join(","));
-      r.split(1); console.warn("SONDE apres split: " + r.tiles.length + " " + (r.tiles.length>0 ? r.tiles[0].relativeGeometry : ""));
-      r.tiles[0].relativeGeometry = Qt.rect(0,0,0.66,1); console.warn("SONDE apres relgeo: " + r.tiles[0].relativeGeometry + " / " + r.tiles[1].relativeGeometry);
-    } catch(e) { console.warn("SONDE tile err " + e); }
-  } }
-}
-Q
-printf '[Plugins]\ntippos_rangerEnabled=true\nsondeEnabled=true\nglassEnabled=false\n[KDE]\nAnimationDurationFactor=0\n' > /root/.config/kwinrc
+mkdir -p /root/.config
+printf "[Plugins]\ntippos_rangerEnabled=true\nglassEnabled=false\n[KDE]\nAnimationDurationFactor=0\n" > /root/.config/kwinrc
 printf '[KDE]\nAnimationDurationFactor=0\n' > /root/.config/kdeglobals
 sleep 2
 kwin_wayland --virtual --no-lockscreen --width 1920 --height 1080 --socket essai > /tmp/kwin.log 2>&1 &
@@ -40,7 +24,6 @@ spectacle -b -n -f -o "$SORTIE/apres1.png" >> /tmp/spectacle.log 2>&1; sleep 1
 echo "== scenario 2 : quatre quarts, 3 fenêtres, puis Échap"
 inv TipposRanger 2; inv Ranger-5; inv Ranger-Entree 2; inv Ranger-Entree 2; spectacle -b -n -f -o "$SORTIE/remplir.png" >> /tmp/spectacle.log 2>&1; inv Ranger-Entree 2; inv Ranger-Echap 1
 sleep 8
-echo "== osd"; cat /usr/share/kwin/scripts/desktopchangeosd/contents/ui/osd.qml | head -60
 echo "== journal du script"; grep -E "tippos_ranger|SONDE|ReferenceError|TypeError|qml.*(rror|arning)" /tmp/kwin.log | cut -c1-600
 echo "== spectacle"; tail -3 /tmp/spectacle.log; ls -la "$SORTIE"
 grep -E "tippos_ranger: geometrie" /tmp/kwin.log | sed 's/.*geometrie //' > /tmp/geo.txt
