@@ -76,5 +76,10 @@ mkdir -p /out/connexion/usr/lib64/security && gcc -O2 -Wall -Wextra -Werror -D_F
 # Assistant de bienvenue TippOS
 ( set -e; cmake -S /ctx/bienvenue -B /tmp/src/bienvenue -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr; cmake --build /tmp/src/bienvenue
   DESTDIR=/out/bienvenue cmake --install /tmp/src/bienvenue --strip ) || { echo "::error::L'assistant de bienvenue ne compile pas"; exit 1; }
+# Chaque page doit s'ouvrir : une faute dans l'interface ne se voit pas à la compilation. Tuée par timeout (124) = elle tournait.
+for page in "--page 0" "--page 1" "--page 2" "--page 3" "--page 4" "--page 5" "--connexion"; do
+  R=0; LANG=C.UTF-8 HOME=/tmp QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 timeout 5 /out/bienvenue/usr/bin/tippos-bienvenue $page > /tmp/page.txt 2>&1 || R=$?
+  if [ $R != 124 ] || grep -E '(Syntax|Reference|Type)Error|is not defined|Cannot assign|unavailable' /tmp/page.txt; then echo "::error::L'assistant ne s'ouvre pas ($page, code $R)"; cat /tmp/page.txt; exit 1; fi
+done; echo "== assistant : toutes les pages s'ouvrent"
 find /out -maxdepth 2
 exit 0

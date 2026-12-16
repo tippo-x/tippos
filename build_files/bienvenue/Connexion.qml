@@ -94,8 +94,10 @@ Item {
             visible: c.choix !== "mdp" && (c.choix !== c.mode || c.choix === "pin"); Layout.fillWidth: true; spacing: 10
             RowLayout { Layout.fillWidth: true; spacing: 10
                 Champ { id: mdp; placeholderText: c.t("Your current password", "Ton mot de passe actuel", "現在のパスワード") }
-                Champ { id: pin; visible: c.choix === "pin"; placeholderText: c.t("PIN (4 to 12 digits)", "PIN (4 à 12 chiffres)", "PIN（4〜12桁）"); inputMethodHints: Qt.ImhDigitsOnly; validator: RegularExpressionValidator { regularExpression: /\d{0,12}/ }; Keys.onPressed: ev => c.chiffre(this, ev) }
-                Champ { id: pin2; visible: c.choix === "pin"; placeholderText: c.t("PIN again", "Encore le PIN", "もう一度"); inputMethodHints: Qt.ImhDigitsOnly; validator: RegularExpressionValidator { regularExpression: /\d{0,12}/ }; Keys.onPressed: ev => c.chiffre(this, ev) }
+                Champ { id: pin; visible: c.choix === "pin"; placeholderText: c.t("PIN (4 to 12 digits)", "PIN (4 à 12 chiffres)", "PIN（4〜12桁）"); inputMethodHints: Qt.ImhDigitsOnly; Keys.onPressed: ev => c.chiffre(pin, ev)
+                    validator: RegularExpressionValidator { regularExpression: /\d{0,12}/ } }
+                Champ { id: pin2; visible: c.choix === "pin"; placeholderText: c.t("PIN again", "Encore le PIN", "もう一度"); inputMethodHints: Qt.ImhDigitsOnly; Keys.onPressed: ev => c.chiffre(pin2, ev)
+                    validator: RegularExpressionValidator { regularExpression: /\d{0,12}/ } }
                 Bouton { pal: c.f.pal; principal: true; enabled: c.complet; text: c.mode === "pin" && c.choix === "pin" ? c.t("Change", "Changer", "変更") : c.t("Turn on", "Activer", "有効にする"); onClicked: c.activer() } }
             Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Qt.alpha(c.f.pal.texte, .64); font.pixelSize: 13
                 text: c.choix === "pin" ? c.t("Your password still works, and stays required to change the system. After 5 wrong PINs, only the password is accepted for 15 minutes.", "Ton mot de passe marche toujours, et reste demandé pour modifier le système. Après 5 erreurs, seul le mot de passe est accepté pendant 15 minutes.", "パスワードも引き続き使えます。システムの変更にはパスワードが必要です。5 回間違えると、15 分間はパスワードのみ使えます。")
