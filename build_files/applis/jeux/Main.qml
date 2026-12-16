@@ -6,7 +6,7 @@ import QtQuick.Controls.impl
 ApplicationWindow {
     id: f
     visible: true
-    width: 700; height: 960; minimumWidth: 560; minimumHeight: 560
+    width: 700; height: 840; minimumWidth: 560; minimumHeight: 560
     title: t("Games", "Jeux", "ゲーム")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
@@ -25,12 +25,13 @@ ApplicationWindow {
     property var manettes: []
     property string en_cours: ""                 // boutique en cours d'installation
     property real pct: -1
+    property int mo: 0                   // déjà reçus, quand on ne connaît pas le total
     property string phase: ""
     property var messages: ({})                  // boutique -> "reseau" | "erreur" | "lance"
 
     function dire(b, m) { const x = Object.assign({}, messages); x[b] = m; messages = x; }
     function lire() { if (demo) return; Systeme.executer("etat", [outil, "etat"]); Systeme.executer("manettes", [outil, "manettes"]); }
-    function installer(b) { dire(b, ""); en_cours = b; pct = -1; phase = "prepare"; Systeme.executer("installer", [outil, "installer", b]); suivi.start(); }
+    function installer(b) { dire(b, ""); en_cours = b; pct = -1; mo = 0; phase = "prepare"; Systeme.executer("installer", [outil, "installer", b]); suivi.start(); }
     function ouvrir(b) { Systeme.executer("ouvrir", [outil, "ouvrir", b]); }
     function regler(oui) { mesuresMessage = ""; mesures = oui; if (!demo) Systeme.executer("mesures", [outil, "mesures", oui ? "oui" : "non"]); }
     function web(u) { Qt.openUrlExternally(u); }
@@ -47,7 +48,7 @@ ApplicationWindow {
         installe = { steam: true, epic: false, gog: false, battlenet: false }; mesures = false; mesuresMessage = ""; en_cours = ""; messages = {};
         manettes = [{ nom: "Xbox Wireless Controller", batterie: 72 }, { nom: "DualSense Wireless Controller", batterie: null }];
         if (c === "normal") installe = { steam: true, epic: true, gog: true, battlenet: false };
-        else if (c === "installation") { en_cours = "epic"; phase = "installe"; pct = 45; }
+        else if (c === "installation") { en_cours = "epic"; phase = "installe"; mo = 320; }
         else if (c === "reseau") messages = { epic: "reseau", gog: "reseau" };
         else if (c === "erreur") messages = { battlenet: "erreur" };
         else if (c === "sansmanette") { manettes = []; installe = { steam: true, epic: true, gog: true, battlenet: true }; }
@@ -62,7 +63,7 @@ ApplicationWindow {
             } else if (id === "manettes") {
                 try { f.manettes = JSON.parse(sortie); } catch (x) {}
             } else if (id === "avancement") {
-                try { const a = JSON.parse(sortie); f.pct = a.pct; f.phase = a.phase; } catch (x) {}
+                try { const a = JSON.parse(sortie); f.pct = a.pct; f.phase = a.phase; f.mo = a.mo; } catch (x) {}
             } else if (id === "installer") {
                 const b = f.en_cours; suivi.stop(); f.en_cours = "";
                 f.dire(b, code === 0 ? (b === "battlenet" ? "lance" : "") : code === 5 ? "reseau" : "erreur");
@@ -98,7 +99,7 @@ ApplicationWindow {
             Doux { text: c.detail; font.pixelSize: 13 }
             Text { Layout.fillWidth: true; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.Wrap
                 color: c.msg === "reseau" || c.msg === "erreur" ? f.pal.alerte : c.ici || c.msg === "lance" ? f.pal.ok : Qt.alpha(f.pal.texte, .62)
-                text: c.actif ? (f.phase === "telecharge" ? f.t("Downloading…", "Téléchargement…", "ダウンロード中…") : f.phase === "installe" ? f.t("Installing…", "Installation…", "インストール中…") : f.t("Getting ready…", "Préparation…", "準備中…"))
+                text: c.actif ? (f.phase === "telecharge" ? f.t("Downloading…", "Téléchargement…", "ダウンロード中…") : f.phase === "installe" ? f.t("Installing…", "Installation…", "インストール中…") + (f.mo > 4 ? f.t(" %1 MB received", " %1 Mo reçus", " %1 MB 受信済み").arg(f.mo) : "") : f.t("Getting ready…", "Préparation…", "準備中…"))
                     : c.msg === "reseau" ? f.t("No Internet connection. Check your network and try again.", "Pas d'Internet. Vérifie ta connexion et réessaie.", "インターネットに接続できません。接続を確認してもう一度お試しください。")
                     : c.msg === "erreur" ? f.t("That didn't work. Try again in a moment.", "Ça n'a pas marché. Réessaie dans un instant.", "うまくいきませんでした。しばらくしてからもう一度お試しください。")
                     : c.msg === "lance" ? f.t("The installer is open. Accept Blizzard's terms in its window.", "L'installateur est ouvert. Accepte les conditions de Blizzard dans sa fenêtre.", "インストーラーが開きました。Blizzard の利用規約はそのウィンドウで同意してください。")
@@ -129,7 +130,7 @@ ApplicationWindow {
             width: f.width - 64; x: 32; spacing: 14
             Item { Layout.preferredHeight: 18 }
             RowLayout { spacing: 14; Layout.fillWidth: true
-                IconImage { name: "applications-games"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
+                IconImage { name: "tippos-jeux"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
                 Text { text: f.title; color: f.pal.texte; font.pixelSize: 28; font.weight: Font.Bold; Layout.fillWidth: true }
             }
             Doux { text: f.t("Pick your store, click Install, and play. Nothing is installed until you ask.", "Choisis ta boutique, clique sur Installer, et joue. Rien n'est installé tant que tu ne le demandes pas.", "ストアを選んで「インストール」を押すだけ。あなたが選ぶまで何もインストールされません。") }

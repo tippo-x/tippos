@@ -12,7 +12,8 @@ FocusScope {
     id: page
     required property var racine
     readonly property int colonnes: 6
-    readonly property int cellule: 100
+    readonly property real taille: Math.max(1, Math.min(1.5, Kirigami.Theme.defaultFont.pointSize / 10))      // texte agrandi dans « Confort »
+    readonly property int cellule: 100 * taille
     function tr(cle) { return Textes.t(cle, Qt.locale().name); }
 
     Layout.preferredWidth: colonnes * cellule + 36
@@ -83,7 +84,7 @@ FocusScope {
                     id: epingles
                     width: page.colonnes * page.cellule; height: Math.ceil(count / page.colonnes) * cellHeight
                     interactive: false
-                    cellWidth: page.cellule; cellHeight: 104
+                    cellWidth: page.cellule; cellHeight: 104 * page.taille
                     model: page.racine.favoris
                     keyNavigationEnabled: true
                     highlightFollowsCurrentItem: false
@@ -96,7 +97,7 @@ FocusScope {
                     id: toutes
                     width: page.colonnes * page.cellule; height: Math.ceil(count / page.colonnes) * cellHeight
                     interactive: false
-                    cellWidth: page.cellule; cellHeight: 104
+                    cellWidth: page.cellule; cellHeight: 104 * page.taille
                     model: page.racine.toutes
                     highlightFollowsCurrentItem: false
                     delegate: Tuile { source: toutes.model; favoris: page.racine.favoris; tr: page.tr; onLancee: page.fermer() }

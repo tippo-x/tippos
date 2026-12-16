@@ -41,6 +41,7 @@ r = J.associer(["Wireless Controller"], [{"model": "DualSense", "pourcent": 80, 
 r = J.associer(["Pad filaire"], [{"model": "Portable", "pourcent": 90, "jeu": False}]); assert r[0]["batterie"] is None          # la pile de l'ordinateur n'est pas celle de la manette
 
 assert J.progression("Installing… ████ 45%") == 45 and J.progression("Installing 2/4") == 25 and J.progression("Looking for matches") == -1
+assert J.progression("Installing runtime/org.freedesktop.Platform/x86_64/26.08") == -1
 assert J.progression("100%") == 100 and J.progression("150%") == 100
 
 D = "[Desktop Entry]\nName=Steam\nExec=/usr/bin/steam %U\nActions=Store;\n[Desktop Action Store]\nExec=steam steam://store\n"

@@ -7,9 +7,9 @@
   jeux avancement           JSON : {"phase", "pct"} de l'installation en cours (pct -1 = on ne sait pas)
   jeux mesures oui|non      images par seconde, température et charge dans les jeux (MangoHud)
   jeux manettes             JSON : [{"nom", "batterie"}]
-Flatpak est installé au niveau UTILISATEUR (--user) : cela marche sans mot de passe pour tout le monde, administrateur ou non,
-et ne dépend pas de polkit. Les programmes sont rangés dans le dossier personnel, et se mettent à jour avec « flatpak update »."""
-import json, os, re, shutil, subprocess, sys, urllib.error, urllib.request
+Un administrateur installe pour tout le PC (sans mot de passe : règle polkit de Fedora), ce qui partage les composants déjà présents au lieu
+de les télécharger une deuxième fois (environ 3 Go). Un autre compte installe pour lui seul."""
+import grp, json, os, re, shutil, subprocess, sys, urllib.error, urllib.request
 from urllib.parse import urlparse
 
 # Boutique -> (identifiant Flatpak, ce qu'il faut installer)
@@ -60,7 +60,7 @@ def progression(ligne, n_total=None):
     """Une ligne de la sortie de flatpak -> pourcentage 0-100, ou -1 si elle n'en dit rien."""
     m = re.findall(r"(\d{1,3})%", ligne)
     if m: return min(100, int(m[-1]))
-    m = re.search(r"(\d+)/(\d+)", ligne)
+    m = re.search(r"(?<![\w/.])(\d{1,2})/(\d{1,2})(?![\w/.])", ligne)      # « 2/4 », mais pas « x86_64/26.08 »
     if m and int(m.group(2)) > 0: return max(0, min(99, (int(m.group(1)) - 1) * 100 // int(m.group(2))))
     return -1
 
@@ -101,17 +101,28 @@ def etat():
             "mesures": mesures_actives(), "steam_natif": bool(steam_natif())}
 
 # ---------- avancement ----------
+def octets():
+    """Octets reçus par les cartes réseau réelles : flatpak ne dit pas où il en est quand il travaille sans écran."""
+    n = 0
+    for i in os.listdir("/sys/class/net"):
+        if os.path.exists(f"/sys/class/net/{i}/device"):
+            try: n += int(open(f"/sys/class/net/{i}/statistics/rx_bytes").read())
+            except (OSError, ValueError): pass
+    return n
+DEPART = octets()
+def portee(): return "--system" if os.getuid() == 0 or grp.getgrnam("wheel").gr_gid in os.getgroups() else "--user"
+
 def ecrire_avancement(phase, pct):
     os.makedirs(CACHE(), exist_ok=True); f = os.path.join(CACHE(), "avancement.json")
-    with open(f + ".tmp", "w") as o: json.dump({"phase": phase, "pct": pct}, o)
+    with open(f + ".tmp", "w") as o: json.dump({"phase": phase, "pct": pct, "depart": DEPART}, o)
     os.replace(f + ".tmp", f)
 def lire_avancement():
-    try: return json.load(open(os.path.join(CACHE(), "avancement.json")))
-    except (OSError, ValueError): return {"phase": "", "pct": -1}
+    try: a = json.load(open(os.path.join(CACHE(), "avancement.json"))); return {"phase": a["phase"], "pct": a["pct"], "mo": max(0, DEPART - a.get("depart", DEPART)) // 10**6}
+    except (OSError, ValueError, KeyError): return {"phase": "", "pct": -1, "mo": 0}
 
-def flatpak_user(args, phase, pct_debut=0, pct_fin=100):
-    """flatpak en mode utilisateur ; renvoie (code, sortie). L'avancement est écrit au fil de l'eau."""
-    p = subprocess.Popen(["flatpak", "--user"] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+def flatpak_installer(args, phase, pct_debut=0, pct_fin=100):
+    """flatpak, pour tout le PC ou pour l'utilisateur ; renvoie (code, sortie). L'avancement est écrit au fil de l'eau."""
+    p = subprocess.Popen(["flatpak", portee()] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     tout = ""
     for l in p.stdout:
         tout += l; q = progression(l)
@@ -120,13 +131,13 @@ def flatpak_user(args, phase, pct_debut=0, pct_fin=100):
 
 def installer_flatpak(app):
     ecrire_avancement("prepare", -1)
-    r = lancer(["flatpak", "--user", "remotes", "--columns=name"])
+    r = lancer(["flatpak", portee(), "remotes", "--columns=name"])
     if "flathub" not in r.stdout.split():
         src = FLATHUB if os.path.exists(FLATHUB) else FLATHUB_URL
-        c, s = flatpak_user(["remote-add", "--if-not-exists", "flathub", src], "prepare")
+        c, s = flatpak_installer(["remote-add", "--if-not-exists", "flathub", src], "prepare")
         if c: return 5 if RESEAU.search(s) else 1
     ecrire_avancement("installe", -1)
-    c, s = flatpak_user(["install", "-y", "--noninteractive", "flathub", app], "installe")
+    c, s = flatpak_installer(["install", "-y", "--noninteractive", "flathub", app], "installe")
     if c: return 5 if RESEAU.search(s) else 1
     if mesures_actives(): appliquer_flatpak(app, True)
     return 0
@@ -185,7 +196,7 @@ def appliquer_flatpak(app, oui):
         pf = [l.split("/")[-1].strip() for l in lancer(["flatpak", "list", "--runtime", "--columns=ref"]).stdout.splitlines() if l.startswith("org.freedesktop.Platform/")]
         br = branche_extension(rt.group(1) if rt else "", pf)
         if lancer(["flatpak", "info", EXTENSION + "//" + br]).returncode:
-            c, s = flatpak_user(["install", "-y", "--noninteractive", "flathub", EXTENSION + "//" + br], "mesures")
+            c, s = flatpak_installer(["install", "-y", "--noninteractive", "flathub", EXTENSION + "//" + br], "mesures")
             if c: return "reseau" if RESEAU.search(s) else "extension"
     else: lancer(["flatpak", "override", "--user", "--unset-env=MANGOHUD", app])
     return "ok"
