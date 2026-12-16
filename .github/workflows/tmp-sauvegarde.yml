@@ -1,0 +1,20 @@
+name: tmp sauvegarde
+on: { push: { branches: ['sauvegarde'], paths: ['.github/workflows/tmp-sauvegarde.yml', 'iso/tests/test_sauvegarde.py', 'system_files/usr/libexec/tippos/sauvegarde'] } }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Dans l'image
+        run: |
+          sudo docker run --rm --privileged -v "$PWD:/w" ghcr.io/tippo-x/tippos-amd:latest bash -c '
+            rpm -q rsync restic borgbackup util-linux coreutils libnotify xdg-utils || true
+            command -v rsync nice ionice sleep notify-send xdg-open python3
+            rsync --version | head -1; python3 --version
+            echo "=== root"; python3 -B /w/iso/tests/test_sauvegarde.py || exit 1
+            echo "=== simple utilisateur"; mkdir -p /tmp/h && chmod 777 /tmp/h; setpriv --reuid=65534 --regid=65534 --clear-groups env HOME=/tmp/h python3 -B /w/iso/tests/test_sauvegarde.py || exit 1
+            echo "=== unités"; cp /w/system_files/usr/lib/systemd/user/tippos-sauvegarde.* /tmp/ && systemd-analyze verify --user /tmp/tippos-sauvegarde.service /tmp/tippos-sauvegarde.path /tmp/tippos-sauvegarde.timer 2>&1 | head -20 || true
+            echo "=== formats"; cat /proc/filesystems | tr "\n" " "; command -v mkfs.exfat mkfs.ntfs ntfs-3g mount.exfat-fuse || true
+          '
