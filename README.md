@@ -9,7 +9,25 @@
 TippOS s'installe seul sur le PC, sans Windows à côté ni compte en ligne. Il s'appuie sur [Bazzite](https://github.com/ublue-os/bazzite), un Linux pensé pour le jeu.
 
 > [!NOTE]
-> Le projet est jeune et a surtout été essayé en machine virtuelle. Lis [où il en est](#où-en-est-le-projet) avant de l'installer.
+> Le projet est jeune, fait par une seule personne avec l'aide d'une IA, et a surtout été essayé en machine virtuelle. Lis [où il en est](#où-en-est-le-projet) avant de l'installer.
+
+## Nouveau dans les versions 1.3 et 1.4
+
+Des applis faites pour TippOS, qui s'ouvrent depuis le menu et parlent français, anglais et japonais. Elles ont surtout été essayées en machine virtuelle.
+
+<p align="center"><img src="site/images/recherche.webp" width="48%" alt="Le menu de TippOS pendant une recherche : le mot « son » donne le réglage Son, des applis et des actions"> <img src="site/images/aide.webp" width="48%" alt="L'appli Aide : cinq gestes à essayer, une barre de recherche et trois onglets"></p>
+
+- **Recherche du menu.** Appuie sur `Win` et écris : applis, réglages, fichiers, mais aussi un calcul, une conversion d'unités, l'heure, des actions (éteindre, redémarrer, mode sombre) et, à défaut, une recherche sur le web. Tout se fait au clavier ; les actions se trouvent aussi en japonais.
+- **Jeux.** L'appli Jeux réunit Steam, Epic Games, GOG et Battle.net : tu cliques sur Installer. Elle affiche aussi les performances en jeu (images par seconde, température, charge) et tes manettes.
+- **Confort.** Taille du texte et du curseur, couleurs pour les daltoniens, animations réduites, police plus lisible, loupe, lecteur d'écran. Chaque réglage s'applique tout de suite.
+- **Aide hors ligne** (`Win+F1`). Cinq gestes à essayer, des « comment faire » et tous les raccourcis.
+- **Copier le texte de l'écran** (`Win+Maj+T`). Entoure une zone : le texte lu va dans le presse-papiers (français, anglais, japonais). La lecture n'est pas parfaite, relis-la.
+- **Versions de TippOS.** Un clic sur « Revenir à celle-ci », une confirmation, et la version d'avant démarre au prochain redémarrage. Tes fichiers ne bougent pas.
+- **Centre de contrôle** (`Win+A`) : réseau, Bluetooth, mode sombre, luminosité, son, et un bouton Performances.
+- **Quatre nouveaux fonds d'écran** : Braise, Encre et papier, Graphite, Lagon.
+- **Un installateur qui reprend** : si Internet se coupe pendant le téléchargement, il attend et reprend sans perdre ce qui est déjà reçu.
+
+<p align="center"><img src="site/images/confort.webp" width="32%" alt="La fenêtre Confort : taille du texte, curseur et couleurs pour les daltoniens"> <img src="site/images/versions.webp" width="32%" alt="L'appli Versions de TippOS avec le bouton « Revenir à celle-ci »"> <img src="site/images/installateur-coupure.webp" width="32%" alt="L'installateur après une coupure d'Internet : « Connexion coupée. L'installation reprend dès qu'elle revient. »"></p>
 
 ## Ce que tu y trouves
 
@@ -24,15 +42,15 @@ TippOS s'installe seul sur le PC, sans Windows à côté ni compte en ligne. Il 
 | | |
 |---|---|
 | Steam | déjà installé |
-| Battle.net | avec Faugus, déjà installé |
-| Epic, GOG | avec Heroic, à cocher dans l'assistant de bienvenue |
+| Battle.net | avec Faugus et l'installateur de Blizzard, depuis l'appli Jeux |
+| Epic, GOG | avec Heroic, installé d'un clic depuis l'appli Jeux |
 | `.exe`, `.msi` | d'un double-clic |
 
-Certains programmes refusent de s'ouvrir, et certains jeux en ligne bloquent Linux à cause de leur système anti-triche.
+Certains programmes refusent de s'ouvrir, et certains jeux en ligne bloquent Linux à cause de leur système anti-triche : vérifie ton jeu avant.
 
 **La connexion à ton goût.** Mot de passe, code PIN ou ouverture directe, dans « Options de connexion ». Le PIN sert seulement à ouvrir la session. Avec l'ouverture directe, toute personne qui allume le PC y entre.
 
-**Des mises à jour sans y penser.** Elles se téléchargent en arrière-plan, et celles qui ne portent pas la signature de TippOS sont refusées. Elles s'activent au redémarrage. La version d'avant reste sur le disque : pour y revenir, appuie sur `Échap` ou `Maj` au tout début du démarrage, puis choisis-la.
+**Des mises à jour sans y penser.** Elles se téléchargent en arrière-plan, et celles qui ne portent pas la signature de TippOS sont refusées. Elles s'activent au redémarrage. La version d'avant reste sur le disque : pour y revenir, ouvre « Versions de TippOS », ou appuie sur `Échap` ou `Maj` au tout début du démarrage, puis choisis-la.
 
 **Peu de choses au départ.** Sept applis : Chrome, images, PDF, calculatrice, vidéo, programmes Windows, AppImage. Au premier lancement de Chrome, Google demande d'accepter ses conditions. Le reste, Firefox compris, est dans la boutique.
 

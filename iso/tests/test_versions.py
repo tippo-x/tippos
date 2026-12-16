@@ -27,4 +27,10 @@ for mauvais in ("", "pas du json", "[]", "{}", '{"status": null}', hote(None, C,
     try: V.analyser(mauvais); raise SystemExit("aurait dû refuser : " + mauvais[:30])
     except ValueError: pass
 assert V.RESEAU.search("error: Pulling: Could not resolve host") and V.RESEAU.search("dial tcp: connection refused") and not V.RESEAU.search("error: no space left on device")
+import datetime, tempfile
+V.MEMO = tempfile.mkdtemp() + "/retour-le"; J = datetime.date(2026, 12, 17)
+assert V.pause(J) is None
+open(V.MEMO, "w").write("2026-12-17"); assert V.pause(J) == "2026-12-31" and V.pause(datetime.date(2026, 12, 30)) and V.pause(datetime.date(2026, 12, 31)) is None
+open(V.MEMO, "w").write("n'importe quoi"); assert V.pause(J) is None, "un fichier abîmé ne doit pas bloquer les mises à jour"
+V.reprendre(); V.reprendre(); assert V.pause(J) is None
 print("Versions : tout est bon")

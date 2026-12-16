@@ -1,10 +1,20 @@
 .pragma library
 // Textes de l'interface (français, japonais, anglais par défaut).
 var T = {
-    rechercher: ["Search apps, settings, files", "Rechercher une appli, un réglage, un fichier", "アプリ、設定、ファイルを検索"],
+    rechercher: ["Type anything", "Tape n’importe quoi", "なんでも入力してください"],
     epinglees: ["Pinned", "Épinglées", "ピン留め済み"],
     toutes: ["All apps", "Toutes les applications", "すべてのアプリ"],
-    rien: ["No results", "Aucun résultat", "結果が見つかりません"],
+    rien: ["Nothing found for “%1”. Try another word, or search the web.", "Rien trouvé pour “%1”. Essaie un autre mot, ou cherche sur le web.", "「%1」は見つかりませんでした。別の言葉を試すか、ウェブで検索してください。"],
+    grpApps: ["Applications", "Applications", "アプリ"],
+    grpReponse: ["Answer", "Réponse", "答え"],
+    grpReglages: ["Settings", "Réglages", "設定"],
+    grpFichiers: ["Files", "Fichiers", "ファイル"],
+    grpActions: ["Actions", "Actions", "操作"],
+    grpWeb: ["Web", "Web", "ウェブ"],
+    web: ["Search the web for “%1”", "Chercher “%1” sur le web", "ウェブで「%1」を検索"],
+    copier: ["Copy", "Copier", "コピー"],
+    copie: ["Copied", "Copié", "コピーしました"],
+    ouvrir: ["Open", "Ouvrir", "開く"],
     epingler: ["Pin to Start", "Épingler au menu", "スタートにピン留めする"],
     detacher: ["Unpin from Start", "Retirer du menu", "スタートからピン留めを外す"],
     reglages: ["Settings", "Réglages", "設定"],

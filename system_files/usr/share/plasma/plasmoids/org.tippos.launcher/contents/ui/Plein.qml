@@ -12,7 +12,8 @@ FocusScope {
     id: page
     required property var racine
     readonly property int colonnes: 6
-    readonly property int cellule: 100
+    readonly property real taille: Math.max(1, Math.min(1.5, Kirigami.Theme.defaultFont.pointSize / 10))      // texte agrandi dans « Confort »
+    readonly property int cellule: 100 * taille
     function tr(cle) { return Textes.t(cle, Qt.locale().name); }
 
     Layout.preferredWidth: colonnes * cellule + 36
@@ -22,6 +23,8 @@ FocusScope {
     focus: true
 
     readonly property bool cherche: champ.text.length > 0
+    // Saisie japonaise (Fcitx5) : tant qu une conversion est en cours, Entrée, flèches, Tab et Échap sont à la méthode de saisie
+    readonly property bool compose: champ.inputMethodComposing || champ.preeditText.length > 0
     function fermer() { racine.expanded = false; }
     Connections {
         target: page.racine
@@ -52,12 +55,14 @@ FocusScope {
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.1
                 verticalAlignment: Text.AlignVCenter
                 focus: true
-                onTextChanged: { page.racine.runnerModel.query = text; resultats.currentIndex = 0; }
-                Keys.onDownPressed: page.cherche ? resultats.incrementCurrentIndex() : (epingles.count > 0 ? (epingles.currentIndex = 0, epingles.forceActiveFocus()) : (toutes.currentIndex = 0, toutes.forceActiveFocus()))
-                Keys.onUpPressed: if (page.cherche) resultats.decrementCurrentIndex()
-                Keys.onEscapePressed: text.length > 0 ? text = "" : page.fermer()
-                Keys.onReturnPressed: page.valider()
-                Keys.onEnterPressed: page.valider()
+                onTextChanged: resultats.texte = text
+                Keys.onDownPressed: ev => page.compose ? ev.accepted = false : (page.cherche ? resultats.suivant() : (epingles.count > 0 ? (epingles.currentIndex = 0, epingles.forceActiveFocus()) : (toutes.currentIndex = 0, toutes.forceActiveFocus())))
+                Keys.onUpPressed: ev => page.compose ? ev.accepted = false : (page.cherche ? resultats.precedent() : 0)
+                Keys.onTabPressed: ev => { if (page.compose || !page.cherche) ev.accepted = false; else resultats.groupeSuivant(); }
+                Keys.onBacktabPressed: ev => { if (page.compose || !page.cherche) ev.accepted = false; else resultats.groupePrecedent(); }
+                Keys.onEscapePressed: ev => { if (page.compose) ev.accepted = false; else if (text.length > 0) text = ""; else page.fermer(); }
+                Keys.onReturnPressed: ev => page.compose ? ev.accepted = false : page.valider()
+                Keys.onEnterPressed: ev => page.compose ? ev.accepted = false : page.valider()
             }
         }
 
@@ -79,7 +84,7 @@ FocusScope {
                     id: epingles
                     width: page.colonnes * page.cellule; height: Math.ceil(count / page.colonnes) * cellHeight
                     interactive: false
-                    cellWidth: page.cellule; cellHeight: 104
+                    cellWidth: page.cellule; cellHeight: 104 * page.taille
                     model: page.racine.favoris
                     keyNavigationEnabled: true
                     highlightFollowsCurrentItem: false
@@ -92,7 +97,7 @@ FocusScope {
                     id: toutes
                     width: page.colonnes * page.cellule; height: Math.ceil(count / page.colonnes) * cellHeight
                     interactive: false
-                    cellWidth: page.cellule; cellHeight: 104
+                    cellWidth: page.cellule; cellHeight: 104 * page.taille
                     model: page.racine.toutes
                     highlightFollowsCurrentItem: false
                     delegate: Tuile { source: toutes.model; favoris: page.racine.favoris; tr: page.tr; onLancee: page.fermer() }
@@ -102,38 +107,13 @@ FocusScope {
             }
         }
 
-        // Résultats de recherche
-        ListView {
+        // Résultats de recherche : applis, réponse, réglages, fichiers, actions, web
+        Resultats {
             id: resultats
             visible: page.cherche
             Layout.fillWidth: true; Layout.fillHeight: true
-            clip: true
-            spacing: 2
-            model: page.racine.runnerModel.count > 0 ? page.racine.runnerModel.modelForRow(0) : null
-            boundsBehavior: Flickable.StopAtBounds
-            QQC2.ScrollBar.vertical: PC3.ScrollBar { }
-            highlightMoveDuration: 0
-            delegate: Item {
-                id: ligne
-                required property int index
-                required property var model
-                width: resultats.width; height: 52
-                function lancer() { resultats.model.trigger(index, "", null); page.fermer(); }
-                Rectangle { anchors.fill: parent; radius: 12; color: ligne.ListView.isCurrentItem ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor; opacity: ligne.ListView.isCurrentItem ? .55 : (zone.containsMouse ? .08 : 0) }
-                RowLayout {
-                    anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
-                    spacing: 12
-                    Kirigami.Icon { Layout.preferredWidth: 32; Layout.preferredHeight: 32; source: ligne.model.decoration }
-                    ColumnLayout {
-                        Layout.fillWidth: true; spacing: 0
-                        PC3.Label { Layout.fillWidth: true; text: ligne.model.display ?? ""; elide: Text.ElideRight; textFormat: Text.PlainText; maximumLineCount: 1 }
-                        PC3.Label { Layout.fillWidth: true; visible: text.length > 0; text: ligne.model.description ?? ""; elide: Text.ElideRight; textFormat: Text.PlainText; maximumLineCount: 1; opacity: .65; font: Kirigami.Theme.smallFont }
-                    }
-                    PC3.Label { text: ligne.model.group ?? ""; opacity: .5; font: Kirigami.Theme.smallFont }
-                }
-                MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: ligne.lancer() }
-            }
-            PlasmaExtras.PlaceholderMessage { anchors.centerIn: parent; visible: resultats.count === 0 && !page.racine.runnerModel.querying; iconName: "search-symbolic"; text: page.tr("rien") }
+            racine: page.racine
+            onFermer: page.fermer()
         }
 
         // Pied : utilisateur à gauche, raccourcis et alimentation à droite
@@ -178,7 +158,7 @@ FocusScope {
             }
         }
     }
-    function valider() { if (cherche && resultats.currentItem) resultats.currentItem.lancer(); }
+    function valider() { if (cherche) resultats.valider(); }
     function clavierGrille(ev, grille) {
         if (ev.key === Qt.Key_Escape) { champ.forceActiveFocus(); ev.accepted = true; }
         else if (ev.key === Qt.Key_Down && grille === epingles && grille.currentIndex + colonnes >= grille.count) { toutes.currentIndex = 0; toutes.forceActiveFocus(); ev.accepted = true; }

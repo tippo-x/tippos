@@ -44,6 +44,7 @@ ApplicationWindow {
         else if (c === "ajour") message = "ajour";
         else if (c === "confirmer") confirmer = true;
         else if (c === "retour") { x.retour_prevu = true; x.attente = exAvant; x.avant = exEnCours; message = "retour"; fait = "retour"; }
+        else if (c === "pause") x.pause = "2026-12-31";
         else if (c === "reseau") message = "reseau";
         else if (c === "erreur") message = "illisible";
         else if (c === "occupe") occupe = true;
@@ -109,7 +110,7 @@ ApplicationWindow {
 
         BusyIndicator { visible: f.occupe; running: f.occupe; Layout.alignment: Qt.AlignHCenter }
         Text { visible: f.occupe; Layout.alignment: Qt.AlignHCenter; color: Qt.alpha(f.pal.texte, .72)
-            text: f.fait === "" && f.e ? f.t("Looking for an update… this can take a minute.", "Recherche d'une mise à jour… cela peut prendre une minute.", "更新を確認しています… 1分ほどかかることがあります。") : f.t("One moment…", "Un instant…", "しばらくお待ちください…") }
+            text: f.fait === "" && f.e ? f.t("Looking for an update… this can take a few minutes.", "Recherche d'une mise à jour… cela peut prendre quelques minutes.", "更新を確認しています… 数分かかることがあります。") : f.t("One moment…", "Un instant…", "しばらくお待ちください…") }
 
         // Prête au redémarrage
         Carte { pal: f.pal; Layout.fillWidth: true; visible: !!f.e && !!f.e.attente; implicitHeight: att.implicitHeight + 36; border.color: "#3ddc97"
@@ -118,6 +119,13 @@ ApplicationWindow {
                 Version { v: f.e ? f.e.attente : null; Layout.fillWidth: true }
                 Bouton { pal: f.pal; principal: true; text: f.t("Restart now", "Redémarrer maintenant", "今すぐ再起動"); onClicked: f.redemarrer() }
             }
+        }
+
+        // Après un retour en arrière : les mises à jour automatiques attendent
+        Carte { pal: f.pal; Layout.fillWidth: true; visible: !!f.e && !!f.e.pause && !f.e.retour_prevu && !f.occupe; implicitHeight: pz.implicitHeight + 28
+            Text { id: pz; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 18 } wrapMode: Text.Wrap; color: f.pal.texte; font.pixelSize: 14
+                readonly property string jour: f.e && f.e.pause ? new Date(f.e.pause + "T12:00:00").toLocaleDateString(Qt.locale(), Locale.LongFormat) : ""
+                text: f.t("You went back to this version, so TippOS won't update by itself until %1. Look for an update to resume now.", "Tu es revenu à cette version : TippOS ne se mettra pas à jour tout seul avant le %1. Pour reprendre maintenant, cherche une mise à jour.", "このバージョンに戻したため、%1まで自動更新を止めています。すぐに再開するには、更新を確認してください。").arg(jour) }
         }
 
         // En cours
@@ -150,7 +158,7 @@ ApplicationWindow {
         Item { Layout.fillHeight: true }
         RowLayout { Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            Bouton { pal: f.pal; enabled: !f.occupe && (!!f.e || f.message === "illisible" || f.message === "reseau" || f.message === "erreur"); text: f.e ? f.t("Check for updates", "Chercher une mise à jour", "更新を確認") : f.t("Try again", "Réessayer", "再試行")
+            Bouton { visible: !(f.e && f.e.attente); pal: f.pal; enabled: !f.occupe && (!!f.e || f.message === "illisible" || f.message === "reseau" || f.message === "erreur"); text: f.e ? f.t("Check for updates", "Chercher une mise à jour", "更新を確認") : f.t("Try again", "Réessayer", "再試行")
                 onClicked: f.e ? f.chercher() : f.lire() }
         }
     }

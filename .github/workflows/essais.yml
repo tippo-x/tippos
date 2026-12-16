@@ -15,6 +15,7 @@ on:
     types: [completed]
     branches: [installateur]
   pull_request:
+    branches: [main]         # les PR vers une branche de version sont essayées réunies, pas une par une
     paths: ['iso/**', 'essais/**', '.github/workflows/essais.yml']
 
 permissions:

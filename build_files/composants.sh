@@ -81,12 +81,14 @@ for page in "--page 0" "--page 1" "--page 2" "--page 3" "--page 4" "--page 5" "-
   R=0; LANG=C.UTF-8 HOME=/tmp QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 timeout 5 /out/bienvenue/usr/bin/tippos-bienvenue $page > /tmp/page.txt 2>&1 || R=$?
   if [ $R != 124 ] || grep -E '(Syntax|Reference|Type)Error|is not defined|Cannot assign|unavailable' /tmp/page.txt; then echo "::error::L'assistant ne s'ouvre pas ($page, code $R)"; cat /tmp/page.txt; exit 1; fi
 done; echo "== assistant : toutes les pages s'ouvrent"
-# Versions de TippOS : voir la version, mettre à jour, revenir à celle d'avant
-( set -e; cmake -S /ctx/versions -B /tmp/src/versions -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr; cmake --build /tmp/src/versions
-  DESTDIR=/out/versions cmake --install /tmp/src/versions --strip ) || { echo "::error::L'appli Versions ne compile pas"; exit 1; }
-for cas in normal attente seule ajour confirmer retour reseau erreur occupe; do   # chaque état doit s'ouvrir, et une image est gardée pour le regarder
-  R=0; LANG=C.UTF-8 HOME=/tmp QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 timeout 8 /out/versions/usr/bin/tippos-versions --demo $cas --capture "/tmp/versions-$cas.png" > /tmp/page.txt 2>&1 || R=$?
-  if [ $R != 0 ] || [ ! -s "/tmp/versions-$cas.png" ] || grep -E '(Syntax|Reference|Type)Error|is not defined|Cannot assign|unavailable' /tmp/page.txt; then echo "::error::Versions ne s'ouvre pas ($cas, code $R)"; cat /tmp/page.txt; exit 1; fi
-done; echo "== versions : tous les états s'ouvrent"; [ -n "${CAPTURES:-}" ] && cp /tmp/versions-*.png "$CAPTURES"/
+# Applis TippOS (versions, et les autres dossiers de applis/) : un dossier = un programme
+( set -e; cmake -S /ctx/applis -B /tmp/src/applis -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr; cmake --build /tmp/src/applis
+  DESTDIR=/out/applis cmake --install /tmp/src/applis --strip ) || { echo "::error::Les applis TippOS ne compilent pas"; exit 1; }
+for d in /ctx/applis/*/etats.txt; do n=$(basename "$(dirname "$d")")      # chaque état doit s'ouvrir, dans les trois langues ; une image est gardée pour le regarder
+  for cas in $(cat "$d"); do for lg in fr_FR ja_JP C; do
+    R=0; LC_ALL=$lg.UTF-8 LANG=$lg.UTF-8 HOME=/tmp QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 timeout 12 "/out/applis/usr/bin/tippos-$n" --demo "$cas" --capture "/tmp/appli-$n-$cas-$lg.png" > /tmp/page.txt 2>&1 || R=$?
+    if [ $R != 0 ] || [ ! -s "/tmp/appli-$n-$cas-$lg.png" ] || grep -E '(Syntax|Reference|Type)Error|is not defined|Cannot assign|unavailable' /tmp/page.txt; then echo "::error::$n ne s'ouvre pas ($cas, $lg, code $R)"; cat /tmp/page.txt; exit 1; fi
+  done; done; echo "== $n : tous les états s'ouvrent"
+done; [ -n "${CAPTURES:-}" ] && cp /tmp/appli-*.png "$CAPTURES"/
 find /out -maxdepth 2
 exit 0

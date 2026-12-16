@@ -3,7 +3,7 @@
 # Principe : moins de choses installées, mais tout ce qui est là est réglé d'avance.
 set -euxo pipefail
 
-VERSION_TIPPOS=1.3
+VERSION_TIPPOS=1.4
 export NOM=${NOM:-tippos}; NOM=${NOM##*/}
 DNF="dnf5 -y --setopt=install_weak_deps=False"
 
@@ -42,7 +42,7 @@ systemctl disable mdmonitor.service raid-check.timer NetworkManager-wait-online.
 
 ### 2. AJOUTS ###############################################################
 cp /ctx/repos/tippos-build.repo /etc/yum.repos.d/
-$DNF install rsms-inter-fonts google-carlito-fonts google-crosextra-caladea-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse NetworkManager-l2tp unrar-free tesseract tesseract-langpack-fra tesseract-langpack-eng tesseract-langpack-jpn tesseract-langpack-jpn_vert python3-pillow wl-clipboard
+$DNF install rsms-inter-fonts atkinson-hyperlegible-next-fonts google-carlito-fonts google-crosextra-caladea-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse NetworkManager-l2tp unrar-free tesseract tesseract-langpack-fra tesseract-langpack-eng tesseract-langpack-jpn tesseract-langpack-jpn_vert python3-pillow wl-clipboard
 # Mozc (japonais) : ses outils Qt5 entraîneraient 70 paquets Qt5/KF5 ; on ne prend que la base Qt5.
 mkdir -p /tmp/mozc && dnf5 -y download --arch=x86_64 --arch=noarch --destdir=/tmp/mozc fcitx5-mozc qt5-qtbase qt5-qtbase-common qt5-qtbase-gui
 rpm -Uvh --nodeps --oldpackage /tmp/mozc/*.rpm
@@ -57,14 +57,14 @@ rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org
 
 # Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
 # Un composant compilé pour d'autres bibliothèques que celles de cette image ne se chargerait pas : il est écarté, bruyamment.
-for c in glass darkly dock connexion bienvenue versions; do
+for c in glass darkly dock connexion bienvenue applis; do
   [ -d "/composants/$c" ] || continue
   M=$(find "/composants/$c" -type f \( -name '*.so*' -o -path '*/bin/*' \) -exec ldd {} \; 2>&1 | grep -E 'not found|no version information' | sort -u | head -5 || true)
   [ -z "$M" ] && continue
   echo "::warning title=TippOS::$c incompatible avec cette image, écarté : $(tr '\n' ' ' <<< "$M")"; ECARTES="${ECARTES:-} $c"
-  [ "$c" = bienvenue ] || [ "$c" = versions ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }
+  [ "$c" = bienvenue ] || [ "$c" = applis ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }
 done
-for c in glass darkly dock connexion icones bienvenue versions; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
+for c in glass darkly dock connexion icones bienvenue applis; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
 [ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
 rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
 
