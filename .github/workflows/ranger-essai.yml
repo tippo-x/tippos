@@ -1,0 +1,27 @@
+name: Ranger essai
+on:
+  push:
+    branches: [fenetres]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  explorer:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    container:
+      image: ghcr.io/tippo-x/tippos-amd:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Explorer
+        run: |
+          rpm -q kwin plasma-desktop qt6-qtbase
+          ls /usr/lib64/qt6/qml/org/kde/kwin/ /usr/lib64/qt6/qml/org/kde/kwin/* | head -40
+          ls /usr/share/kwin/scripts/ /usr/share/kwin/effects | head -60
+          which kwin_wayland spectacle qml6 qmlscene kwin_wayland_wrapper wayland-info weston-terminal kcalc konsole dolphin xterm foot python3 qdbus6 dbus-run-session xdg-desktop-portal 2>&1 | head -20
+          cat /usr/share/kwin/scripts/*/metadata.json | grep -E 'Id|X-Plasma-API|Package' | head -40
+          strings /usr/lib64/qt6/qml/org/kde/kwin/libkwin*plugin.so 2>/dev/null | grep -iE 'SceneEffect|WindowThumbnail|ShortcutHandler' | head
+          cat /usr/lib64/qt6/qml/org/kde/kwin/plugins.qmltypes 2>/dev/null | grep -E 'name: "|exports' | head -60
