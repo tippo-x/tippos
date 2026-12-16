@@ -5,7 +5,7 @@ widgetStyle=Darkly
 ColorScheme=TippOSDark
 
 [kdeglobals][Icons]
-Theme=Colloid-Dark
+Theme=TippOS
 
 [plasmarc][Theme]
 name=tippos

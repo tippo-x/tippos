@@ -1,7 +1,7 @@
 [Common]
-CornerRadius=14
+CornerRadius=16
 ShadowSize=ShadowLarge
-ShadowStrength=110
+ShadowStrength=80
 ShadowColor=0,0,0
 OutlineCloseButton=false
 FloatingTitlebar=false

@@ -110,6 +110,34 @@ for t in 24 32 48 256; do d=/usr/share/icons/hicolor/${t}x${t}/places; [ -f $d/s
 install -Dm644 /usr/share/icons/hicolor/scalable/apps/tippos.svg /usr/share/icons/hicolor/scalable/places/start-here.svg
 [ -f /usr/share/tippos/logo-demarrage.png ] && cp /usr/share/tippos/logo-demarrage.png /usr/share/plymouth/themes/spinner/watermark.png
 
+# « preferences-system » sert aussi de secours aux icônes de tous les réglages : l'appli Réglages a la sienne.
+sed -i 's/^Icon=preferences-system$/Icon=systemsettings/' /usr/share/applications/systemsettings.desktop
+
+# Des noms que tout le monde comprend. L'ancien nom reste cherchable (Keywords).
+python3 - <<'PY'
+import re
+NOMS = {  # fichier : (anglais, français, japonais, coréen, allemand, espagnol)
+ "org.kde.dolphin": ("Files", "Fichiers", "ファイル", "파일", "Dateien", "Archivos"),
+ "org.kde.konsole": ("Terminal", "Terminal", "ターミナル", "터미널", "Terminal", "Terminal"),
+ "org.kde.spectacle": ("Screenshot", "Capture d'écran", "スクリーンショット", "스크린샷", "Bildschirmfoto", "Captura de pantalla"),
+ "org.kde.kwrite": ("Notepad", "Bloc-notes", "メモ帳", "메모장", "Editor", "Bloc de notas"),
+ "org.kde.ark": ("Archives", "Archives", "アーカイブ", "압축 파일", "Archive", "Archivos comprimidos"),
+ "systemsettings": ("Settings", "Réglages", "設定", "설정", "Einstellungen", "Configuración"),
+ "org.kde.plasma-systemmonitor": ("Task Manager", "Gestionnaire des tâches", "タスクマネージャー", "작업 관리자", "Task-Manager", "Administrador de tareas"),
+ "io.github.kolunmi.Bazaar": ("Software", "Boutique", "ストア", "스토어", "Software", "Tienda"),
+}
+for f, noms in NOMS.items():
+    p = f"/usr/share/applications/{f}.desktop"
+    try: t = open(p).read()
+    except FileNotFoundError: continue
+    tete, sep, reste = t.partition("\n[Desktop Action")           # ne toucher qu'à l'entrée principale
+    ancien = re.search(r"^Name=(.*)$", tete, re.M).group(1)
+    tete = re.sub(r"^Name(\[[^\]]+\])?=.*\n", "", tete, flags=re.M)
+    cles = re.search(r"^Keywords=(.*)$", tete, re.M); tete = re.sub(r"^Keywords=.*\n", "", tete, flags=re.M)
+    ligne = "Name=" + noms[0] + "".join(f"\nName[{l}]={n}" for l, n in zip(("fr", "ja", "ko", "de", "es"), noms[1:])) + f"\nKeywords={ancien};" + (cles.group(1) if cles else "")
+    open(p, "w").write(tete.replace("[Desktop Entry]", "[Desktop Entry]\n" + ligne, 1).rstrip("\n") + "\n" + (sep[1:] + reste if sep else ""))
+PY
+
 ### 5. SERVICES #############################################################
 systemctl enable tippos-applis.service fwupd-refresh.timer
 systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer

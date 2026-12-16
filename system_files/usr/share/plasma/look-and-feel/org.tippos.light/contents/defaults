@@ -5,10 +5,10 @@ widgetStyle=Darkly
 ColorScheme=TippOSLight
 
 [kdeglobals][Icons]
-Theme=Colloid-Light
+Theme=TippOS-Clair
 
 [plasmarc][Theme]
-name=tippos
+name=tippos-clair
 
 [Wallpaper]
 Image=TippOS

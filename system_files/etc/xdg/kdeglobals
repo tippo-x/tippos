@@ -8,7 +8,7 @@ smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 fixed=Fira Code,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [Icons]
-Theme=Colloid-Dark
+Theme=TippOS
 
 [KDE]
 LookAndFeelPackage=org.tippos.dark

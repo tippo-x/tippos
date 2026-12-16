@@ -25,6 +25,8 @@ PlasmoidItem {
         if (!i || !i.valid) return Textes.t("bureau", Qt.locale().name);
         return taches.data(i, TaskManager.AbstractTasksModel.AppName) || taches.data(i, Qt.DisplayRole) || "";
     }
+    signal ouvrirMenu()
+    Plasmoid.onActivated: ouvrirMenu()      // Win+X
     fullRepresentation: RowLayout {
         id: rangee
         spacing: 2
@@ -39,6 +41,7 @@ PlasmoidItem {
             Rectangle { anchors { fill: parent; margins: 3 } radius: 8; color: Kirigami.Theme.textColor; opacity: logo.containsMouse ? .12 : 0 }
             Kirigami.Icon { anchors.centerIn: parent; width: 17; height: 17; source: "tippos-symbolic"; isMask: true; color: Kirigami.Theme.textColor }
             MenuSysteme { id: systeme; ancre: logo }
+            Connections { target: racine; function onOuvrirMenu() { systeme.ouvrir(); } }
         }
         PC3.Label { text: racine.nomActif; font.weight: Font.Bold; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.maximumWidth: 320; leftPadding: 4 }
     }

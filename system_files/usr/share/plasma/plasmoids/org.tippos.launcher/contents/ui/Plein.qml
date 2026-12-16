@@ -16,7 +16,7 @@ FocusScope {
     function tr(cle) { return Textes.t(cle, Qt.locale().name); }
 
     Layout.preferredWidth: colonnes * cellule + 36
-    Layout.preferredHeight: 660
+    Layout.preferredHeight: Math.max(460, Math.min(680, colonne.height + 156))
     Layout.minimumWidth: Layout.preferredWidth
     Layout.minimumHeight: 460
     focus: true
@@ -41,7 +41,7 @@ FocusScope {
             radius: 21
             color: Qt.alpha(Kirigami.Theme.textColor, .08)
             border { width: 1; color: Qt.alpha(champ.activeFocus ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor, champ.activeFocus ? .7 : .10) }
-            Kirigami.Icon { id: loupe; anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } width: 18; height: 18; source: "search-symbolic"; opacity: .7 }
+            Kirigami.Icon { id: loupe; anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter } width: 18; height: 18; source: "search-symbolic"; isMask: true; color: Kirigami.Theme.textColor; opacity: .7 }
             QQC2.TextField {
                 id: champ
                 anchors { left: loupe.right; leftMargin: 8; right: parent.right; rightMargin: 14; top: parent.top; bottom: parent.bottom }
@@ -157,7 +157,7 @@ FocusScope {
                 }
             }
             Item { Layout.fillWidth: true }
-            PC3.ToolButton { icon.name: "system-file-manager-symbolic"; display: PC3.AbstractButton.IconOnly; text: page.tr("fichiers"); PC3.ToolTip { text: parent.text } onClicked: { page.racine.systeme.lancer("dolphin"); page.fermer(); } }
+            PC3.ToolButton { icon.name: "folder-symbolic"; display: PC3.AbstractButton.IconOnly; text: page.tr("fichiers"); PC3.ToolTip { text: parent.text } onClicked: { page.racine.systeme.lancer("dolphin"); page.fermer(); } }
             PC3.ToolButton { icon.name: "settings-configure-symbolic"; display: PC3.AbstractButton.IconOnly; text: page.tr("reglages"); PC3.ToolTip { text: parent.text } onClicked: { page.racine.systeme.lancer("systemsettings"); page.fermer(); } }
             PC3.ToolButton {
                 id: marche

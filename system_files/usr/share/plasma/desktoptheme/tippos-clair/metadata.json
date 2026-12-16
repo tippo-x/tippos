@@ -1,0 +1,18 @@
+{
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "TippOS"
+      }
+    ],
+    "Category": "Plasma Theme",
+    "Description": "Verre liquide TippOS",
+    "EnabledByDefault": true,
+    "Id": "tippos-clair",
+    "License": "GPL-3.0",
+    "Name": "TippOS clair",
+    "Version": "1.1",
+    "Website": "https://github.com/tippo-x/tippos"
+  },
+  "X-Plasma-API": "5.0"
+}

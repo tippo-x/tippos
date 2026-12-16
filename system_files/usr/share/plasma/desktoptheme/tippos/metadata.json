@@ -10,8 +10,8 @@
     "EnabledByDefault": true,
     "Id": "tippos",
     "License": "GPL-3.0",
-    "Name": "TippOS",
-    "Version": "1.0",
+    "Name": "TippOS sombre",
+    "Version": "1.1",
     "Website": "https://github.com/tippo-x/tippos"
   },
   "X-Plasma-API": "5.0"
