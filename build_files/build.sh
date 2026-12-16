@@ -46,12 +46,17 @@ $DNF install rsms-inter-fonts google-carlito-fonts google-crosextra-caladea-font
 # Mozc (japonais) : ses outils Qt5 entraîneraient 70 paquets Qt5/KF5 ; on ne prend que la base Qt5.
 mkdir -p /tmp/mozc && dnf5 -y download --arch=x86_64 --arch=noarch --destdir=/tmp/mozc fcitx5-mozc qt5-qtbase qt5-qtbase-common qt5-qtbase-gui
 rpm -Uvh --nodeps --oldpackage /tmp/mozc/*.rpm
+# Visage (Biopass) : version et empreinte figées ; le module n'est branché sur la connexion que si l'utilisateur l'active (connexion-pam)
+BIOPASS=2.1.1; curl -fsSL --retry 3 -o /tmp/biopass.rpm "https://github.com/phucvinh57/biopass/releases/download/$BIOPASS/biopass-$BIOPASS-1.x86_64.rpm"
+if echo "5273d4ba106a5d12e446e0f5cdf93dfaf7e70df1b21fa6df1402464e8dbbaa5a  /tmp/biopass.rpm" | sha256sum -c - && $DNF install /tmp/biopass.rpm; then
+  rm -f /etc/yum.repos.d/biopass.repo; sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' /usr/share/applications/biopass.desktop
+else echo "::warning title=TippOS::Biopass absent : pas de reconnaissance du visage dans cette image"; fi
 rm -f /etc/yum.repos.d/tippos-build.repo
 # Fcitx n'est relié au clavier que si KWin le lance : empêcher son réveil par D-Bus ou par un lanceur
 rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org.fcitx.Fcitx5.desktop
 
 # Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
-for c in glass darkly dock icones bienvenue; do [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
+for c in glass darkly dock connexion icones bienvenue; do [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
 [ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
 rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
 
@@ -154,6 +159,9 @@ case "$NOM" in *amd) V='AMD · Intel' ;; *ancien) V='NVIDIA GTX 900 et 1000' ;; 
 
 ### 5. SERVICES #############################################################
 echo "$NOM" > /usr/share/tippos/variante
+# Connexion : PIN (module PAM + service + règle SELinux). Tout ou rien.
+if [ -e /usr/lib64/security/pam_tippos_pin.so ] && semodule -n -i /ctx/connexion/tippos_pin.cil && bash /usr/libexec/tippos/connexion-pam / non; then systemctl enable tippos-pin.socket; grep -H pam_tippos_pin /etc/pam.d/*
+else echo "::error::Connexion : le PIN n'a pas pu être branché"; exit 1; fi
 systemctl enable tippos-applis.service tippos-variante.service fwupd-refresh.timer
 systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer tippos-firmware.timer
 

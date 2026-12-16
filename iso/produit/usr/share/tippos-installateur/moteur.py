@@ -154,6 +154,7 @@ def recette(c):
     d = f"disk/by-id/{os.path.basename(c['disque']['lien'])}" if c["disque"].get("lien") else c["disque"]["peripherique"]
     assert re.fullmatch(r"[A-Za-z0-9._:/+-]+", d), "nom de disque inattendu"
     assert identifiant_valide(c["identifiant"]) and re.fullmatch(r"[a-z-]+", c["image"]) and re.fullmatch(r"[A-Za-z0-9_+/-]+", c["fuseau"]) and re.fullmatch(r"[A-Za-z_]+\.UTF-8", c["locale"])
+    assert re.fullmatch(r"[a-z]{2,12}", c["disposition"]) and re.fullmatch(r"[A-Za-z0-9_-]{0,24}", c.get("variante", ""))
     nom = re.sub(r'[\x00-\x1f":\\,]', " ", c["nom"]).strip() or c["identifiant"]; image = f"{REGISTRE}/{DEPOT}/{c['image']}:latest"
     return f"""# Écrit par l'installateur TippOS. Sans --utc : Windows est sur un autre disque et lit l'horloge du PC en heure locale
 lang {c['locale']}
@@ -176,6 +177,8 @@ reboot
 %post --log=/var/log/tippos-installation.log
 set -x
 systemctl set-default graphical.target
+# Le bureau s'ouvrira avec le clavier choisi ici, sans le redemander
+mkdir -p /etc/tippos; echo '{c['disposition']}:{c.get('variante', '')}' > /etc/tippos/clavier
 # Les mises à jour devront porter la signature TippOS
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry {image}
 # Secure Boot : la clé du noyau est proposée au premier démarrage (écran bleu « Enroll MOK », mot de passe : tippos)

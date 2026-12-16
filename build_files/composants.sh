@@ -23,7 +23,7 @@ alerte() { echo "::warning title=TippOS::$*"; echo "!! $*" >> /out/alertes.txt; 
 $DNF install git cmake ninja-build gcc-c++ extra-cmake-modules gettext \
   qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qttools-devel \
   kf6-{kconfig,kconfigwidgets,kcoreaddons,kcmutils,kcolorscheme,kguiaddons,ki18n,kiconthemes,kwindowsystem,frameworkintegration,kirigami,kio,kglobalaccel,knotifications,kcrash,kservice,kpackage,kdbusaddons,kirigami-addons}-devel \
-  plasma-workspace-devel plasma-activities-devel plasma-activities-stats-devel libksysguard-devel kf6-{kxmlgui,kwidgetsaddons,ksvg,kitemmodels,kidletime,knotifyconfig,kbookmarks,kparts,ktextwidgets}-devel kdecoration-devel kwayland-devel wayland-devel libepoxy-devel libdrm-devel vulkan-headers libplasma-devel \
+  plasma-workspace-devel plasma-activities-devel plasma-activities-stats-devel libksysguard-devel kf6-{kxmlgui,kwidgetsaddons,ksvg,kitemmodels,kidletime,knotifyconfig,kbookmarks,kparts,ktextwidgets}-devel pam-devel kdecoration-devel kwayland-devel wayland-devel libepoxy-devel libdrm-devel vulkan-headers libplasma-devel \
   || alerte "Installation des outils de compilation incomplète"
 
 # kwin-devel doit avoir la même version que le KWin de l'image (l'effet est refusé sinon).
@@ -62,6 +62,10 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608
   mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ) || alerte "Icônes Colloid absentes"
+
+# PIN de connexion (module PAM). S'il ne compile pas, l'image ne doit pas sortir avec une connexion à moitié branchée : build.sh vérifie sa présence.
+mkdir -p /out/connexion/usr/lib64/security && gcc -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=3 -fstack-protector-strong -fPIC -shared -s -Wl,-z,relro,-z,now -o /out/connexion/usr/lib64/security/pam_tippos_pin.so /ctx/connexion/pam_tippos_pin.c -lpam \
+  || { rm -rf /out/connexion; alerte "PIN de connexion non compilé"; }
 
 # Assistant de bienvenue TippOS
 ( set -e; cmake -S /ctx/bienvenue -B /tmp/src/bienvenue -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr; cmake --build /tmp/src/bienvenue

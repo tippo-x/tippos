@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <!-- Pas de fenêtre de mot de passe en plus : les actions qui ouvrent un accès demandent déjà le mot de passe du compte et le vérifient elles-mêmes ; les autres ne font que retirer un accès -->
+  <action id="org.tippos.connexion">
+    <description>Change how you sign in</description>
+    <description xml:lang="fr">Changer sa façon de se connecter</description>
+    <description xml:lang="ja">サインイン方法を変更</description>
+    <message>Authentication is required to change how you sign in</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/tippos/connexion</annotate>
+  </action>
+</policyconfig>

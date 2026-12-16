@@ -17,7 +17,10 @@ ApplicationWindow {
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
     function t(en, fr, ja) { return l === 1 ? fr : l === 2 ? ja : en; }
 
-    property int page: { const i = Qt.application.arguments.indexOf("--page"); return i > 0 ? parseInt(Qt.application.arguments[i + 1]) : 0; }
+    readonly property var racineFenetre: f
+    readonly property bool seule: Qt.application.arguments.includes("--connexion")
+    property bool clavierFait: false            // déjà choisi dans l'installateur
+    property int page: { if (seule) return 3; const i = Qt.application.arguments.indexOf("--page"); return i > 0 ? parseInt(Qt.application.arguments[i + 1]) : 0; }
     property string disposition: "us"
     property string variante: ""
     property var langues: []
@@ -32,14 +35,15 @@ ApplicationWindow {
         function onFini(id, code, sortie) {
             if (id !== "etat" || code !== 0) return;
             const e = JSON.parse(sortie); const c = e.choix ?? e.devine;
-            f.disposition = c.disposition; f.variante = c.variante ?? ""; f.langues = c.langues ?? [];
+            f.disposition = c.disposition; f.variante = c.variante ?? ""; f.langues = c.langues ?? []; f.clavierFait = e.devine.installateur ?? false;
         }
     }
     function appliquerClavier() {
         clavierChange = true;
         Systeme.executer("clavier", ["tippos-clavier", "appliquer", "--disposition", disposition, "--variante", variante, "--langues", langues.join(",")]);
     }
-    function suivant() { if (page < 4) page++; else Qt.quit(); }
+    function suivant() { if (seule || page >= 5) Qt.quit(); else page += page === 0 && clavierFait ? 2 : 1; }
+    function precedent() { page -= page === 2 && clavierFait ? 2 : 1; }
 
     readonly property var dispositions: [
         { c: "jp", v: "", n: "日本語 JIS", s: t("Japanese", "Japonais", "日本語配列") }, { c: "us", v: "", n: "QWERTY US", s: t("American", "Américain", "英語配列") },
@@ -157,8 +161,10 @@ ApplicationWindow {
                     Item { Layout.fillHeight: true }
                 }
             }
+            // ---------- Connexion
+            Item { width: scene.width; height: scene.height; enabled: f.page === 3; Connexion { anchors.fill: parent; f: racineFenetre } }
             // ---------- Applications
-            Item { width: scene.width; height: scene.height; enabled: f.page === 3
+            Item { width: scene.width; height: scene.height; enabled: f.page === 4
                 ColumnLayout { anchors.fill: parent; spacing: 12
                     Titre { text: f.t("Add your apps", "Ajoute tes applis", "アプリを追加") }
                     Texte { text: f.t("Nothing is preselected. They install in the background.", "Rien n'est coché d'avance. Elles s'installent en arrière-plan.", "何も選択されていません。バックグラウンドでインストールされます。") }
@@ -175,10 +181,10 @@ ApplicationWindow {
                                 Rectangle { Layout.rightMargin: 14; implicitWidth: 22; implicitHeight: 22; radius: 11; color: a.coche ? f.pal.accent : "transparent"; border { width: 1.5; color: a.coche ? f.pal.accent : Qt.alpha(f.pal.texte, .35) } Text { anchors.centerIn: parent; visible: a.coche; text: "✓"; color: "white"; font.weight: Font.Bold; font.pixelSize: 13 } } } } } }
             }
             // ---------- Fin
-            Item { width: scene.width; height: scene.height; enabled: f.page === 4
+            Item { width: scene.width; height: scene.height; enabled: f.page === 5
                 ColumnLayout { anchors.fill: parent; spacing: 16
                     Titre { text: f.t("You're all set", "C'est prêt", "準備完了") }
-                    Texte { text: f.t("Your Windows habits still work:", "Tes réflexes Windows marchent toujours :", "Windows の操作がそのまま使えます：") }
+                    Texte { text: f.t("The shortcuts you already know:", "Les raccourcis que tu connais déjà :", "おなじみのショートカット：") }
                     GridLayout { Layout.fillWidth: true; columns: 2; columnSpacing: 12; rowSpacing: 8
                         Repeater { model: [ ["Win", f.t("Start menu", "Menu Démarrer", "スタートメニュー")], ["Win + E", f.t("Files", "Fichiers", "エクスプローラー")], ["Win + V", f.t("Clipboard history", "Historique du presse-papiers", "クリップボードの履歴")], ["Win + Shift + S", f.t("Screenshot", "Capture d'écran", "スクリーンショット")],
                                             ["Win + Tab", f.t("All windows", "Toutes les fenêtres", "タスクビュー")], ["Ctrl + Shift + Esc", f.t("Task Manager", "Gestionnaire des tâches", "タスクマネージャー")], ["Win + ← → ↑", f.t("Snap windows", "Ancrer les fenêtres", "ウィンドウのスナップ")], ["Win + .", "Emoji"], ["Win + I", f.t("Settings", "Réglages", "設定")], ["Win + L", f.t("Lock", "Verrouiller", "ロック")] ]
@@ -196,11 +202,11 @@ ApplicationWindow {
         id: pied
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 40; bottomMargin: 30 }
         spacing: 10
-        Row { spacing: 7; Repeater { model: 5; Rectangle { required property int index; width: index === f.page ? 22 : 7; height: 7; radius: 4; color: index === f.page ? f.pal.accent : Qt.alpha(f.pal.texte, .25); Behavior on width { NumberAnimation { duration: 180 } } } } }
+        Row { visible: !f.seule; spacing: 7; Repeater { model: 6; Rectangle { required property int index; width: index === f.page ? 22 : 7; height: 7; radius: 4; color: index === f.page ? f.pal.accent : Qt.alpha(f.pal.texte, .25); Behavior on width { NumberAnimation { duration: 180 } } } } }
         Item { Layout.fillWidth: true }
-        Bouton { pal: f.pal; visible: f.page > 0; text: f.t("Back", "Retour", "戻る"); onClicked: f.page-- }
+        Bouton { pal: f.pal; visible: f.page > 0 && !f.seule; text: f.t("Back", "Retour", "戻る"); onClicked: f.precedent() }
         Bouton { pal: f.pal; principal: true
-            text: f.page === 0 ? f.t("Get started", "Commencer", "はじめる") : f.page === 3 && f.applis.length > 0 ? f.t("Install", "Installer", "インストール") + " (" + f.applis.length + ")" : f.page === 4 ? f.t("Done", "Terminer", "完了") : f.t("Continue", "Continuer", "続ける")
-            onClicked: { if (f.page === 3 && f.applis.length > 0) { Systeme.detacher(["/usr/libexec/tippos/installer-applis"].concat(f.applis)); f.applis = []; } f.suivant(); } }
+            text: f.page === 0 ? f.t("Get started", "Commencer", "はじめる") : f.page === 4 && f.applis.length > 0 ? f.t("Install", "Installer", "インストール") + " (" + f.applis.length + ")" : f.page === 5 || f.seule ? f.t("Done", "Terminer", "完了") : f.t("Continue", "Continuer", "続ける")
+            onClicked: { if (f.page === 4 && f.applis.length > 0) { Systeme.detacher(["/usr/libexec/tippos/installer-applis"].concat(f.applis)); f.applis = []; } f.suivant(); } }
     }
 }

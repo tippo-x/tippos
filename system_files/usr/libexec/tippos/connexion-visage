@@ -1,0 +1,5 @@
+#!/usr/bin/bash
+# Activer : brancher Biopass sur la connexion, puis ouvrir son appli pour enregistrer le visage. Tant qu'aucun visage n'est enregistré, rien ne change.
+pkexec /usr/libexec/tippos/connexion "visage-${1:-non}" || exit 1
+[ "$1" = oui ] && { setsid biopass >/dev/null 2>&1 & }
+exit 0

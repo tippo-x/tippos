@@ -1,0 +1,26 @@
+#!/usr/bin/python3 -I
+"""Caméra infrarouge et lecteur d'empreintes de ce PC, en JSON. Une webcam ordinaire ne compte pas : une photo suffirait parfois à la tromper."""
+import fcntl, glob, json, os, struct, subprocess
+def formats(f):
+    """Formats d'image d'un périphérique vidéo (VIDIOC_ENUM_FMT)."""
+    r = []
+    try: d = os.open(f, os.O_RDWR | os.O_NONBLOCK)
+    except OSError: return r
+    for i in range(32):
+        t = bytearray(64); struct.pack_into("II", t, 0, i, 1)
+        try: fcntl.ioctl(d, 0xC0405602, t)
+        except OSError: break
+        r.append(bytes(t[44:48]).decode("ascii", "replace"))
+    os.close(d); return r
+def infrarouge():
+    for f in sorted(glob.glob("/dev/video*")):
+        nom = open(f"/sys/class/video4linux/{os.path.basename(f)}/name").read().lower(); l = formats(f)
+        if l and (all(x in ("GREY", "Y8I ", "Y10 ", "Y12 ", "Y16 ", "Y800") for x in l) or any(x in nom for x in ("infrared", " ir ", "ir camera", "windows hello")) or nom.strip().endswith(" ir")): return True
+    return False
+def empreinte():
+    try: r = subprocess.run(["busctl", "call", "net.reactivated.Fprint", "/net/reactivated/Fprint/Manager", "net.reactivated.Fprint.Manager", "GetDevices"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired): return False
+    return r.startswith("ao ") and r.split()[1] != "0"
+try: actif = "libbiopass_pam" in open("/etc/pam.d/kde").read()
+except OSError: actif = False
+print(json.dumps({"visage": os.path.exists("/usr/bin/biopass") and (infrarouge() or actif), "empreinte": empreinte(), "visageActif": actif}))

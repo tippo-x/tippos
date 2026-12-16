@@ -2,7 +2,8 @@
 """Configure le clavier et les langues de saisie de TippOS.
 
   tippos-clavier etat                                     état actuel (JSON)
-  tippos-clavier auto                                     première connexion : devine et applique
+  tippos-clavier preparer                                 avant l'ouverture de la toute première session : écrit les réglages, sans rien lancer
+  tippos-clavier auto                                     première connexion : devine et applique (si « preparer » ne l'a pas fait)
   tippos-clavier appliquer --disposition jp --langues ja  applique un choix
 """
 import argparse, glob, json, os, re, subprocess, sys, time
@@ -41,20 +42,48 @@ def pays_hid():
 
 def sans_saisie(x): return x if x and x not in ("(unset)", "n/a") else ""
 
+def installateur():
+    """Clavier choisi dans l'installateur TippOS : « disposition:variante ». Il l'emporte sur toute devinette."""
+    try: d, v = open("/etc/tippos/clavier").read().strip().split(":")
+    except (OSError, ValueError): return None
+    return (d, v) if re.fullmatch(r"[a-z_]{2,12}", d) and re.fullmatch(r"[A-Za-z0-9_-]{0,24}", v) else None
+
 def deviner():
     l = localectl(); langue = os.environ.get("LC_ALL") or os.environ.get("LANG") or ""
     actuelle = sans_saisie(l.get("X11 Layout", "")).split(",")[0]; annoncees = pays_hid()
     japon = fuseau() == "Asia/Tokyo" or langue.startswith("ja") or actuelle == "jp" or "jp" in annoncees
-    sur = len(annoncees) == 1                      # un seul type de clavier annoncé : on le croit
-    disp = next(iter(annoncees)) if sur else (actuelle or "us")
+    choisi = installateur(); sur = bool(choisi) or len(annoncees) == 1        # choisi à l'installation, ou un seul type de clavier annoncé : on le croit
+    disp, variante = choisi or (next(iter(annoncees)) if sur else (actuelle or "us"), "")
+    japon = japon or disp == "jp"
     langues = (["ja"] if japon else []) + (["ko"] if langue.startswith("ko") else []) + (["zh"] if langue.startswith("zh") else [])
     # L'installateur choisit le clavier d'après la langue, jamais d'après le vrai clavier :
     # au Japon, une disposition non japonaise est à confirmer (assistant de bienvenue).
-    return {"disposition": disp, "langues": langues, "a_confirmer": not sur and (japon != (disp == "jp")), "annoncees": sorted(annoncees)}
+    return {"disposition": disp, "variante": variante, "installateur": bool(choisi), "langues": langues, "a_confirmer": not sur and (japon != (disp == "jp")), "annoncees": sorted(annoncees)}
 
 def ecrire_ini(fichier, groupes, cle, valeur, notifier=True):
     g = [a for x in groupes for a in ("--group", x)]
     lancer("kwriteconfig6", "--file", fichier, *g, *(["--notify"] if notifier else []), "--key", cle, valeur)
+
+def ecrire_profil(nom, moteurs):
+    os.makedirs(f"{CONF}/fcitx5", exist_ok=True); items = [f"keyboard-{nom}"] + moteurs
+    with open(f"{CONF}/fcitx5/profile", "w") as f:
+        f.write(f"[Groups/0]\nName=TippOS\nDefault Layout={nom}\nDefaultIM={moteurs[0]}\n\n")
+        for i, m in enumerate(items): f.write(f"[Groups/0/Items/{i}]\nName={m}\nLayout=\n\n")
+        f.write("[GroupOrder]\n0=TippOS\n")
+
+def noter(disposition, variante, langues):
+    os.makedirs(os.path.dirname(ETAT), exist_ok=True); json.dump({"disposition": disposition, "variante": variante, "langues": langues}, open(ETAT, "w"))
+
+def preparer():
+    """Avant KWin et Fcitx : sans profil, Fcitx démarre avec un clavier américain et l'impose à toute la session."""
+    if os.path.exists(ETAT): return
+    d = deviner(); disposition, variante = d["disposition"], d["variante"]; moteurs = [MOTEURS[x] for x in d["langues"]]
+    for c, v in (("LayoutList", disposition), ("VariantList", variante), ("DisplayNames", ""), ("Model", "jp106" if disposition == "jp" else "pc105"), ("Use", "true"), ("ResetOldOptions", "true")):
+        ecrire_ini("kxkbrc", ["Layout"], c, v, notifier=False)
+    if moteurs:
+        ecrire_profil(disposition + (f"-{variante}" if variante else ""), moteurs)
+        ecrire_ini("kwinrc", ["Wayland"], "InputMethod", "/usr/share/applications/org.fcitx.Fcitx5.desktop", notifier=False)
+    noter(disposition, variante, d["langues"])
 
 def appliquer(disposition, langues, variante=""):
     modele = "jp106" if disposition == "jp" else "pc105"
@@ -74,16 +103,11 @@ def appliquer(disposition, langues, variante=""):
             lancer(*ctl, "SetInputMethodGroupInfo", "ssa(ss)", "TippOS", nom, str(len(items)), *[x for i in items for x in (i, "")])
             lancer(*ctl, "SwitchInputMethodGroup", "s", "TippOS")
         else:
-            os.makedirs(f"{CONF}/fcitx5", exist_ok=True)
-            with open(f"{CONF}/fcitx5/profile", "w") as f:
-                f.write(f"[Groups/0]\nName=TippOS\nDefault Layout={nom}\nDefaultIM={moteurs[0]}\n\n")
-                for i, m in enumerate(items): f.write(f"[Groups/0/Items/{i}]\nName={m}\nLayout=\n\n")
-                f.write("[GroupOrder]\n0=TippOS\n")
+            ecrire_profil(nom, moteurs)
             ecrire_ini("kwinrc", ["Wayland"], "InputMethod", ""); time.sleep(.6)
     ecrire_ini("kwinrc", ["Wayland"], "InputMethod", fcitx if moteurs else clavier_ecran)
     lancer("busctl", "--user", "emit", "/Layouts", "org.kde.keyboard", "reloadConfig")
-    os.makedirs(os.path.dirname(ETAT), exist_ok=True)
-    json.dump({"disposition": disposition, "variante": variante, "langues": langues}, open(ETAT, "w"))
+    noter(disposition, variante, langues)
 
 def etat():
     try: e = json.load(open(ETAT))
@@ -91,12 +115,13 @@ def etat():
     return {"choix": e, "devine": deviner(), "fuseau": fuseau()}
 
 p = argparse.ArgumentParser(); s = p.add_subparsers(dest="action", required=True)
-s.add_parser("etat"); s.add_parser("auto"); a = s.add_parser("appliquer")
+s.add_parser("etat"); s.add_parser("auto"); s.add_parser("preparer"); a = s.add_parser("appliquer")
 a.add_argument("--disposition", required=True); a.add_argument("--variante", default=""); a.add_argument("--langues", default="")
 o = p.parse_args()
 if o.action == "etat": print(json.dumps(etat()))
+elif o.action == "preparer": preparer()
 elif o.action == "auto":
-    if not os.path.exists(ETAT): d = deviner(); appliquer(d["disposition"], d["langues"]); print(json.dumps(d))
+    if not os.path.exists(ETAT): d = deviner(); appliquer(d["disposition"], d["langues"], d["variante"]); print(json.dumps(d))
 else:
     if not re.fullmatch(r"[a-z_]{2,12}", o.disposition) or not re.fullmatch(r"[A-Za-z0-9_-]{0,24}", o.variante): sys.exit("disposition invalide")
     appliquer(o.disposition, [x for x in o.langues.split(",") if x in MOTEURS], o.variante)

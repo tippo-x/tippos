@@ -1,0 +1,10 @@
+; Autorise l'écran de connexion (xdm_t) à parler au service du PIN, par sa socket et elle seule.
+(type tippos_pin_sock_t)
+(roletype object_r tippos_pin_sock_t)
+(typeattributeset file_type (tippos_pin_sock_t))
+(typeattributeset non_security_file_type (tippos_pin_sock_t))
+(filecon "/run/tippos-pin\.sock" socket (system_u object_r tippos_pin_sock_t ((s0) (s0))))
+(allow init_t tippos_pin_sock_t (sock_file (create write getattr setattr unlink relabelto relabelfrom)))
+(allow xdm_t tippos_pin_sock_t (sock_file (getattr write)))
+(allow xdm_t unconfined_service_t (unix_stream_socket (connectto)))
+(allow xdm_t init_t (unix_stream_socket (connectto)))
