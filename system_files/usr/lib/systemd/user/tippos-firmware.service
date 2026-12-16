@@ -1,0 +1,7 @@
+[Unit]
+Description=TippOS : proposer les mises à jour de firmware
+ConditionVirtualization=no
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/tippos/firmware-notif
