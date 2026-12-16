@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [{ "Name": "Vlad Zahorodnii, TippOS" }],
+        "Category": "Window Open/Close Animation",
+        "Description": "Windows open with a spring and close quickly",
+        "Description[fr]": "Les fenêtres s'ouvrent avec un léger ressort et se ferment vite",
+        "Description[ja]": "ウィンドウがばねのように開き、すばやく閉じます",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-windows-effect-scale",
+        "Id": "tippos_fenetres",
+        "License": "GPL",
+        "Name": "TippOS"
+    },
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+    "X-Plasma-API": "javascript"
+}

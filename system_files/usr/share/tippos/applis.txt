@@ -1,5 +1,5 @@
 # La sélection TippOS : le strict nécessaire, rien de plus.
-org.mozilla.firefox
+com.google.Chrome
 org.kde.gwenview
 org.kde.okular
 org.kde.kcalc

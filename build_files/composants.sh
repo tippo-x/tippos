@@ -23,7 +23,7 @@ alerte() { echo "::warning title=TippOS::$*"; echo "!! $*" >> /out/alertes.txt; 
 $DNF install git cmake ninja-build gcc-c++ extra-cmake-modules gettext \
   qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qttools-devel \
   kf6-{kconfig,kconfigwidgets,kcoreaddons,kcmutils,kcolorscheme,kguiaddons,ki18n,kiconthemes,kwindowsystem,frameworkintegration,kirigami,kio,kglobalaccel,knotifications,kcrash,kservice,kpackage,kdbusaddons,kirigami-addons}-devel \
-  kdecoration-devel kwayland-devel wayland-devel libepoxy-devel libdrm-devel vulkan-headers libplasma-devel \
+  plasma-workspace-devel plasma-activities-devel plasma-activities-stats-devel libksysguard-devel kf6-{kxmlgui,kwidgetsaddons,ksvg}-devel kdecoration-devel kwayland-devel wayland-devel libepoxy-devel libdrm-devel vulkan-headers libplasma-devel \
   || alerte "Installation des outils de compilation incomplète"
 
 # kwin-devel doit avoir la même version que le KWin de l'image (l'effet est refusé sinon).
@@ -50,6 +50,14 @@ compiler() { # nom dépôt révision options…
 }
 [ "$DEVEL" = "$KWIN" ] && compiler glass "$GLASS_REPO" "$GLASS_REV" -DGLASS_X11=OFF
 compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
+
+# Dock : barre d'icônes de KDE (même version que Plasma) + loupe, rebond et enfoncement
+( set -e; mkdir -p /tmp/src/dock; V=$(rpm -q --qf '%{VERSION}' plasma-desktop)
+  curl -fsSL "https://github.com/KDE/plasma-desktop/archive/refs/tags/v$V.tar.gz" | tar xz -C /tmp/src/dock --strip-components=1
+  python3 /ctx/dock.py /tmp/src/dock "$V"; cd /tmp/src/dock
+  cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF; cmake --build build -j"$(nproc)"
+  DESTDIR=/out/dock cmake --install build --strip; find /out/dock -type f
+) && echo "== dock compilé" || { rm -rf /out/dock; alerte "Dock animé non compilé (Plasma $PLASMA) : barre d'icônes d'origine"; }
 
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608

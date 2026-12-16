@@ -51,7 +51,7 @@ rm -f /etc/yum.repos.d/tippos-build.repo
 rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org.fcitx.Fcitx5.desktop
 
 # Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
-for c in glass darkly icones bienvenue; do [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
+for c in glass darkly dock icones bienvenue; do [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
 [ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
 rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
 
