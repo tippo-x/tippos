@@ -41,7 +41,9 @@ ApplicationWindow {
 
     function lire() { if (demo) return; Systeme.executer("etat", [outil, "etat"]); Systeme.executer("disques", [outil, "disques"]); Systeme.executer("liste", [outil, "liste"]); }
     function sauver() { message = ""; en_cours = true; pct = -1; Systeme.executer("sauvegarder", [outil, "sauvegarder"].concat(choisi !== "" ? ["--disque", choisi] : [])); suivi.start(); }
-    function arreter() { Systeme.executer("arreter", [outil, "arreter"]); }
+    property bool arret: false           // le disque finit ce qu'il écrivait : cela peut prendre quelques secondes
+    onEn_coursChanged: arret = false
+    function arreter() { arret = true; Systeme.executer("arreter", [outil, "arreter"]); }
     function regler(oui) { auto = oui; if (!demo) Systeme.executer("reglage", [outil, "auto", oui ? "oui" : "non"]); }
     function groupe(id, oui) { if (!demo) Systeme.executer("reglage", [outil, "groupe", id, oui ? "oui" : "non"]); }
     function ajouter(p) { if (p.trim() !== "" && !demo) Systeme.executer("perso", [outil, "perso", "ajouter", p.trim()]); }
@@ -229,7 +231,7 @@ ApplicationWindow {
                     RowLayout { spacing: 10
                         Bouton { pal: f.pal; principal: true; enabled: f.choisi !== "" && !f.en_cours
                             text: f.en_cours ? f.t("Backing up…", "Sauvegarde en cours…", "バックアップ中…") : f.t("Back up now", "Sauvegarder maintenant", "今すぐバックアップ"); onClicked: f.sauver() }
-                        Bouton { pal: f.pal; visible: f.en_cours; text: f.t("Stop", "Arrêter", "中断"); onClicked: f.arreter() }
+                        Bouton { pal: f.pal; visible: f.en_cours; enabled: !f.arret; text: f.arret ? f.t("Stopping…", "Arrêt en cours…", "中断しています…") : f.t("Stop", "Arrêter", "中断"); onClicked: f.arreter() }
                     }
                     RowLayout { Layout.fillWidth: true; spacing: 12
                         Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: f.pal.texte; font.weight: Font.DemiBold
