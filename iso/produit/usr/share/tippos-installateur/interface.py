@@ -264,16 +264,27 @@ class Installateur(Gtk.ApplicationWindow):
         s.suite.set_sensitive(False); d = s.c["disque"]; meme = lambda x: all(x[k] == d[k] for k in ("peripherique", "serie", "taille", "etat"))
         def verifie(l):         # le disque est-il toujours là, et est-ce bien le même ?
             if not any(map(meme, l)): s.aller("disque"); return
-            s.c["windows_a_cote"] = any(x["etat"] == "windows" and not meme(x) for x in l); s.travail = moteur.Installation(dict(s.c), s.poids); s.travail.lancer(); s.n = 0; s.aller("cours"); GLib.timeout_add_seconds(1, s.battre)
+            s.c["windows_a_cote"] = any(x["etat"] == "windows" and not meme(x) for x in l); s.travail = moteur.Installation(dict(s.c), s.poids); s.travail.lancer(); s.n = s.reprises = s.recu = s.muet = 0; s.aller("cours"); GLib.timeout_add_seconds(1, s.battre)
         fond(moteur.disques, verifie)
     def battre(s):
         t = s.travail; t.suivre(); s.n += 1
+        if t.etape == "telechargement" and not t.erreur:          # connexion muette : le téléchargement ne dit rien et attendrait sans fin
+            o = moteur.recu(); s.recu, s.muet = (o, 0) if o - s.recu > 200_000 else (s.recu, s.muet + 1)
+            if s.muet > 150: t.erreur = "Aucune donnée reçue depuis 2 min 30"
+        if t.erreur and t.etape in ("telechargement", "ecriture") and s.reprises < 5: s.reprises += 1; s.reprendre(); return False
         if t.erreur: s.journal.get_buffer().set_text(t.erreur); s.aller("erreur"); return False
         if t.fini: s.aller("fini"); return False
         s.barre.set_fraction(t.part); s.pourcent.set_label(f"{int(t.part * 100)} %"); s.etape.set_label(s.t("e_disque" if t.etape == "disque" else t.etape))
         if s.n % 5 == 0: r = t.restant(); s.reste.set_label(" " if r is None else s.t("reste1") if r < 90 else s.t("reste", round(r / 60)))
         if s.n % 12 == 0: s.astuce.set_visible_child_name(str(s.n // 12 % 5 + 1))
         return True
+    def reprendre(s):
+        """Coupure pendant le téléchargement : attendre la connexion (10 min au plus), puis recommencer sans rien demander."""
+        s.journal.get_buffer().set_text(s.travail.erreur); s.etape.set_label(s.t("coupure")); s.reste.set_label(" "); s.attente = 0
+        def relancer(_): s.travail = moteur.Installation(dict(s.c), s.poids); s.travail.lancer(); s.n = s.recu = s.muet = 0; GLib.timeout_add_seconds(1, s.battre)
+        def essai():
+            s.attente += 1; fond(moteur.en_ligne, lambda ok: fond(s.travail.nettoyer, relancer) if ok else s.aller("erreur") if s.attente > 120 else GLib.timeout_add_seconds(5, lambda: (essai(), False)[1]))
+        essai()
     def page_fini(s):
         l = Gtk.Image(paintable=s.logo, pixel_size=112)
         return boite(True, 16, l, etiquette(s.t("fini"), "titre", x=.5), etiquette(s.t("fini_s"), "sous", x=.5), valign=Gtk.Align.CENTER)

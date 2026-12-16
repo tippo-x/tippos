@@ -17,7 +17,7 @@ DOCK = 1012, 1070; ICONE = 954, 1041; CARTE_PIN = 960, 400; ZONE_PIN = 820, 330,
 PIEGES = {"jp": ["bracket_left"], "fr": ["q", "w"]}
 
 p = argparse.ArgumentParser(); p.add_argument("--iso", required=True); p.add_argument("--sortie", required=True); p.add_argument("--travail", default="/tmp/essais")
-p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai"); o = p.parse_args()
+p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--coupure", action="store_true", help="coupe Internet 4 min pendant le téléchargement"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai"); o = p.parse_args()
 
 alea = random.SystemRandom(); secret = [alea.choice("bcdefghijklnoprstuvxy") for _ in range(12)]
 for t in PIEGES[o.clavier]: secret.insert(alea.randrange(len(secret)), t)
@@ -79,11 +79,16 @@ def installer():
         attendre(bleu, 10, "compte complet", 1); vm.discret = False; vm.capture("compte")
         suivant(); vm.capture("resume"); attendre(bleu, 10, "résumé complet", 1)
     with etape("Téléchargement et écriture du système"):
-        suivant(); attendre(lambda: not bleu(), 30, "début de l'installation", 1); debut = vu = time.monotonic()
+        suivant(); attendre(lambda: not bleu(), 30, "début de l'installation", 1); debut = vu = time.monotonic(); lien = "intact" if o.coupure else ""
         while not bleu():                 # la page de fin et la page d'erreur ont toutes deux un bouton bleu
             if time.monotonic() - debut > 3000: raise Echec("installation toujours en cours après 50 min")
             if time.monotonic() - vu > 120: vu = time.monotonic(); vm.capture(f"installation-{(vu - debut) / 60:.0f}min")
+            t = time.monotonic() - debut          # l'installateur doit dire que la connexion est coupée, puis reprendre seul
+            if lien == "intact" and t > 75: vm.qmp("set_link", name="n0", up=False); lien = "coupé"
+            elif lien == "coupé" and t > 75 + 200: vm.capture("connexion-coupee"); lien = "annoncé"
+            elif lien == "annoncé" and t > 75 + 240: vm.qmp("set_link", name="n0", up=True); lien = "rétabli"
             time.sleep(3)
+        if o.coupure and lien != "rétabli": raise Echec(f"installation arrêtée pendant la coupure d'Internet ({lien})")
         time.sleep(2); vm.capture("fin"); etat = vm.sh(f"ls {T}")
         note("Installateur", f"tail -n 40 {T}/anaconda.log; echo ...; tail -n 15 /tmp/packaging.log; echo ...; grep -v WARNING /tmp/tippos-installateur.log | tail -n 20; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL; cat /proc/meminfo | head -3")
         if etat is None: constats.append("le shell de contrôle ne répond pas dans l'installateur")

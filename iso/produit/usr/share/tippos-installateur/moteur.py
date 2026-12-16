@@ -260,4 +260,4 @@ class Installation:
     def redemarrer(s): open(f"{TRAVAIL}/redemarrer", "w").close()
     def nettoyer(s):
         if hasattr(s, "p") and s.p.poll() is None: s.p.terminate()
-        tuer("pyanaconda.modules"); time.sleep(2); sortie("umount", "-R", "/mnt/sysimage"); sortie("umount", "-R", "/mnt/sysroot"); sortie("rm", "-f", "/run/anaconda.pid")
+        tuer("pyanaconda.modules"); tuer("ostree container image"); time.sleep(3); sortie("umount", "-R", "-l", "/mnt/sysimage"); sortie("umount", "-R", "-l", "/mnt/sysroot"); sortie("rm", "-f", "/run/anaconda.pid")

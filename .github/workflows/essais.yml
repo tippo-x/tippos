@@ -82,8 +82,8 @@ jobs:
             titre: Windows sur un deuxième disque
             options: --clavier fr --voisin /tmp/windows.raw
           - nom: azerty
-            titre: Clavier AZERTY, disque vide
-            options: --clavier fr
+            titre: Clavier AZERTY, Internet coupé pendant l'installation
+            options: --clavier fr --coupure
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

@@ -53,6 +53,7 @@ _T = {
  "preparation": ("Préparation…", "Getting ready…", "準備しています…", "준비 중…", "Preparando…", "Vorbereitung…"),
  "e_disque": ("Préparation du disque…", "Preparing the disk…", "ディスクを準備しています…", "디스크 준비 중…", "Preparando el disco…", "Laufwerk wird vorbereitet…"),
  "telechargement": ("Téléchargement du système…", "Downloading the system…", "システムをダウンロードしています…", "시스템 다운로드 중…", "Descargando el sistema…", "System wird heruntergeladen…"),
+ "coupure": ("Connexion coupée. L'installation reprend dès qu'elle revient.", "Connection lost. Installation resumes as soon as it is back.", "接続が切れました。復旧しだい、自動で再開します。", "연결이 끊겼습니다. 복구되면 자동으로 다시 시작합니다.", "Conexión perdida. La instalación seguirá en cuanto vuelva.", "Verbindung unterbrochen. Es geht weiter, sobald sie wieder da ist."),
  "ecriture": ("Écriture sur le disque…", "Writing to disk…", "ディスクに書き込んでいます…", "디스크에 쓰는 중…", "Escribiendo en el disco…", "Wird auf das Laufwerk geschrieben…"),
  "finition": ("Dernières finitions…", "Finishing touches…", "最後の仕上げをしています…", "마무리하는 중…", "Últimos retoques…", "Letzte Handgriffe…"),
  "reste": ("encore {0} min environ", "about {0} min left", "残り約 {0} 分", "약 {0}분 남음", "quedan unos {0} min", "noch etwa {0} Min."),
