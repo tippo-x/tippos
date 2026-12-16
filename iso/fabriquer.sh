@@ -15,6 +15,7 @@ curl -fsSL https://fedoraproject.org/fedora.gpg | gpg --batch --import; gpg --ba
 grep "$ISO" sommes | sha256sum -c -
 mkdir -p ajout/images
 cp -r "$ICI/produit" "$W/produit"; mkdir -p "$W/produit/usr/share/fonts/inter"; cp /usr/share/fonts/rsms-inter-fonts/Inter-{Regular,Medium,SemiBold,Bold}.ttf "$W/produit/usr/share/fonts/inter/"
+find "$W/produit" -type f -exec chmod 644 {} +; chmod 755 "$W/produit/usr/libexec/tippos-installateur"
 (cd "$W/produit" && find . | cpio -o -H newc --owner=0:0 --quiet | gzip -9) > ajout/images/product.img
 mkdir -p "$SORTIE"
 # Premier écran : on entre directement dans l'installateur (3 s pour choisir autre chose), sans test de la clé imposé

@@ -1,0 +1,55 @@
+window { background: #0a1233; color: #f2f3f7; font-family: Inter, "Noto Sans CJK JP", sans-serif; font-size: 16px; }
+.titre { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; }
+.bienvenue { font-size: 58px; font-weight: 700; letter-spacing: -1.2px; }
+.sous { color: alpha(white, .72); font-size: 16px; }
+.petit { color: alpha(white, .62); font-size: 14px; }
+.fort { font-weight: 600; }
+.alerte { color: #ffc46b; }
+.bon { color: #57e3a6; }
+button { background: alpha(white, .10); color: #f2f3f7; border: 1px solid alpha(white, .14); border-radius: 999px; padding: 10px 24px; min-height: 24px; box-shadow: none; text-shadow: none; font-weight: 500; transition: background 140ms, border-color 140ms, opacity 140ms; outline: none; }
+button:hover { background: alpha(white, .18); }
+button:active { background: alpha(white, .24); }
+button:focus-visible { box-shadow: 0 0 0 3px alpha(#6f97ff, .85); }
+button:disabled { opacity: .42; }
+button.principal { background: #4f7cff; border-color: alpha(white, .30); color: white; font-weight: 600; }
+button.principal:hover { background: #6a90ff; }
+button.lien { background: transparent; border-color: transparent; color: alpha(white, .78); }
+button.lien:hover { background: alpha(white, .10); color: white; }
+button.langue { background: transparent; border: none; border-radius: 24px; padding: 0; font-size: 21px; font-weight: 600; }
+button.langue:hover { background: alpha(white, .12); }
+button.langue:focus-visible { box-shadow: 0 0 0 3px alpha(#8fb0ff, .95); }
+button.puce { border-radius: 16px; padding: 12px 18px; font-weight: 600; }
+button.puce.choisie { background: alpha(#4f7cff, .42); border-color: #7a9cff; }
+button.carte { border-radius: 20px; padding: 16px 20px; background: alpha(white, .07); border: 1px solid alpha(white, .11); font-weight: 400; }
+button.carte:hover { background: alpha(white, .12); }
+button.carte.choisie { background: alpha(#4f7cff, .30); border: 1px solid #7a9cff; box-shadow: inset 0 0 0 1px #7a9cff; }
+.etiquette { border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; background: alpha(white, .12); }
+.etiquette.vide { background: alpha(#57e3a6, .20); color: #7df0bd; }
+.etiquette.windows { background: alpha(#ffb44a, .22); color: #ffcd85; }
+.encart { border-radius: 18px; padding: 16px 20px; background: alpha(white, .07); border: 1px solid alpha(white, .10); }
+.encart.danger { background: alpha(#ffb44a, .14); border-color: alpha(#ffb44a, .40); }
+.encart.reussi { background: alpha(#57e3a6, .13); border-color: alpha(#57e3a6, .42); }
+.touche { border-radius: 11px; background: alpha(white, .12); border: 1px solid alpha(white, .16); min-height: 44px; font-weight: 700; }
+.touche.cible { background: #4f7cff; color: white; animation: appel 1.5s ease-in-out infinite alternate; }
+.touche.vue { background: #3ddc97; color: #06281a; animation: none; }
+@keyframes appel { from { background: alpha(#4f7cff, .55); } to { background: #6f97ff; } }
+entry { background: alpha(white, .08); color: #f2f3f7; border: 1px solid alpha(white, .15); border-radius: 14px; padding: 4px 14px; min-height: 42px; box-shadow: none; outline: none; caret-color: white; }
+entry:focus-within { border-color: #7a9cff; box-shadow: inset 0 0 0 1px #7a9cff; }
+entry > text > placeholder { color: alpha(white, .58); opacity: 1; }
+entry > image { color: alpha(white, .70); opacity: 1; }
+checkbutton { font-weight: 600; }
+checkbutton check { background: alpha(white, .10); border: 1.5px solid alpha(white, .45); border-radius: 7px; min-width: 22px; min-height: 22px; margin-right: 12px; color: white; box-shadow: none; }
+checkbutton check:checked { background: #4f7cff; border-color: #7a9cff; }
+progressbar > trough { background: alpha(white, .13); border: none; border-radius: 99px; min-height: 12px; }
+progressbar > trough > progress { background: linear-gradient(to right, #37b6ff, #4f7cff, #9a5bff); border: none; border-radius: 99px; min-height: 12px; }
+.pourcent { font-size: 64px; font-weight: 700; letter-spacing: -2px; font-feature-settings: "tnum"; }
+.point { background: alpha(white, .26); border-radius: 99px; min-height: 8px; min-width: 8px; }
+.point.ici { background: #7a9cff; min-width: 26px; }
+list, listview, scrolledwindow { background: transparent; }
+scrollbar { background: transparent; border: none; }
+scrollbar slider { background: alpha(white, .30); border-radius: 99px; min-width: 6px; }
+dropdown > button { border-radius: 14px; padding: 4px 14px; }
+popover > contents { background: #20253a; color: #f2f3f7; border: 1px solid alpha(white, .14); border-radius: 16px; }
+popover listview > row { border-radius: 10px; padding: 6px 10px; }
+popover listview > row:hover, popover listview > row:selected { background: alpha(#4f7cff, .40); }
+textview, textview text { background: transparent; color: alpha(white, .75); font-family: monospace; font-size: 13px; }
