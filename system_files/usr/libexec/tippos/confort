@@ -1,0 +1,216 @@
+#!/usr/bin/python3
+"""Confort : voir, lire et entendre mieux, en un seul endroit (appli « Confort » de TippOS).
+  confort etat                  -> l'état actuel, en JSON
+  confort regler <nom> <valeur> -> change un réglage, tout de suite, puis écrit le nouvel état
+  confort defaut                -> remet TOUT exactement comme avant le premier changement
+Avant de toucher à une clé, on note sa valeur d'origine (ou son absence) dans ~/.local/state/tippos/confort.json ;
+« defaut » relit ce carnet : une clé qui n'existait pas est supprimée, une clé qui existait retrouve sa valeur.
+Les réglages sont écrits comme le font les réglages de KDE (kwriteconfig6), puis Plasma et KWin sont prévenus par D-Bus :
+ - animations : signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange(3, 0)   (kwin, src/kcms/animations/kcm.cpp)
+ - curseur    : signal /KGlobalSettings notifyChange(5, 0)                              (plasma-workspace, kcms/kcms-common_p.h : CursorChanged = 5)
+ - polices    : signal /KDEPlatformTheme org.kde.KDEPlatformTheme.refreshFonts          (plasma-workspace, kcms/fonts/fonts.cpp)
+ - effets     : org.kde.KWin /KWin reconfigure, puis /Effects loadEffect / unloadEffect
+Plasma 6 ne gère plus forceFontDPI (supprimé par une mise à jour de configuration) : la taille du texte passe par les polices de kdeglobals."""
+import json, os, re, shutil, subprocess, sys
+
+POLICES = [("General", "font"), ("General", "menuFont"), ("General", "toolBarFont"), ("General", "smallestReadableFont"), ("General", "fixed"), ("WM", "activeFont")]
+DEFAUT_POLICE = {"font": "Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", "menuFont": "Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1",
+                 "toolBarFont": "Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", "smallestReadableFont": "Noto Sans,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1",
+                 "fixed": "Hack,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", "activeFont": "Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"}
+TEXTE = {"normal": 1.0, "grand": 1.25, "tres-grand": 1.5, "enorme": 2.0}
+CURSEUR = {"normal": 24, "grand": 36, "tres-grand": 48}               # tailles proposées par le réglage de curseur de Breeze
+DALTONISME = {"protanopie": 0, "deuteranopie": 1, "tritanopie": 2}    # ColorBlindnessCorrectionEffect::Mode (kwin, src/plugins/colorblindnesscorrection)
+FAMILLES = {"atkinson": "Atkinson Hyperlegible Next", "opendyslexic": "OpenDyslexic"}   # paquets Fedora atkinson-hyperlegible-next-fonts, opendyslexic-fonts
+REGLAGES = {"texte": list(TEXTE), "curseur": list(CURSEUR), "daltonisme": ["aucun"] + list(DALTONISME), "animations": ["normales", "reduites"],
+            "police": ["defaut"] + list(FAMILLES), "loupe": ["oui", "non"], "lecteur": ["oui", "non"]}
+QDBUS = ("qdbus-qt6", "qdbus6", "qdbus")
+
+class Echec(Exception):
+    def __init__(self, texte, code=3): super().__init__(texte); self.code = code
+
+# ---------- fichiers de réglages ----------
+def dossier_config(): return os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+def dossiers_systeme(): return [d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+def fichier_etat():
+    base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+    return os.path.join(base, "tippos", "confort.json")
+
+def lire_ini(chemin):
+    r, g = {}, None
+    try: lignes = open(chemin, encoding="utf-8").read().splitlines()
+    except OSError: return r
+    for l in lignes:
+        l = l.strip()
+        if l.startswith("[") and l.endswith("]"): g = l[1:-1]
+        elif g is not None and "=" in l and not l.startswith("#"):
+            k, v = l.split("=", 1); r[(g, re.sub(r"\[\$[a-z]+\]$", "", k.strip()))] = v
+    return r
+
+def valeur_utilisateur(fichier, groupe, cle):
+    """Valeur écrite par l'utilisateur, ou None si la clé n'existe pas dans son fichier."""
+    return lire_ini(os.path.join(dossier_config(), fichier)).get((groupe, cle))
+
+def valeur(fichier, groupe, cle, defaut=None):
+    """Valeur en vigueur : le fichier de l'utilisateur d'abord, puis ceux du système (même ordre que KDE)."""
+    for d in [dossier_config()] + dossiers_systeme():
+        v = lire_ini(os.path.join(d, fichier)).get((groupe, cle))
+        if v is not None: return v
+    return defaut
+
+# ---------- commandes ----------
+def lancer(cmd):
+    try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=30); return r.returncode, r.stdout
+    except (OSError, subprocess.SubprocessError): return 127, ""
+
+def qdbus(*args):
+    for q in QDBUS:
+        if shutil.which(q): return lancer([q, *args])[0] == 0
+    return False
+
+def signal(chemin, interface, *entiers):
+    lancer(["dbus-send", "--session", "--type=signal", chemin, interface, *[f"int32:{n}" for n in entiers]])
+
+def charger_etat():
+    try: e = json.load(open(fichier_etat(), encoding="utf-8"))
+    except (OSError, ValueError): e = {}
+    return e if isinstance(e, dict) and isinstance(e.get("cles"), dict) else {"cles": {}, "choix": {}}
+
+def sauver_etat(e):
+    chemin = fichier_etat(); os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    tmp = chemin + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f: json.dump(e, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, chemin)
+
+def ecrire(e, fichier, groupe, cle, v):
+    """Écrit une clé (v = None pour la supprimer) après avoir noté sa valeur d'origine, une seule fois."""
+    nom = f"{fichier}|{groupe}|{cle}"
+    if nom not in e["cles"]: e["cles"][nom] = valeur_utilisateur(fichier, groupe, cle); sauver_etat(e)
+    cmd = ["kwriteconfig6", "--file", fichier, "--group", groupe, "--key", cle, "--notify"]
+    code, _ = lancer(cmd + ["--delete", "x"] if v is None else cmd + [v])
+    if code != 0: raise Echec(f"kwriteconfig6 a échoué ({code}) pour {nom}")
+
+# ---------- lecture de l'état ----------
+def police_decoupee(v):
+    p = v.split(","); return p if len(p) > 1 else None
+
+def familles_installees():
+    code, sortie = lancer(["fc-list", ":", "family"])
+    noms = {n.strip().lower() for l in sortie.splitlines() for n in l.split(",")} if code == 0 else set()
+    return {k: f.lower() in noms for k, f in FAMILLES.items()}
+
+def orca_actif():
+    return lancer(["pgrep", "-f", r"/orca( |$)"])[0] == 0
+
+def effet_actif(cle, defaut):
+    v = valeur("kwinrc", "Plugins", cle)
+    return defaut if v is None else v.strip().lower() == "true"
+
+def police_voulue(base, texte, police):
+    """Une police telle qu'on l'écrit : d'après sa valeur de départ, avec la taille et la famille choisies."""
+    p = police_decoupee(base)
+    if p is None: return base
+    try: taille = float(p[1])
+    except ValueError: return base
+    taille = round(taille * TEXTE[texte] * 2) / 2
+    p[1] = str(int(taille)) if taille == int(taille) else str(taille)
+    if police != "defaut": p[0] = FAMILLES[police]
+    return ",".join(p)
+
+def choix_polices(e):
+    """(texte, police) enregistrés, ou (normal, defaut) si les polices ont été changées ailleurs depuis."""
+    c = e.get("choix", {}); texte, police = c.get("texte", "normal"), c.get("police", "defaut")
+    if texte not in TEXTE: texte = "normal"
+    if police not in FAMILLES: police = "defaut"
+    base = e.get("bases", {}).get("font")
+    if (texte, police) != ("normal", "defaut") and (base is None or valeur("kdeglobals", "General", "font") != police_voulue(base, texte, police)): return "normal", "defaut"
+    return texte, police
+
+def etat():
+    e = charger_etat(); texte, police = choix_polices(e)
+    taille = valeur("kcminputrc", "Mouse", "cursorSize", "24")
+    curseur = next((k for k, n in CURSEUR.items() if str(n) == taille.strip()), "normal" if taille.strip() == "24" else "autre")
+    dalto = "aucun"
+    if effet_actif("colorblindnesscorrectionEnabled", False):
+        mode = valeur("kwinrc", "Effect-colorblindnesscorrection", "Mode", "0").strip()
+        dalto = next((k for k, n in DALTONISME.items() if str(n) == mode), "autre")
+    try: facteur = float(valeur("kdeglobals", "KDE", "AnimationDurationFactor", "1"))
+    except ValueError: facteur = 1.0
+    dispo = bool(shutil.which("orca"))
+    return {"texte": texte, "curseur": curseur, "daltonisme": dalto, "animations": "reduites" if facteur < 0.5 else "normales", "police": police,
+            "polices": familles_installees(), "loupe": effet_actif("zoomEnabled", True),
+            "lecteur": {"disponible": dispo, "actif": dispo and orca_actif()}, "modifie": bool(e["cles"] or "lecteur_avant" in e)}
+
+# ---------- changements ----------
+def preciser_effets():
+    """Dit à KWin de relire sa configuration, puis charge ou décharge les deux effets selon ce qui est écrit."""
+    qdbus("org.kde.KWin", "/KWin", "reconfigure")
+    for nom, cle, defaut in (("colorblindnesscorrection", "colorblindnesscorrectionEnabled", False), ("zoom", "zoomEnabled", True)):
+        qdbus("org.kde.KWin", "/Effects", "loadEffect" if effet_actif(cle, defaut) else "unloadEffect", nom)
+
+def regler(nom, v):
+    if nom not in REGLAGES: raise Echec("réglage inconnu : " + nom, 2)
+    if v not in REGLAGES[nom]: raise Echec("valeur inconnue : " + v, 2)
+    e = charger_etat(); c = e.setdefault("choix", {})
+    if nom in ("texte", "police"):
+        texte, police = choix_polices(e)
+        if (c.get("texte", "normal"), c.get("police", "defaut")) != (texte, police):      # polices changées ailleurs : on repart de leur valeur d'aujourd'hui
+            for g, cle in POLICES: e["cles"].pop(f"kdeglobals|{g}|{cle}", None)
+            e["bases"] = {}
+        if nom == "police" and v != "defaut" and not familles_installees()[v]: raise Echec("police absente de ce système", 4)
+        texte, police = (v, police) if nom == "texte" else (texte, v)
+        bases = e.setdefault("bases", {})
+        for g, cle in POLICES: bases.setdefault(cle, valeur("kdeglobals", g, cle) or DEFAUT_POLICE[cle])
+        for g, cle in POLICES: ecrire(e, "kdeglobals", g, cle, police_voulue(bases[cle], texte, police))
+        signal("/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts")
+        c["texte"], c["police"] = texte, police
+    elif nom == "curseur":
+        ecrire(e, "kcminputrc", "Mouse", "cursorSize", str(CURSEUR[v]))
+        signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", 5, 0)
+    elif nom == "daltonisme":
+        if v == "aucun": ecrire(e, "kwinrc", "Plugins", "colorblindnesscorrectionEnabled", "false")
+        else:
+            ecrire(e, "kwinrc", "Effect-colorblindnesscorrection", "Mode", str(DALTONISME[v]))
+            ecrire(e, "kwinrc", "Plugins", "colorblindnesscorrectionEnabled", "true")
+        preciser_effets()
+    elif nom == "animations":
+        ecrire(e, "kdeglobals", "KDE", "AnimationDurationFactor", "1" if v == "normales" else "0")
+        signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", 3, 0)
+    elif nom == "loupe":
+        ecrire(e, "kwinrc", "Plugins", "zoomEnabled", "true" if v == "oui" else "false")
+        preciser_effets()
+    elif nom == "lecteur":
+        if not shutil.which("orca"): raise Echec("le lecteur d'écran n'est pas installé", 4)
+        if "lecteur_avant" not in e: e["lecteur_avant"] = orca_actif()
+        sauver_etat(e)
+        if v == "oui" and not orca_actif(): subprocess.Popen(["orca"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        elif v == "non": lancer(["orca", "--quit"])
+    sauver_etat(e)
+
+def defaut():
+    e = charger_etat(); erreurs = 0
+    for nomc, v in e["cles"].items():
+        fichier, groupe, cle = nomc.split("|")
+        cmd = ["kwriteconfig6", "--file", fichier, "--group", groupe, "--key", cle, "--notify"]
+        code, _ = lancer(cmd + ["--delete", "x"] if v is None else cmd + [v])
+        erreurs += code != 0
+    if erreurs: raise Echec("certaines valeurs d'origine n'ont pas pu être remises")
+    signal("/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts")
+    signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", 5, 0)
+    signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", 3, 0)
+    preciser_effets()
+    if e.get("lecteur_avant") is False and orca_actif(): lancer(["orca", "--quit"])
+    try: os.remove(fichier_etat())
+    except OSError: pass
+
+def principal(a):
+    try:
+        if a[:1] == ["etat"] and len(a) == 1: pass
+        elif a[:1] == ["regler"] and len(a) == 3: regler(a[1], a[2])
+        elif a[:1] == ["defaut"] and len(a) == 1: defaut()
+        else: raise Echec("usage : confort etat | regler <nom> <valeur> | defaut", 2)
+        print(json.dumps(etat(), ensure_ascii=False))
+        return 0
+    except Echec as x:
+        print(x, file=sys.stderr); return x.code
+
+if __name__ == "__main__": sys.exit(principal(sys.argv[1:]))

@@ -1,34 +1,10 @@
 name: Sonde confort (temporaire)
-on: { push: { branches: ['confort'], paths: ['.github/workflows/sonde-confort.yml'] }, workflow_dispatch: }
+on: { push: { branches: ['confort'], paths: ['.github/workflows/sonde-confort.yml','iso/tests/test_confort.py','system_files/usr/libexec/tippos/confort'] }, workflow_dispatch: }
 permissions: { contents: read }
 jobs:
   sonde:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Interroger l'image
-        run: |
-          cat > sonde.sh <<'SH'
-          ex() { echo "### $*"; "$@" 2>&1 | head -${N:-40}; }
-          echo "### rpm"; rpm -qa | grep -iE 'dyslex|atkinson|hyperleg|orca|onboard|maliit|keyboard|speech|espeak|piper|kwin|plasma-desktop|fcitx5-qt|qt6-qtbase-[0-9]|libinput' | sort
-          echo "### polices"; fc-list : family | grep -iE 'atkinson|dyslex|lexend|comic|inter$|^inter' | sort -u
-          echo "### bins"; for b in orca onboard qdbus qdbus6 qdbus-qt6 dbus-send gdbus busctl kwriteconfig6 kreadconfig6 spd-say speech-dispatcherd; do printf '%s=' $b; command -v $b || echo -; done
-          echo "### colorblind"; find / -xdev \( -iname '*colorblind*' -o -iname '*magnifier*' -o -iname '*kwin_zoom*' -o -iname '*kwin4_effect_zoom*' \) 2>/dev/null | head -30
-          echo "### zoom"; find / -xdev -path '*kwin*' -iname '*zoom*' 2>/dev/null | head
-          for f in $(find /usr/lib64 -iname '*colorblind*.so' -o -iname '*zoom*.so' 2>/dev/null | grep -i kwin); do echo "=== $f"; python3 - "$f" <<'PY'
-          import re,sys
-          d=open(sys.argv[1],'rb').read()
-          for m in re.findall(rb'[\x20-\x7e]{4,}',d):
-              s=m.decode()
-              if re.search(r'(?i)protan|deuter|tritan|intens|mode|shortcut|zoom|magnif|toggle|meta|Effect-|Enabled|mouse|focus|track',s) and len(s)<120: print(s)
-          PY
-          done | sort -u | head -150
-          echo "### kwriteconfig6"; kwriteconfig6 --help 2>&1 | head -30
-          echo "### global shortcuts zoom"; grep -rhiE 'zoom|magnif' /usr/share/kglobalaccel /usr/share/kwin 2>/dev/null | head
-          echo "### dnf"; dnf -q repoquery --info atkinson-hyperlegible-fonts opendyslexic-fonts atkinson-hyperlegible-next-fonts 2>&1 | grep -iE '^(Name|Version|Install Size|Download size|Size|Repo)|error|No match' | head -20
-          dnf -q repoquery --qf '%{name} %{installsize}' '*atkinson*' '*dyslex*' 'onboard' 'maliit-keyboard' 'plasma-keyboard' 2>&1 | head
-          echo "### orca dbus/ desktop"; ls /usr/share/applications | grep -iE 'orca|kbd|keyboard|onboard|magnif'; grep -E 'NoDisplay|Exec' /usr/share/applications/orca.desktop 2>/dev/null
-          echo "### cursors"; ls /usr/share/icons | head -30
-          echo "### kwin plugins"; ls /usr/lib64/qt6/plugins/kwin/effects/plugins 2>/dev/null | grep -iE 'zoom|color|mag|invert|track'; ls /usr/lib64/qt6/plugins/kwin/effects/configs 2>/dev/null | grep -iE 'zoom|color|mag'
-          SH
-          sudo docker run --rm -v "$PWD/sonde.sh:/sonde.sh:ro" ghcr.io/tippo-x/tippos-amd:latest bash /sonde.sh
+      - name: Tests
+        run: python3 -B iso/tests/test_confort.py && python3 -B iso/tests/test_versions.py
