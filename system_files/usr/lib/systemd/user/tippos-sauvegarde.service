@@ -1,0 +1,14 @@
+[Unit]
+Description=TippOS : sauvegarde automatique du dossier personnel (une fois par jour au plus, si le disque est branché)
+ConditionVirtualization=no
+
+[Service]
+Type=oneshot
+# Discret : la machine reste fluide pendant la copie
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+TimeoutStartSec=infinity
+# Laisse le temps au disque d'être monté après son branchement
+ExecStartPre=/usr/bin/sleep 10
+ExecStart=/usr/libexec/tippos/sauvegarde auto

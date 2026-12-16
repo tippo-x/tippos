@@ -1,0 +1,10 @@
+[Unit]
+Description=TippOS : vérifier chaque heure si la sauvegarde du jour est à faire
+
+[Timer]
+OnStartupSec=5min
+OnUnitActiveSec=1h
+Unit=tippos-sauvegarde.service
+
+[Install]
+WantedBy=timers.target

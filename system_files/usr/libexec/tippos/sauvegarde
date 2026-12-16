@@ -1,0 +1,633 @@
+#!/usr/bin/python3 -I
+"""Sauvegarde de TippOS, en simple utilisateur. Commandes fixes, réponses en JSON :
+  sauvegarde disques              disques externes branchés et montés (jamais un disque interne ni celui du système)
+  sauvegarde etat                 disque, dernière sauvegarde, réglages, exclusions
+  sauvegarde sauvegarder [--disque <montage>]   copie le dossier personnel (codes : 0 fait, 1 erreur, 3 pas de disque, 4 disque plein, 5 arrêtée, 6 déjà en cours)
+  sauvegarde avancement | arreter | auto
+  sauvegarde liste | parcourir <id> [<chemin>] | ouvrir <id> | restaurer <id> <chemin> [--vers <dossier> | --remplacer]
+  sauvegarde auto oui|non | groupe <id> oui|non | perso ajouter|retirer <chemin>
+
+Pourquoi rsync : il est déjà dans l'image, il sait reprendre une copie interrompue et ne recopie que ce qui a changé. restic et borg
+mettent les fichiers dans un dépôt que seul leur programme sait relire (et il faudrait les ajouter à l'image) ; ici, sur un disque où les
+liens durs marchent (ext4, btrfs, xfs, NTFS), chaque sauvegarde est un dossier daté COMPLET, lisible dans Fichiers sur n'importe quel
+ordinateur, et seules les différences prennent de la place (rsync --link-dest). Sur exFAT et FAT (pas de liens durs), le disque garde
+« courant » (la dernière copie) et « versions » (les anciennes versions des fichiers modifiés ou supprimés, rangées par date).
+
+Sécurité : on ne formate ni n'efface jamais un disque ; on n'écrit que dans le dossier « TippOS-Sauvegarde ». Une copie en cours vit dans
+« en-cours » et ne devient une sauvegarde (par un simple renommage) qu'une fois terminée : une copie interrompue ne remplace jamais une bonne."""
+import datetime as dt, fcntl, json, os, pty, re, shutil, signal, subprocess, sys, time
+
+DOSSIER = "TippOS-Sauvegarde"
+ID_RE = re.compile(r"^\d{4}-\d\d-\d\d_\d{6}$")
+FMT = "%Y-%m-%d_%H%M%S"
+MIN_LIBRE = 64 << 20
+JOURS_ALERTE = 14
+LISEZMOI = """TippOS : sauvegardes / Backups / バックアップ
+
+FR  Ne supprime rien ici à la main. Chaque dossier daté de « sauvegardes » est une copie complète de ton dossier personnel à cette date :
+    ouvre-le comme un dossier normal, sur n'importe quel ordinateur. (Disque exFAT/FAT : « courant » = la dernière copie, « versions » = les
+    anciennes versions des fichiers modifiés ou supprimés.) Cette copie n'est pas chiffrée.
+EN  Do not delete anything here by hand. Each dated folder in "sauvegardes" is a full copy of your home folder on that date: open it like any
+    folder, on any computer. (exFAT/FAT disk: "courant" = latest copy, "versions" = older versions of changed or deleted files.) Not encrypted.
+JA  ここのファイルは手作業で削除しないでください。「sauvegardes」の日付フォルダーは、その日のホームフォルダーの完全なコピーです。暗号化されていません。
+"""
+
+# Ce qu'on ne copie pas (retéléchargeable ou sans valeur). id -> motifs relatifs au dossier personnel. « + » = on garde malgré la règle qui suit.
+STEAM = [".local/share/Steam", ".var/app/com.valvesoftware.Steam/.local/share/Steam"]
+GROUPES = {
+    "caches": [".cache/", ".thumbnails/", ".var/app/*/cache/", ".npm/_cacache/", ".gradle/caches/", ".cargo/registry/"],
+    "corbeille": [".local/share/Trash/"],
+    # Steam : jeux et téléchargements, mais les parties sauvegardées dans les préfixes Wine (users/, ProgramData) restent copiées
+    "jeux": [f"{b}/steamapps/{d}/" for b in STEAM for d in ("common", "downloading", "shadercache", "temp", "workshop/content")]
+            + [f"{b}/steamapps/compatdata/*/pfx/drive_c/{d}/" for b in STEAM for d in ("windows", "Program Files", "Program Files (x86)")]
+            + ["+Games/Heroic/Prefixes/", "Games/Heroic/*/"],
+    "conteneurs": [".local/share/containers/", ".local/share/docker/", ".local/share/flatpak/", ".local/share/distrobox/"],
+}
+
+# ---------- chemins, configuration ----------
+def env(k, d=None): return os.environ.get(k) or d
+def home(): return os.path.expanduser("~")
+def source(): return (env("TIPPOS_SAUVEGARDE_SOURCE") or home()).rstrip("/") or "/"
+def xdg(var, defaut): return env(var) or os.path.join(home(), *defaut)
+def dossier_config(): return os.path.join(xdg("XDG_CONFIG_HOME", (".config",)), "tippos-sauvegarde")
+def dossier_etat(): return os.path.join(xdg("XDG_STATE_HOME", (".local", "state")), "tippos", "sauvegarde")
+def utilisateur():
+    try:
+        import pwd; return pwd.getpwuid(os.getuid()).pw_name
+    except Exception: return env("USER", "utilisateur")
+
+def lire_json(chemin, defaut):
+    try:
+        with open(chemin, encoding="utf-8") as f: return json.load(f)
+    except (OSError, ValueError): return defaut
+
+def ecrire_json(chemin, obj):
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    tmp = chemin + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f: json.dump(obj, f, ensure_ascii=False); f.flush(); os.fsync(f.fileno())
+    os.replace(tmp, chemin)
+
+def config(): return {"auto": True, "disque": "", "groupes_off": [], "perso": [], **lire_json(os.path.join(dossier_config(), "config.json"), {})}
+def ecrire_config(c): ecrire_json(os.path.join(dossier_config(), "config.json"), c)
+
+def cle():
+    try: mid = open("/etc/machine-id").read().strip()[:8]
+    except OSError: mid = "00000000"
+    return f"{utilisateur()}-{mid}"
+
+def base_cle(montage): return os.path.join(montage, DOSSIER, env("TIPPOS_SAUVEGARDE_CLE") or cle())
+
+# ---------- disques ----------
+def lire_montages(texte=None):
+    if texte is None:
+        with open("/proc/self/mountinfo", encoding="utf-8", errors="surrogateescape") as f: texte = f.read()
+    res = []
+    for ligne in texte.splitlines():
+        p = ligne.split(" ")
+        if "-" not in p[6:]: continue
+        i = p.index("-", 6)
+        if len(p) < i + 3: continue
+        des = lambda s: re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), s)
+        res.append({"point": des(p[4]), "options": p[5].split(","), "fs": p[i + 1], "source": des(p[i + 2])})
+    return res
+
+def racines():
+    u = utilisateur()
+    return [f"/run/media/{u}/", f"/media/{u}/", "/media/"]
+
+def est_externe(src, sys_root="/sys", _prof=0):
+    """Vrai si le périphérique est sur le bus USB ou amovible (un disque chiffré dm-N est externe si tous ses supports le sont)."""
+    nom = os.path.basename(os.path.realpath(src))
+    bloc = os.path.join(sys_root, "class", "block", nom)
+    if not os.path.exists(bloc): return False
+    reel = os.path.realpath(bloc)
+    if nom.startswith("dm-"):
+        try: esclaves = os.listdir(os.path.join(reel, "slaves"))
+        except OSError: return False
+        return bool(esclaves) and _prof < 3 and all(est_externe("/dev/" + e, sys_root, _prof + 1) for e in esclaves)
+    disque = os.path.dirname(reel) if os.path.exists(os.path.join(reel, "partition")) else reel
+    if any(re.fullmatch(r"usb\d+", s) for s in disque.split("/")): return True
+    try: return open(os.path.join(disque, "removable")).read().strip() == "1"
+    except OSError: return False
+
+def lister_disques(montages=None, sys_root="/sys", rac=None, systeme=None):
+    """Disques externes montés sous /run/media ou /media : [{nom, montage, format, libre, total, utilisable, raison}]."""
+    montages = lire_montages() if montages is None else montages
+    rac = racines() if rac is None else rac
+    if systeme is None:
+        systeme = set()
+        for c in ("/", source()):
+            try: systeme.add(os.stat(c).st_dev)
+            except OSError: pass
+    res = []
+    for m in montages:
+        pt = m["point"].rstrip("/") + "/"
+        ok = any(pt.startswith(r) and "/" not in pt[len(r):].rstrip("/") and pt != r for r in rac)
+        if not ok or not m["source"].startswith("/dev/") or not est_externe(m["source"], sys_root): continue
+        try: st = os.statvfs(m["point"]); dev = os.stat(m["point"]).st_dev
+        except OSError: continue
+        if dev in systeme: continue
+        raison = "lecture-seule" if "ro" in m["options"] else "plein" if st.f_bavail * st.f_frsize < MIN_LIBRE else ""
+        res.append({"nom": os.path.basename(m["point"].rstrip("/")), "montage": m["point"], "format": m["fs"], "libre": st.f_bavail * st.f_frsize,
+                    "total": st.f_blocks * st.f_frsize, "utilisable": raison == "", "raison": raison})
+    return res
+
+def disque_de_sauvegarde(disques, cfg):
+    """Le disque à utiliser : celui qui contient déjà nos sauvegardes, sinon celui qu'on a choisi."""
+    for d in disques:
+        if d["utilisable"] and os.path.isdir(base_cle(d["montage"])): return d
+    for d in disques:
+        if d["utilisable"] and cfg.get("disque") and d["nom"] == cfg["disque"]: return d
+    return None
+
+def sonder(dossier):
+    """Ce que le disque sait faire (liens durs, liens symboliques, droits, majuscules distinctes), en écrivant puis effaçant trois petits fichiers."""
+    faux = env("TIPPOS_SAUVEGARDE_SONDE")
+    if faux: return json.loads(faux)
+    d = os.path.join(dossier, ".sonde-%d" % os.getpid()); r = {"liens": False, "symboliques": False, "droits": False, "casse": False}
+    try:
+        os.makedirs(d, exist_ok=True); a = os.path.join(d, "a")
+        with open(a, "w") as f: f.write("x")
+        try: os.link(a, os.path.join(d, "b")); r["liens"] = os.stat(a).st_nlink == 2
+        except OSError: pass
+        try: os.symlink("a", os.path.join(d, "s")); r["symboliques"] = os.readlink(os.path.join(d, "s")) == "a"
+        except OSError: pass
+        try:
+            ok = True
+            for m in (0o640, 0o600): os.chmod(a, m); ok = ok and (os.stat(a).st_mode & 0o777) == m
+            r["droits"] = ok
+        except OSError: pass
+        r["casse"] = os.path.exists(os.path.join(d, "A"))
+    finally: shutil.rmtree(d, ignore_errors=True)
+    return r
+
+# ---------- exclusions ----------
+def echapper(p): return re.sub(r"([\\*?\[])", r"\\\1", p)
+
+def regles(cfg, source_dir):
+    """Règles rsync, dans l'ordre : exclusions choisies (groupes, puis dossiers à toi)."""
+    r = []
+    for g, motifs in GROUPES.items():
+        if g in cfg["groupes_off"]: continue
+        for m in motifs:
+            inc = m.startswith("+"); m = m.lstrip("+")
+            # les motifs fixes contiennent leurs propres jokers « * » voulus ; seul le reste est protégé
+            r.append(("+ " if inc else "- ") + "/" + m)
+    for p in cfg["perso"]: r.append("- /" + echapper(p.strip("/")))
+    return r
+
+def chemin_perso(p):
+    """Chemin donné par l'utilisateur -> chemin relatif au dossier personnel, ou None s'il ne convient pas."""
+    s = source()
+    if p.startswith("/"):
+        if not (p == s or p.startswith(s + "/")): return None
+        p = p[len(s):]
+    p = os.path.normpath(p.strip("/")) if p.strip("/") else ""
+    if p in ("", ".") or p.startswith("..") or "\n" in p or "\r" in p: return None
+    return p
+
+def collisions(src, regs):
+    """Sur un disque qui ne distingue pas A de a : fichiers dont le nom ne diffère que par la casse (le second n'est pas copié, et on le dit)."""
+    res = []; ignores = {r[3:].strip("/") for r in regs if r.startswith("- /") and not re.search(r"[*\\]", r)}
+    for r, ds, fs in os.walk(src):
+        ds[:] = [d for d in ds if os.path.relpath(os.path.join(r, d), src) not in ignores]
+        vus = {}
+        for n in sorted(ds + fs):
+            k = n.casefold()
+            if k in vus: res.append(os.path.relpath(os.path.join(r, n), src))
+            else: vus[k] = n
+    return res
+
+# ---------- sauvegardes existantes ----------
+def mode_de(base):
+    i = lire_json(os.path.join(base, "identite.json"), {})
+    if i.get("mode"): return i["mode"]
+    return "liens" if os.path.isdir(os.path.join(base, "sauvegardes")) else "versions" if os.path.isdir(os.path.join(base, "versions")) else ""
+
+def ids(base):
+    if mode_de(base) == "liens":
+        d = os.path.join(base, "sauvegardes")
+        return sorted(n for n in (os.listdir(d) if os.path.isdir(d) else []) if ID_RE.match(n) and os.path.isdir(os.path.join(d, n)))
+    d = os.path.join(base, "meta")
+    return sorted(n[:-5] for n in (os.listdir(d) if os.path.isdir(d) else []) if n.endswith(".json") and ID_RE.match(n[:-5]) and lire_json(os.path.join(d, n), {}).get("complet"))
+
+def date_de(i): return dt.datetime.strptime(i, FMT)
+
+def liste(base):
+    mode = mode_de(base); tous = ids(base); res = []
+    for i in tous:
+        m = lire_json(os.path.join(base, "meta", i + ".json"), {})
+        res.append({"id": i, "date": date_de(i).isoformat(), "fichiers": m.get("fichiers", -1), "octets": m.get("octets", -1), "reserves": len(m.get("reserves", [])),
+                    "ouvrable": mode == "liens" or i == tous[-1]})
+    return res
+
+def a_garder(liste_ids, maintenant):
+    """Les 3 dernières, la plus récente de chacune des 8 dernières semaines, la plus récente de chaque mois."""
+    gar = set(liste_ids[-3:]); sem = {}; mois = {}
+    for i in sorted(liste_ids):
+        d = date_de(i); y, w, _ = d.isocalendar()
+        if (maintenant - d).days <= 56: sem[(y, w)] = i
+        mois[(d.year, d.month)] = i
+    return gar | set(sem.values()) | set(mois.values())
+
+def _ecriture(chemin):
+    for r, ds, fs in os.walk(chemin):
+        try: os.chmod(r, os.stat(r).st_mode | 0o700)
+        except OSError: pass
+
+def _supprimer(chemin):
+    if not os.path.lexists(chemin): return
+    if os.path.islink(chemin) or not os.path.isdir(chemin): os.remove(chemin); return
+    _ecriture(chemin); tmp = chemin + ".suppression"
+    if os.path.lexists(tmp): _ecriture(tmp); shutil.rmtree(tmp, ignore_errors=True)
+    os.rename(chemin, tmp); shutil.rmtree(tmp, ignore_errors=True)
+
+def liberer(base, maintenant):
+    """Supprime UNE ancienne sauvegarde, la plus vieille de celles qu'on n'a pas à garder. Faux s'il n'y en a aucune."""
+    mode = mode_de(base); tous = ids(base); gar = a_garder(tous, maintenant)
+    for racine in (os.path.join(base, "sauvegardes"), os.path.join(base, "versions")):
+        if os.path.isdir(racine):
+            for n in os.listdir(racine):
+                if n.endswith(".suppression"): _ecriture(os.path.join(racine, n)); shutil.rmtree(os.path.join(racine, n), ignore_errors=True)    # reste d'une suppression interrompue
+    cand = []
+    for i in tous:                                     # sur un disque sans liens durs, on ne peut retirer que les plus anciennes
+        if i in gar:
+            if mode == "versions": break
+            continue
+        cand.append(i)
+    if not cand: return False
+    i = cand[0]
+    if mode == "liens": _supprimer(os.path.join(base, "sauvegardes", i))
+    else:
+        for n in (".json", ".liste"):
+            try: os.remove(os.path.join(base, "meta", i + n))
+            except OSError: pass
+        reste = ids(base); plus_vieux = reste[0] if reste else "9999"
+        v = os.path.join(base, "versions")
+        for n in sorted(os.listdir(v) if os.path.isdir(v) else []):
+            if n.split(".")[0] <= plus_vieux: _supprimer(os.path.join(v, n))
+    return True
+
+# ---------- la sauvegarde ----------
+def etat_avancement(**kw):
+    ecrire_json(os.path.join(dossier_etat(), "avancement.json"), {"pid": os.getpid(), "temps": time.time(), **kw})
+
+def _commande(src, dest, regs, sonde, mode, base, ident, discret, dernier):
+    c = ["rsync", "-rt" + ("l" if sonde["symboliques"] else "") + ("p" if sonde["droits"] else ""), "--delete", "--no-inc-recursive", "--info=progress2,stats2,name0", "--no-human-readable"]
+    c.append("--modify-window=2" if not sonde["liens"] or not sonde["droits"] else "--modify-window=-1")      # sinon un fichier réécrit dans la même seconde passerait pour inchangé
+    if mode == "liens":
+        c += ["--delete-excluded"] + (["--chmod=Fa-w"] if sonde["droits"] else []) + ([f"--link-dest={dernier}"] if dernier else [])
+    else:
+        c += ["--backup", "--backup-dir=" + os.path.join(base, "versions", ident + ".partiel")]
+    c += ["--filter=" + r for r in regs] + (env("TIPPOS_SAUVEGARDE_RSYNC_ARGS", "").split() if env("TIPPOS_SAUVEGARDE_RSYNC_ARGS") else []) + ["--", src + "/", dest + "/"]
+    if discret:
+        pre = (["nice", "-n", "19"] if shutil.which("nice") else []) + (["ionice", "-c3"] if shutil.which("ionice") else [])
+        c = pre + c
+    return c
+
+def _lire_sortie(fd, progression, arret):
+    reste = b""; texte = []; pct = -1
+    while True:
+        try: bloc = os.read(fd, 65536)
+        except OSError: bloc = b""      # fin de la sortie (EIO sur un pseudo-terminal)
+        if not bloc: break
+        reste += bloc
+        morceaux = re.split(rb"[\r\n]", reste); reste = morceaux.pop()
+        for m in morceaux:
+            ligne = m.decode("utf-8", "replace"); texte.append(ligne)
+            g = re.match(r"^\s*([\d,]+)B?\s+(\d{1,3})%\s", ligne)      # rsync 3.5.0 : « 360448  9% », 3.5.2 : « 360448B  9% »
+            if g:
+                pct = min(int(g.group(2)), 100); progression(pct, int(g.group(1).replace(",", "")))
+    return "\n".join(texte + [reste.decode("utf-8", "replace")])
+
+def _chiffre(texte, motif):
+    m = re.search(motif + r":\s*([\d,]+)", texte)
+    return int(m.group(1).replace(",", "")) if m else -1
+
+def _passe(montage, base, mode, sonde, ident, regs, progression, arret, discret):
+    src = source(); os.makedirs(os.path.join(base, "sauvegardes" if mode == "liens" else "versions"), exist_ok=True)
+    if mode == "liens":
+        dest = os.path.join(base, "sauvegardes", "en-cours"); ex = ids(base); dernier = os.path.join(base, "sauvegardes", ex[-1]) if ex else ""
+    else: dest = os.path.join(base, "courant"); dernier = ""
+    os.makedirs(dest, exist_ok=True)
+    cmd = _commande(src, dest, regs, sonde, mode, base, ident, discret, dernier)
+    err = open(os.path.join(dossier_etat(), "rsync.err"), "w+b")
+    maitre, esclave = pty.openpty()      # rsync ne donne son pourcentage en direct que sur un terminal
+    p = subprocess.Popen(cmd, stdout=esclave, stderr=err, stdin=subprocess.DEVNULL); os.close(esclave)
+    arret["proc"] = p
+    sortie = _lire_sortie(maitre, progression, arret); rc = p.wait(); arret["proc"] = None; os.close(maitre)
+    err.seek(0); erreurs = err.read().decode("utf-8", "replace"); err.close()
+    res = {"rc": rc, "fichiers": _chiffre(sortie, r"Number of files"), "octets": _chiffre(sortie, r"Total file size")}
+    res["reserves"] = [l for l in erreurs.splitlines() if l.startswith("rsync:") and "vanished" not in l][:50]
+    if arret["demande"] or rc in (20, -15, -2): res["statut"] = "arretee"
+    elif not os.path.isdir(base) and rc not in (0, 24): res["statut"] = "disque-absent"
+    elif re.search(r"No space left|Disk quota", erreurs): res["statut"] = "plein"
+    elif rc in (0, 24): res["statut"] = "ok"
+    elif rc == 23 and res["reserves"]: res["statut"] = "ok"
+    else: res["statut"] = "erreur"; res["detail"] = erreurs[-300:]
+    return res, dest
+
+def _finir(base, mode, sonde, ident, dest, res):
+    """Ne devient une sauvegarde qu'ici, d'un coup (renommage) : tout ce qui précède n'a touché à aucune sauvegarde terminée."""
+    if mode == "liens":
+        if sonde["droits"]:
+            for r, ds, fs in os.walk(dest): os.chmod(r, os.stat(r).st_mode & ~0o222)
+        os.rename(dest, os.path.join(base, "sauvegardes", ident))
+    else:
+        manifeste = []
+        for r, ds, fs in os.walk(dest):
+            rel = os.path.relpath(r, dest)
+            if not ds and not fs and rel != ".": manifeste.append(os.fsencode(rel) + b"/")
+            manifeste += [os.fsencode(os.path.normpath(os.path.join(rel, f))) for f in fs]
+        os.makedirs(os.path.join(base, "meta"), exist_ok=True)
+        with open(os.path.join(base, "meta", ident + ".liste"), "wb") as f: f.write(b"\0".join(manifeste)); f.flush(); os.fsync(f.fileno())
+        p = os.path.join(base, "versions", ident + ".partiel")
+        if os.path.isdir(p): os.rename(p, os.path.join(base, "versions", ident))
+    ecrire_json(os.path.join(base, "meta", ident + ".json"), {"complet": True, "fichiers": res["fichiers"], "octets": res["octets"], "reserves": res["reserves"], "mode": mode})
+
+def sauvegarder_vers(montage, maintenant=None, progression=None, discret=False):
+    """Sauvegarde le dossier personnel vers <montage>/TippOS-Sauvegarde/... Renvoie {statut, id, mode, fichiers, octets, reserves}.
+    statut : ok | arretee | plein | disque-absent | erreur."""
+    maintenant = maintenant or dt.datetime.now(); src = source()
+    if not os.path.isdir(montage): return {"statut": "disque-absent"}
+    if os.path.realpath(montage) == os.path.realpath(src) or os.path.realpath(montage).startswith(os.path.realpath(src) + "/"): return {"statut": "erreur", "detail": "cible-dans-source"}
+    base = base_cle(montage); os.makedirs(dossier_etat(), exist_ok=True)
+    arret = {"demande": False, "proc": None}
+    def sur_signal(n, f):
+        arret["demande"] = True
+        if arret["proc"] and arret["proc"].poll() is None: arret["proc"].terminate()
+    for s in (signal.SIGTERM, signal.SIGINT):
+        try: signal.signal(s, sur_signal)
+        except ValueError: pass
+    try:
+        os.makedirs(base, exist_ok=True)
+        with open(os.path.join(montage, DOSSIER, "LISEZMOI.txt"), "w", encoding="utf-8") as f: f.write(LISEZMOI)
+        sonde = sonder(base)
+        ident = lire_json(os.path.join(base, "identite.json"), {})
+        mode = ident.get("mode") or ("liens" if sonde["liens"] else "versions")
+        if mode == "liens" and not sonde["liens"]: return {"statut": "erreur", "detail": "liens-durs-perdus"}
+        if not ident: ecrire_json(os.path.join(base, "identite.json"), {"mode": mode, "utilisateur": utilisateur(), "cree": maintenant.isoformat(timespec="seconds")})
+        st = os.statvfs(base)
+        if st.f_bavail * st.f_frsize < min(MIN_LIBRE, st.f_blocks * st.f_frsize // 50) and not liberer(base, maintenant): return {"statut": "plein", "mode": mode}
+    except OSError as e:
+        return {"statut": "plein" if e.errno in (28, 122) else "disque-absent" if not os.path.isdir(montage) else "erreur", "detail": str(e)}
+    ident_id = maintenant.strftime(FMT)
+    while ident_id in ids(base): ident_id = (date_de(ident_id) + dt.timedelta(seconds=1)).strftime(FMT)
+    regs = regles(config(), src)
+    manquants = collisions(src, regs) if sonde["casse"] else []
+    regs += ["- /" + echapper(c) for c in manquants]
+    cb = progression or (lambda pct, octets: etat_avancement(phase="copie", pct=pct, octets=octets))
+    essais = 0
+    while True:
+        etat_avancement(phase="copie", pct=-1, octets=0)
+        try: res, dest = _passe(montage, base, mode, sonde, ident_id, regs, cb, arret, discret)
+        except OSError as e: return {"statut": "disque-absent" if not os.path.isdir(montage) else "erreur", "detail": str(e), "mode": mode}
+        if res["statut"] == "plein" and essais < 200 and liberer(base, maintenant): essais += 1; continue    # la place manque : on retire UNE vieille copie non gardée, puis on reprend
+        break
+    res["mode"] = mode
+    if res["statut"] == "ok":
+        res["reserves"] += ["non copié (nom en double sur ce disque) : " + c for c in manquants]
+        try: _finir(base, mode, sonde, ident_id, dest, res); res["id"] = ident_id
+        except OSError as e: res["statut"] = "plein" if e.errno in (28, 122) else "erreur"; res["detail"] = str(e)
+    return res
+
+# ---------- retrouver ----------
+def rel_sur(rel):
+    rel = os.path.normpath(rel.strip("/")) if rel.strip("/") else ""
+    if rel == ".": rel = ""
+    if rel.startswith("..") or "\0" in rel: raise ValueError("chemin")
+    return rel
+
+def manifeste(base, i):
+    try:
+        with open(os.path.join(base, "meta", i + ".liste"), "rb") as f: return [os.fsdecode(x) for x in f.read().split(b"\0") if x]
+    except OSError: return []
+
+def source_version(base, i, rel):
+    """Disque sans liens durs : le fichier tel qu'il était à la sauvegarde i = la plus ancienne version rangée après elle, sinon la copie courante."""
+    v = os.path.join(base, "versions")
+    for n in sorted(os.listdir(v) if os.path.isdir(v) else []):
+        if n.split(".")[0] > i and os.path.lexists(os.path.join(v, n, rel)): return os.path.join(v, n, rel)
+    return os.path.join(base, "courant", rel)
+
+def parcourir(base, i, rel):
+    rel = rel_sur(rel); res = []
+    if mode_de(base) == "liens":
+        d = os.path.join(base, "sauvegardes", i, rel)
+        for e in os.scandir(d):
+            st = e.stat(follow_symlinks=False)
+            res.append({"nom": e.name, "type": "dossier" if e.is_dir(follow_symlinks=False) else "lien" if e.is_symlink() else "fichier", "taille": st.st_size})
+    else:
+        pre = rel + "/" if rel else ""; vus = {}
+        for m in manifeste(base, i):
+            if not m.startswith(pre) or m == pre: continue
+            suite = m[len(pre):].rstrip("/")
+            if not suite: continue
+            nom = suite.split("/")[0]
+            if "/" in suite or m.endswith("/"): vus[nom] = ("dossier", 0)
+            else:
+                try: t = os.stat(source_version(base, i, m)).st_size
+                except OSError: t = 0
+                vus.setdefault(nom, ("fichier", t))
+        res = [{"nom": n, "type": t, "taille": s} for n, (t, s) in vus.items()]
+    return sorted(res, key=lambda e: (e["type"] != "dossier", e["nom"].casefold()))
+
+def _copier(src, dst):
+    if os.path.islink(src): os.symlink(os.readlink(src), dst); return
+    shutil.copyfile(src, dst)
+    try: shutil.copystat(src, dst)
+    except OSError: pass
+    try: os.chmod(dst, (os.stat(dst).st_mode | 0o200) & 0o7777)
+    except OSError: pass
+
+def _copier_arbre(src, dst):
+    if os.path.islink(src) or not os.path.isdir(src): _copier(src, dst); return
+    os.mkdir(dst)
+    for e in sorted(os.scandir(src), key=lambda e: e.name): _copier_arbre(e.path, os.path.join(dst, e.name))
+    try: shutil.copystat(src, dst); os.chmod(dst, os.stat(dst).st_mode | 0o700)
+    except OSError: pass
+
+def _copier_version(base, i, rel, dst):
+    pre = rel + "/"; tout = manifeste(base, i)
+    if rel in tout: _copier(source_version(base, i, rel), dst); return
+    os.mkdir(dst)
+    for m in tout:
+        if not m.startswith(pre): continue
+        cible = os.path.join(dst, m[len(pre):].rstrip("/"))
+        if m.endswith("/"): os.makedirs(cible, exist_ok=True)
+        else: os.makedirs(os.path.dirname(cible), exist_ok=True); _copier(source_version(base, i, m), cible)
+
+def nom_libre(dossier, nom, etiquette, est_dossier=False):
+    stem, ext = (nom, "") if est_dossier else os.path.splitext(nom)
+    n = 0
+    while True:
+        c = os.path.join(dossier, f"{stem} ({etiquette}{'' if n == 0 else ' ' + str(n + 1)}){ext}")
+        if not os.path.lexists(c): return c
+        n += 1
+
+def restaurer(base, i, rel, vers=None, remplacer=False):
+    """Copie un fichier ou un dossier d'une sauvegarde. Par défaut à côté de l'original, avec la date dans le nom. N'écrase JAMAIS rien :
+    avec `remplacer`, l'existant est d'abord mis de côté sous un autre nom (pas supprimé)."""
+    rel = rel_sur(rel)
+    if not rel or not ID_RE.match(i): raise ValueError("chemin")
+    etiq = "restauré " + date_de(i).strftime("%Y-%m-%d"); nom = os.path.basename(rel); liens = mode_de(base) == "liens"
+    if liens:
+        s = os.path.join(base, "sauvegardes", i, rel)
+        if not os.path.lexists(s): raise FileNotFoundError(rel)
+        est_dir = os.path.isdir(s) and not os.path.islink(s)
+    else:
+        tout = manifeste(base, i); est_dir = rel not in tout
+        if est_dir and not any(m.startswith(rel + "/") for m in tout): raise FileNotFoundError(rel)
+    if vers: parent = vers; os.makedirs(parent, exist_ok=True); final = nom_libre(parent, nom, etiq, est_dir)
+    else:
+        parent = os.path.join(source(), os.path.dirname(rel)); os.makedirs(parent, exist_ok=True)
+        final = os.path.join(parent, nom)
+        if os.path.lexists(final):
+            if remplacer: os.rename(final, nom_libre(parent, nom, "avant restauration " + dt.datetime.now().strftime("%Y-%m-%d %H%M%S"), est_dir))
+            else: final = nom_libre(parent, nom, etiq, est_dir)
+    tmp = os.path.join(parent, ".tippos-restauration-%d" % os.getpid())
+    if os.path.lexists(tmp): _supprimer(tmp)
+    try:
+        if liens: _copier_arbre(s, tmp)
+        else: _copier_version(base, i, rel, tmp)
+        if os.path.lexists(final): final = nom_libre(parent, nom, etiq, est_dir)
+        os.rename(tmp, final)
+    except BaseException:
+        _supprimer(tmp); raise
+    return final
+
+# ---------- notifications, commandes ----------
+T = {"fr": ("Sauvegarde : un souci", "La sauvegarde n'a pas pu se terminer. Ta dernière bonne sauvegarde est intacte.", "Disque de sauvegarde plein",
+            "Il n'y a plus de place pour une nouvelle sauvegarde. Libère de la place ou utilise un disque plus grand.", "Disque débranché",
+            "Le disque a été débranché pendant la sauvegarde. Rebranche-le : elle reprendra.", "Pense à ta sauvegarde", "Ta dernière sauvegarde date de %d jours. Branche ton disque de sauvegarde.",
+            "Pense à ta sauvegarde", "Tu n'as encore jamais sauvegardé. Branche ton disque de sauvegarde."),
+     "ja": ("バックアップに問題があります", "バックアップを完了できませんでした。前回の正常なバックアップは無事です。", "バックアップ用ディスクがいっぱいです",
+            "新しいバックアップの空き容量がありません。空きを作るか、大きなディスクを使ってください。", "ディスクが外されました", "バックアップ中にディスクが外されました。もう一度接続すると再開します。",
+            "バックアップのお知らせ", "前回のバックアップは%d日前です。バックアップ用ディスクを接続してください。", "バックアップのお知らせ", "まだバックアップをしていません。バックアップ用ディスクを接続してください。"),
+     "en": ("Backup problem", "The backup could not finish. Your last good backup is untouched.", "Backup disk full",
+            "There is no room left for a new backup. Free some space or use a bigger disk.", "Disk unplugged",
+            "The disk was unplugged during the backup. Plug it back in and it will resume.", "Time for a backup", "Your last backup is %d days old. Plug in your backup disk.",
+            "Time for a backup", "You have never made a backup. Plug in your backup disk.")}
+
+def notifier(titre, texte):
+    try: subprocess.run(["notify-send", "-a", "TippOS", "-i", "drive-harddisk", titre, texte], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError): pass
+
+def dire(o): print(json.dumps(o, ensure_ascii=True))
+
+def dernier(): return lire_json(os.path.join(dossier_etat(), "dernier.json"), {})
+
+def memoriser(res, maintenant):
+    d = dernier()
+    if res["statut"] == "ok": d.update({"id": res.get("id"), "succes": maintenant.isoformat(timespec="seconds")})
+    if res["statut"] in ("ok", "plein", "erreur"): d["tentative"] = maintenant.date().isoformat()
+    d["statut"] = res["statut"]; d["reserves"] = len(res.get("reserves", [])); ecrire_json(os.path.join(dossier_etat(), "dernier.json"), d)
+
+def jours_depuis(iso, maintenant=None):
+    try: return ((maintenant or dt.datetime.now()) - dt.datetime.fromisoformat(iso)).days
+    except (TypeError, ValueError): return None
+
+def verrou():
+    os.makedirs(dossier_etat(), exist_ok=True)
+    f = open(os.path.join(dossier_etat(), "verrou"), "w")
+    try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: return None
+    return f
+
+CODES = {"ok": 0, "erreur": 1, "disque-absent": 3, "plein": 4, "arretee": 5}
+
+def choisir(args, cfg):
+    test = env("TIPPOS_SAUVEGARDE_TEST") == "1"
+    if "--disque" in args:
+        m = args[args.index("--disque") + 1].rstrip("/") or "/"
+        if test: return {"nom": os.path.basename(m), "montage": m}
+        for d in lister_disques():
+            if d["utilisable"] and d["montage"].rstrip("/") == m: return d
+        return None
+    return disque_de_sauvegarde(lister_disques(), cfg)
+
+def cmd_sauvegarder(args, auto=False):
+    cfg = config(); d = choisir(args, cfg)
+    if not d: dire({"statut": "disque-absent"}); return 3
+    v = verrou()
+    if not v: dire({"statut": "deja-en-cours"}); return 6
+    if cfg.get("disque") != d["nom"] and not env("TIPPOS_SAUVEGARDE_TEST"): cfg["disque"] = d["nom"]; ecrire_config(cfg)
+    now = dt.datetime.fromisoformat(env("TIPPOS_SAUVEGARDE_HORLOGE")) if env("TIPPOS_SAUVEGARDE_HORLOGE") else dt.datetime.now()      # l'horloge ne se règle que pour les essais
+    res = sauvegarder_vers(d["montage"], now, discret=auto)
+    memoriser(res, now); etat_avancement(phase="fini", statut=res["statut"], pct=100 if res["statut"] == "ok" else -1)
+    res.pop("rc", None); dire(res)
+    if auto and res["statut"] in ("plein", "erreur", "disque-absent"):
+        t = T.get((env("LANG", "en"))[:2], T["en"]); n = {"plein": 2, "disque-absent": 4}.get(res["statut"], 0)
+        notifier(t[n], t[n + 1])
+    return CODES.get(res["statut"], 1)
+
+def cmd_auto():
+    cfg = config(); d0 = dernier()
+    if not cfg["auto"] or not (cfg["disque"] or d0): return 0
+    maintenant = dt.datetime.now(); t = T.get((env("LANG", "en"))[:2], T["en"])
+    d = disque_de_sauvegarde(lister_disques(), cfg)
+    if not d:
+        age = jours_depuis(d0.get("succes"), maintenant)
+        if (age is None or age >= JOURS_ALERTE) and d0.get("rappel") != maintenant.date().isoformat():
+            d0["rappel"] = maintenant.date().isoformat(); ecrire_json(os.path.join(dossier_etat(), "dernier.json"), d0)
+            notifier(t[6], t[7] % age if age is not None else t[9])
+        return 0
+    if d0.get("tentative") == maintenant.date().isoformat(): return 0       # une fois par jour au plus
+    cmd_sauvegarder(["--disque", d["montage"]], auto=True); return 0
+
+def cmd_etat():
+    cfg = config(); d = disque_de_sauvegarde(lister_disques(), cfg); dn = dernier()
+    info = None
+    if d:
+        b = base_cle(d["montage"]); info = {**d, "mode": mode_de(b), "sauvegardes": len(ids(b)) if os.path.isdir(b) else 0}
+    dire({"disque": info, "dernier": {"id": dn.get("id"), "succes": dn.get("succes"), "jours": jours_depuis(dn.get("succes")), "statut": dn.get("statut", ""), "reserves": dn.get("reserves", 0)},
+          "auto": cfg["auto"], "groupes": [{"id": g, "actif": g not in cfg["groupes_off"], "motifs": [m.lstrip("+") for m in ms if not m.startswith("+")]} for g, ms in GROUPES.items()],
+          "perso": cfg["perso"], "utilisateur": utilisateur()})
+
+def base_active():
+    d = disque_de_sauvegarde(lister_disques(), config())
+    return base_cle(d["montage"]) if d else None
+
+def cmd_avancement():
+    a = lire_json(os.path.join(dossier_etat(), "avancement.json"), {})
+    vivant = False
+    try: os.kill(a.get("pid", 0), 0); vivant = a.get("pid", 0) > 0
+    except OSError: pass
+    dire({"phase": a.get("phase", "inactif") if vivant or a.get("phase") == "fini" else "inactif", "pct": a.get("pct", -1), "octets": a.get("octets", 0), "statut": a.get("statut", "")})
+
+def main(argv):
+    if not argv: print(__doc__); return 2
+    c, a = argv[0], argv[1:]
+    try:
+        if c == "disques": dire(lister_disques())
+        elif c == "etat": cmd_etat()
+        elif c == "sauvegarder": return cmd_sauvegarder(a)
+        elif c == "auto" and not a: return cmd_auto()
+        elif c == "auto": cfg = config(); cfg["auto"] = a[0] == "oui"; ecrire_config(cfg); dire({"auto": cfg["auto"]})
+        elif c == "avancement": cmd_avancement()
+        elif c == "arreter":
+            a = lire_json(os.path.join(dossier_etat(), "avancement.json"), {})
+            try: os.kill(a["pid"], signal.SIGTERM); dire({"arret": True})
+            except (OSError, KeyError): dire({"arret": False})
+        elif c == "groupe" and a[0] in GROUPES:
+            cfg = config(); off = [g for g in cfg["groupes_off"] if g != a[0]] + ([] if a[1] == "oui" else [a[0]]); cfg["groupes_off"] = off; ecrire_config(cfg); dire({"ok": True})
+        elif c == "perso" and a[0] in ("ajouter", "retirer"):
+            cfg = config(); p = chemin_perso(a[1]) if a[0] == "ajouter" else a[1]
+            if p is None: dire({"ok": False}); return 1
+            cfg["perso"] = [x for x in cfg["perso"] if x != p] + ([p] if a[0] == "ajouter" else []); ecrire_config(cfg); dire({"ok": True, "chemin": p})
+        elif c in ("liste", "parcourir", "ouvrir", "restaurer"):
+            b = base_active()
+            if not b: dire({"erreur": "disque-absent"}); return 3
+            if c == "liste": dire(liste(b))
+            elif not ID_RE.match(a[0]): return 1
+            elif c == "parcourir": dire(parcourir(b, a[0], a[1] if len(a) > 1 else ""))
+            elif c == "ouvrir":
+                p = os.path.join(b, "sauvegardes", a[0]) if mode_de(b) == "liens" else os.path.join(b, "courant")
+                subprocess.Popen(["xdg-open", p], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); dire({"ok": True})
+            else: dire({"chemin": restaurer(b, a[0], a[1], a[a.index("--vers") + 1] if "--vers" in a else None, "--remplacer" in a)})
+        else: print(__doc__); return 2
+    except (OSError, ValueError, IndexError, KeyError) as e:
+        dire({"erreur": type(e).__name__, "detail": str(e)}); return 1
+    return 0
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))
