@@ -49,8 +49,8 @@ jobs:
           export WAYLAND_DISPLAY=essai QT_QPA_PLATFORM=wayland
           konsole >/tmp/k.log 2>&1 &
           sleep 10
-          echo "== kwin.log"; grep -E "SONDE|qml|rror" /tmp/kwin.log | cut -c1-3000 | head -40; tail -5 /tmp/kwin.log
+          echo "== kwin.log"; ls -la $XDG_RUNTIME_DIR; ps aux | grep -E "kwin|konsole" | head; wc -c /tmp/kwin.log /tmp/k.log; grep -E "SONDE|qml|rror" /tmp/kwin.log | cut -c1-3000 | head -40; tail -8 /tmp/kwin.log
           echo "== k.log"; tail -5 /tmp/k.log
           kill %1 || true
           G
-          timeout 60 dbus-run-session -- sh /tmp/go.sh 2>&1 || echo "code $?"
+          echo XDG=$XDG_RUNTIME_DIR; timeout 60 dbus-run-session -- sh /tmp/go.sh 2>&1 || echo "code $?"
