@@ -181,8 +181,10 @@ systemctl set-default graphical.target
 mkdir -p /etc/tippos; echo '{c['disposition']}:{c.get('variante', '')}' > /etc/tippos/clavier
 # Les mises à jour devront porter la signature TippOS
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry {image}
+# Pas de menu noir à chaque démarrage : Échap (ou Maj) au tout début le fait apparaître, pour revenir à la version d'avant.
 # Secure Boot réactivé plus tard : le noyau serait refusé. Le menu de démarrage rouvre alors les réglages du PC, jamais d'écran d'enregistrement de clé
 [ -d /boot/efi/EFI ] && cat > /boot/grub2/custom.cfg <<'FIN'
+if [ -z "${{menu_show_once_timeout}}" ]; then set timeout_style=hidden; set timeout=1; fi
 menuentry 'TippOS' --id tippos-reglages {{
   clear
   echo 'Secure Boot est active : TippOS ne peut pas demarrer. Desactive-le, les reglages du PC vont s ouvrir.'

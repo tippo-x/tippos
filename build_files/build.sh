@@ -84,6 +84,11 @@ for f in cardwire-gui firewall-config gkbd-keyboard-display gnome-disk-image-mou
 done
 
 ### 3. RÉGLAGES #############################################################
+# Premier démarrage : le message de Bazzite, dans la langue de l'utilisateur
+H=/usr/libexec/bazzite-hardware-setup
+if grep -q 'Preparing System - Please wait, this may take a while' $H; then
+  sed -i 's|--text="Preparing System - Please wait, this may take a while"|--text="$(grep -q "^LANG=.\\?fr" /etc/locale.conf 2>/dev/null \&\& echo "TippOS prépare ton matériel. Cela n'"'"'arrive qu'"'"'une fois." \|\| echo "TippOS is getting your hardware ready. This only happens once.")"|' $H; bash -n $H; grep -n 'getting your hardware' $H | cut -c1-220
+else echo "::warning title=TippOS::Message du premier démarrage introuvable"; fi
 cp -rf --no-preserve=mode,ownership /ctx/system_files/. /
 (cd /ctx/system_files && find . -type f -print0) | (cd / && xargs -0 chmod 0644)
 chmod 0755 /usr/bin/tippos-* /usr/libexec/tippos/*
@@ -99,7 +104,7 @@ if [ ! -f /usr/lib64/qt6/plugins/styles/darkly6.so ]; then
   sed -i 's/org.kde.darkly/org.kde.breeze/; s/theme=Darkly/theme=Breeze/' /etc/xdg/kwinrc /usr/share/plasma/look-and-feel/org.tippos.*/contents/defaults
 fi
 
-# Double-clic sur un programme Windows → Faugus (Proton), comme sous Windows
+# Applis par défaut : programme Windows → Faugus (Proton), pages web → Chrome
 python3 - <<'PY'
 p = "/etc/xdg/mimeapps.list"
 try: lignes = open(p).read().splitlines()
@@ -108,7 +113,9 @@ if "[Default Applications]" not in lignes: lignes.append("[Default Applications]
 i = lignes.index("[Default Applications]") + 1
 types = ["application/x-ms-dos-executable", "application/vnd.microsoft.portable-executable", "application/x-msdownload", "application/x-msi", "application/x-ms-shortcut", "application/x-bat"]
 lignes = [l for l in lignes if not any(l.startswith(t + "=") for t in types)]
-lignes[i:i] = [t + "=io.github.Faugus.faugus-launcher.desktop" for t in types]
+web = ["x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml"]          # Chrome s'il est là, sinon Firefox
+lignes = [l for l in lignes if not any(l.startswith(t + "=") for t in web)]
+lignes[i:i] = [t + "=io.github.Faugus.faugus-launcher.desktop" for t in types] + [t + "=com.google.Chrome.desktop;org.mozilla.firefox.desktop;" for t in web]
 open(p, "w").write("\n".join(lignes) + "\n")
 PY
 

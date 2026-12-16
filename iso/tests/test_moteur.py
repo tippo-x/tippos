@@ -25,7 +25,7 @@ assert m.identifiant_valide("tippo") and not any(map(m.identifiant_valide, ["roo
 # Recette : un seul disque, désigné par son identifiant fixe ; aucun secret en clair ; pas d'injection par le nom
 c = dict(locale="fr_FR.UTF-8", disposition="jp", variante="", seconde="", fuseau="Asia/Tokyo", disque=l[0], nom='Tip"po\nreboot', identifiant="tippo", empreinte="$6$a$b", image="tippos")
 k = m.recette(c); lignes = k.splitlines()
-assert "ignoredisk --only-use=disk/by-id/nvme-nvme1n1" in lignes and not any(x in k for x in ("nvme0n1", "sda")); assert lignes.count("reboot") == 1 and "xconfig --startxonboot" in lignes and "set fallback=tippos-reglages" in lignes and not any(x in k for x in ("mokutil", "mmx64", "MOK")) and "{{" not in k and "echo 'jp:' > /etc/tippos/clavier" in k; assert 'gecos="Tip po reboot"' in k
+assert "ignoredisk --only-use=disk/by-id/nvme-nvme1n1" in lignes and not any(x in k for x in ("nvme0n1", "sda")); assert lignes.count("reboot") == 1 and "xconfig --startxonboot" in lignes and "set fallback=tippos-reglages" in lignes and any(x.endswith("set timeout_style=hidden; set timeout=1; fi") for x in lignes) and not any(x in k for x in ("mokutil", "mmx64", "MOK")) and "{{" not in k and "echo 'jp:' > /etc/tippos/clavier" in k; assert 'gecos="Tip po reboot"' in k
 assert "timezone Asia/Tokyo --utc" in lignes and "timezone Asia/Tokyo" in m.recette({**c, "windows_a_cote": True}).splitlines()
 assert "keyboard --xlayouts='fr (oss)'" in m.recette({**c, "disposition": "fr", "variante": "oss"}); assert m.clavier_ks("us", "", "ru") == "keyboard --xlayouts=us,ru --switch=grp:alt_shift_toggle"
 for mauvais in ({"identifiant": "root"}, {"fuseau": "x; rm"}, {"image": "a b"}, {"locale": "fr"}, {"disque": {**l[0], "lien": "a b"}}):
