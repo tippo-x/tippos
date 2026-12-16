@@ -362,7 +362,7 @@ def gpu_sysfs():
         v = lire(d + "/device/vendor").strip()[2:]
         try: p = os.path.basename(os.readlink(d + "/device/driver"))
         except OSError: p = None
-        res.append({"nom": VENDEURS.get(v, ""), "pilote": p, "famille": FAMILLES.get(p or "", "autre"), "id": v, "virtuel": v in ("1af4", "1b36", "1234", "15ad", "80ee", "1414")})
+        res.append({"nom": {"1414": "Microsoft Hyper-V", "1af4": "Virtio GPU", "1b36": "QXL", "1234": "QEMU VGA", "15ad": "VMware SVGA", "80ee": "VirtualBox"}.get(v) or VENDEURS.get(v, ""), "pilote": p, "famille": FAMILLES.get(p or "", "autre"), "id": v, "virtuel": v in ("1af4", "1b36", "1234", "15ad", "80ee", "1414")})
     return res
 
 def cartes():
