@@ -1,0 +1,11 @@
+[Unit]
+Description=TippOS : meilleure fréquence pour les nouveaux écrans
+After=plasma-core.target
+PartOf=graphical-session.target
+
+[Install]
+WantedBy=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/tippos/affichage

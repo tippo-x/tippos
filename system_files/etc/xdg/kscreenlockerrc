@@ -1,0 +1,10 @@
+[Daemon]
+Timeout=15
+LockGrace=5
+
+[Greeter]
+WallpaperPlugin=org.kde.image
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/wallpapers/TippOS/
+PreviewImage=file:///usr/share/wallpapers/TippOS/

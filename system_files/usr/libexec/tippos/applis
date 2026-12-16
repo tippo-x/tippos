@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+# Au premier démarrage : installer la petite sélection TippOS et retirer celles que Bazzite avait mises d'office.
+# Ne tourne qu'une fois par version de la sélection ; ce que l'utilisateur installe ou retire ensuite lui appartient.
+VERSION=1
+TEMOIN=/var/lib/tippos/applis; mkdir -p /var/lib/tippos
+[ "$(cat $TEMOIN 2>/dev/null)" = "$VERSION" ] && exit 0
+flatpak remote-add --if-not-exists --system flathub /etc/flatpak/remotes.d/flathub.flatpakrepo || exit 1
+if [ ! -e $TEMOIN ]; then
+  for a in com.ranfdev.DistroShelf com.github.tchx84.Flatseal io.github.flattool.Warehouse net.davidotek.pupgui2 org.kde.filelight org.freedesktop.Platform.VulkanLayer.OBSVkCapture com.obsproject.Studio.Plugin.OBSVkCapture com.obsproject.Studio.Plugin.Gstreamer com.obsproject.Studio.Plugin.GStreamerVaapi; do
+    flatpak uninstall --system -y --noninteractive "$a" 2>/dev/null || true
+  done
+fi
+mapfile -t LISTE < <(grep -vE '^\s*(#|$)' /usr/share/tippos/applis.txt)
+flatpak install --system -y --noninteractive --or-update flathub "${LISTE[@]}" || exit 1
+flatpak override --system --filesystem=home io.github.Faugus.faugus-launcher || true
+flatpak uninstall --system -y --noninteractive --unused || true
+echo $VERSION > $TEMOIN

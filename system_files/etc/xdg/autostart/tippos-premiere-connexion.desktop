@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TippOS
+Exec=/usr/libexec/tippos/premiere-connexion
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-KDE-StartupNotify=false

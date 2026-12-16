@@ -1,0 +1,11 @@
+[Unit]
+Description=TippOS : détecter un nouvel écran
+After=plasma-core.target
+PartOf=graphical-session.target
+
+[Path]
+PathChanged=%h/.config/kwinoutputconfig.json
+Unit=tippos-affichage.service
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "TippOS" }],
+        "Category": "Application Launchers",
+        "Description": "Start menu: search, pinned apps and every application",
+        "Description[fr]": "Menu Démarrer : recherche, applications épinglées et toutes les applications",
+        "Description[ja]": "スタートメニュー：検索、ピン留め、すべてのアプリ",
+        "Icon": "tippos-start",
+        "Id": "org.tippos.launcher",
+        "License": "GPL-3.0",
+        "Name": "TippOS Start",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}

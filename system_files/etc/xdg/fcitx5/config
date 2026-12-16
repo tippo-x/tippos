@@ -1,0 +1,36 @@
+# Bascule de langue, comme sous Windows et macOS :
+#   Win+Espace, Alt+` ou 半角/全角  : basculer
+#   変換 (ou かな)                  : toujours japonais
+#   無変換 (ou 英数)                : toujours alphabet latin
+[Hotkey]
+EnumerateWithTriggerKeys=True
+EnumerateSkipFirst=False
+ModifierOnlyKeyTimeout=250
+AltTriggerKeys=
+
+[Hotkey/TriggerKeys]
+0=Super+space
+1=Zenkaku_Hankaku
+2=Alt+grave
+3=Hangul
+
+[Hotkey/ActivateKeys]
+0=Henkan_Mode
+1=Hiragana_Katakana
+
+[Hotkey/DeactivateKeys]
+0=Muhenkan
+1=Eisu_toggle
+
+[Hotkey/EnumerateGroupForwardKeys]
+[Hotkey/EnumerateGroupBackwardKeys]
+
+[Behavior]
+ActiveByDefault=False
+ShareInputState=All
+PreeditEnabledByDefault=True
+ShowInputMethodInformation=True
+showInputMethodInformationWhenFocusIn=False
+CompactInputMethodInformation=True
+ShowFirstInputMethodInformation=True
+DefaultPageSize=7

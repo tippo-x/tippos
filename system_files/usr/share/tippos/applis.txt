@@ -1,0 +1,10 @@
+# La sélection TippOS : le strict nécessaire, rien de plus.
+org.mozilla.firefox
+org.kde.gwenview
+org.kde.okular
+org.kde.kcalc
+org.kde.haruna
+# Ouvre les programmes Windows (.exe, .msi) d'un double-clic, Battle.net compris
+io.github.Faugus.faugus-launcher
+# Installe les AppImage comme de vraies applis
+it.mijorus.gearlever

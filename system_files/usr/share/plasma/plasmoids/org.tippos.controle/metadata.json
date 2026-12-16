@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "TippOS" }],
+        "Category": "System Information",
+        "Description": "Wi-Fi, Bluetooth, sound, brightness and dark mode in one place",
+        "Description[fr]": "Wi-Fi, Bluetooth, son, luminosité et mode sombre au même endroit",
+        "Description[ja]": "Wi-Fi、Bluetooth、音量、明るさ、ダークモードを1か所で",
+        "Icon": "tippos-controle-symbolic",
+        "Id": "org.tippos.controle",
+        "License": "GPL-3.0",
+        "Name": "TippOS Control Center",
+        "Name[fr]": "Centre de contrôle",
+        "Name[ja]": "コントロールセンター",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

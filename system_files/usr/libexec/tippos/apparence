@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# clair | sombre | auto
+c() { kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel "$1"; }
+case "$1" in
+  clair)  c false; plasma-apply-lookandfeel -a org.tippos.light ;;
+  sombre) c false; plasma-apply-lookandfeel -a org.tippos.dark ;;
+  auto)   c true; h=$(date +%-H); [ "$h" -ge 7 ] && [ "$h" -lt 18 ] && plasma-apply-lookandfeel -a org.tippos.light || plasma-apply-lookandfeel -a org.tippos.dark ;;
+esac

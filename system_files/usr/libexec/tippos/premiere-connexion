@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# Une seule fois par utilisateur : clavier deviné, puis assistant de bienvenue.
+M="${XDG_STATE_HOME:-$HOME/.local/state}/tippos/bienvenue"
+[ -e "$M" ] && exit 0
+mkdir -p "$(dirname "$M")"
+/usr/bin/tippos-clavier auto >/dev/null 2>&1
+touch "$M"
+exec /usr/bin/tippos-bienvenue

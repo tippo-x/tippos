@@ -11,6 +11,7 @@ on:
       - main
     paths-ignore:
       - '**/README.md'
+      - '.github/workflows/build-disk.yml'
   workflow_dispatch:
 
 env:
@@ -24,6 +25,19 @@ jobs:
   build_push:
     name: Build and push image
     runs-on: ubuntu-26.04
+    # Trois variantes : TippOS choisit la bonne au premier démarrage (/usr/libexec/tippos/variante).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: tippos                 # NVIDIA récent (GTX 16xx, RTX et plus)
+            base: bazzite-nvidia-open
+          - nom: tippos-nvidia-ancien   # NVIDIA plus ancien (GTX 9xx, 10xx)
+            base: bazzite-nvidia
+          - nom: tippos-amd             # AMD et Intel
+            base: bazzite
+    env:
+      BASE: ghcr.io/ublue-os/${{ matrix.base }}:stable
 
     permissions:
       contents: read
@@ -49,7 +63,7 @@ jobs:
       - name: Image Name
         id: image-name
         run: |
-          IMAGE_NAME=$(just image_name)
+          IMAGE_NAME=${{ matrix.nom }}
 
           echo "IMAGE_NAME=${IMAGE_NAME}" >> $GITHUB_ENV
 

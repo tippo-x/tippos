@@ -1,0 +1,102 @@
+#!/usr/bin/python3
+"""Configure le clavier et les langues de saisie de TippOS.
+
+  tippos-clavier etat                                     état actuel (JSON)
+  tippos-clavier auto                                     première connexion : devine et applique
+  tippos-clavier appliquer --disposition jp --langues ja  applique un choix
+"""
+import argparse, glob, json, os, re, subprocess, sys, time
+
+HOME = os.path.expanduser("~")
+CONF = os.environ.get("XDG_CONFIG_HOME", f"{HOME}/.config")
+ETAT = os.path.join(os.environ.get("XDG_STATE_HOME", f"{HOME}/.local/state"), "tippos", "clavier.json")
+MOTEURS = {"ja": "mozc", "ko": "hangul", "zh": "pinyin"}
+# Code pays annoncé par certains claviers USB (norme HID, §6.2.1) → disposition
+HID_PAYS = {2: "be", 4: "ca", 5: "cz", 6: "dk", 7: "fi", 8: "fr", 9: "de", 10: "gr", 11: "il", 12: "hu", 14: "it", 15: "jp", 16: "kr",
+            17: "latam", 18: "nl", 19: "no", 21: "pl", 22: "pt", 23: "ru", 24: "sk", 25: "es", 26: "se", 27: "ch", 28: "ch", 30: "tw", 31: "tr", 32: "gb", 33: "us"}
+
+def lancer(*cmd, **k):
+    try: return subprocess.run(cmd, capture_output=True, text=True, timeout=15, **k)
+    except (OSError, subprocess.TimeoutExpired): return None
+
+def localectl():
+    r = lancer("localectl", "status"); d = {}
+    for l in (r.stdout if r else "").splitlines():
+        if ":" in l: c, v = l.split(":", 1); d[c.strip()] = v.strip()
+    return d
+
+def fuseau():
+    try: return os.path.realpath("/etc/localtime").split("zoneinfo/")[1]
+    except IndexError: return ""
+
+def pays_hid():
+    """Dispositions annoncées par les claviers branchés (la plupart n'annoncent rien : 00)."""
+    t = set()
+    for f in glob.glob("/sys/bus/hid/devices/*/country"):
+        if not glob.glob(os.path.join(os.path.dirname(f), "input/input*/capabilities/key")): continue
+        try: n = int(open(f).read().strip() or "0", 16)
+        except (OSError, ValueError): continue
+        if n in HID_PAYS: t.add(HID_PAYS[n])
+    return t
+
+def sans_saisie(x): return x if x and x not in ("(unset)", "n/a") else ""
+
+def deviner():
+    l = localectl(); langue = os.environ.get("LC_ALL") or os.environ.get("LANG") or ""
+    actuelle = sans_saisie(l.get("X11 Layout", "")).split(",")[0]; annoncees = pays_hid()
+    japon = fuseau() == "Asia/Tokyo" or langue.startswith("ja") or actuelle == "jp" or "jp" in annoncees
+    sur = len(annoncees) == 1                      # un seul type de clavier annoncé : on le croit
+    disp = next(iter(annoncees)) if sur else (actuelle or "us")
+    langues = (["ja"] if japon else []) + (["ko"] if langue.startswith("ko") else []) + (["zh"] if langue.startswith("zh") else [])
+    # L'installateur choisit le clavier d'après la langue, jamais d'après le vrai clavier :
+    # au Japon, une disposition non japonaise est à confirmer (assistant de bienvenue).
+    return {"disposition": disp, "langues": langues, "a_confirmer": not sur and (japon != (disp == "jp")), "annoncees": sorted(annoncees)}
+
+def ecrire_ini(fichier, groupes, cle, valeur, notifier=True):
+    g = [a for x in groupes for a in ("--group", x)]
+    lancer("kwriteconfig6", "--file", fichier, *g, *(["--notify"] if notifier else []), "--key", cle, valeur)
+
+def appliquer(disposition, langues, variante=""):
+    modele = "jp106" if disposition == "jp" else "pc105"
+    for c, v in (("LayoutList", disposition), ("VariantList", variante), ("DisplayNames", ""), ("Model", modele), ("Use", "true"), ("ResetOldOptions", "true")):
+        ecrire_ini("kxkbrc", ["Layout"], c, v)
+    # Écran de connexion et console (règle polkit : sans mot de passe pour un administrateur présent)
+    lancer("localectl", "--no-ask-password", "set-x11-keymap", disposition, modele, variante)
+    moteurs = [MOTEURS[x] for x in langues if x in MOTEURS]
+    fcitx = "/usr/share/applications/org.fcitx.Fcitx5.desktop"; clavier_ecran = "/usr/share/applications/org.kde.plasma.keyboard.desktop"
+    # Fcitx doit toujours être lancé PAR KWin : démarré autrement, il n'est pas relié au clavier.
+    # D'où --auto-start=no sur tous les appels D-Bus, et un changement de réglage KWin pour le (re)lancer.
+    ctl = ["busctl", "--user", "--auto-start=no", "call", "org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1"]
+    if moteurs:
+        nom = disposition + (f"-{variante}" if variante else ""); items = [f"keyboard-{nom}"] + moteurs
+        r = lancer(*ctl, "AddInputMethodGroup", "s", "TippOS")
+        if r and (r.returncode == 0 or "exist" in r.stderr.lower()) and "not provided" not in r.stderr:      # déjà en marche : réglage à chaud
+            lancer(*ctl, "SetInputMethodGroupInfo", "ssa(ss)", "TippOS", nom, str(len(items)), *[x for i in items for x in (i, "")])
+            lancer(*ctl, "SwitchInputMethodGroup", "s", "TippOS")
+        else:
+            os.makedirs(f"{CONF}/fcitx5", exist_ok=True)
+            with open(f"{CONF}/fcitx5/profile", "w") as f:
+                f.write(f"[Groups/0]\nName=TippOS\nDefault Layout={nom}\nDefaultIM={moteurs[0]}\n\n")
+                for i, m in enumerate(items): f.write(f"[Groups/0/Items/{i}]\nName={m}\nLayout=\n\n")
+                f.write("[GroupOrder]\n0=TippOS\n")
+            ecrire_ini("kwinrc", ["Wayland"], "InputMethod", ""); time.sleep(.6)
+    ecrire_ini("kwinrc", ["Wayland"], "InputMethod", fcitx if moteurs else clavier_ecran)
+    lancer("busctl", "--user", "emit", "/Layouts", "org.kde.keyboard", "reloadConfig")
+    os.makedirs(os.path.dirname(ETAT), exist_ok=True)
+    json.dump({"disposition": disposition, "variante": variante, "langues": langues}, open(ETAT, "w"))
+
+def etat():
+    try: e = json.load(open(ETAT))
+    except (OSError, ValueError): e = None
+    return {"choix": e, "devine": deviner(), "fuseau": fuseau()}
+
+p = argparse.ArgumentParser(); s = p.add_subparsers(dest="action", required=True)
+s.add_parser("etat"); s.add_parser("auto"); a = s.add_parser("appliquer")
+a.add_argument("--disposition", required=True); a.add_argument("--variante", default=""); a.add_argument("--langues", default="")
+o = p.parse_args()
+if o.action == "etat": print(json.dumps(etat()))
+elif o.action == "auto":
+    if not os.path.exists(ETAT): d = deviner(); appliquer(d["disposition"], d["langues"]); print(json.dumps(d))
+else:
+    if not re.fullmatch(r"[a-z_]{2,12}", o.disposition) or not re.fullmatch(r"[A-Za-z0-9_-]{0,24}", o.variante): sys.exit("disposition invalide")
+    appliquer(o.disposition, [x for x in o.langues.split(",") if x in MOTEURS], o.variante)

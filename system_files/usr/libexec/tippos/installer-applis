@@ -1,0 +1,11 @@
+#!/usr/bin/bash
+# Installe les applis choisies dans l'assistant, en arrière-plan, et prévient à la fin.
+case "${LANG:0:2}" in
+  fr) D="Installation de tes applis…" F="Tes applis sont installées" E="Certaines applis n'ont pas pu être installées. Réessaie depuis la boutique." ;;
+  ja) D="アプリをインストールしています…" F="アプリのインストールが完了しました" E="一部のアプリをインストールできませんでした。ストアから再試行してください。" ;;
+  *)  D="Installing your apps…" F="Your apps are installed" E="Some apps could not be installed. Try again from the store." ;;
+esac
+I=(); for a in "$@"; do [[ "$a" =~ ^[A-Za-z0-9._-]+$ ]] && I+=("$a"); done; [ ${#I[@]} -gt 0 ] || exit 0
+notify-send -a TippOS -i tippos "$D"
+R=0; for a in "${I[@]}"; do flatpak install --system -y --noninteractive --or-update flathub "$a" || R=1; done
+[ $R = 0 ] && notify-send -a TippOS -i tippos "$F" || notify-send -a TippOS -i dialog-warning "$E"

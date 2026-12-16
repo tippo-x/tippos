@@ -1,0 +1,8 @@
+[Keyboard]
+NumLock=0
+RepeatDelay=400
+RepeatRate=30
+
+[Mouse]
+cursorTheme=breeze_cursors
+cursorSize=24

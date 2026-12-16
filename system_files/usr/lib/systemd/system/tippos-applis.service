@@ -1,0 +1,18 @@
+[Unit]
+Description=TippOS : applications de base
+Wants=network-online.target
+After=network-online.target bazzite-flatpak-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/tippos/applis
+Restart=on-failure
+RestartSec=2min
+Nice=10
+IOSchedulingClass=idle
+CPUWeight=20
+IOWeight=10
+MemoryHigh=700M
+
+[Install]
+WantedBy=multi-user.target
