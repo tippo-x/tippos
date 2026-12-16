@@ -9,7 +9,7 @@ COPY system_files /system_files
 # Étape 1 : compiler le verre liquide et l'assistant contre les versions exactes de l'image
 FROM ${BASE} AS composants
 # (seulement ses propres fichiers : modifier build.sh ne doit pas tout recompiler)
-COPY build_files/composants.sh /ctx/
+COPY build_files/composants.sh build_files/boutons-fenetre.py /ctx/
 COPY build_files/repos /ctx/repos
 COPY build_files/bienvenue /ctx/bienvenue
 RUN bash /ctx/composants.sh
