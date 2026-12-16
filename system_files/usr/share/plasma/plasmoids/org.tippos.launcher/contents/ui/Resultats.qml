@@ -42,11 +42,14 @@ Item {
     onTexteChanged: { patient = false; copie = false; delai.restart(); aBouge = false; }
     Timer { id: delai; interval: 700; onTriggered: res.patient = true }
 
+    function simple(t) { return String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+    function nomContient(s) { return s && s.count > 0 ? simple(s.data(s.index(0, 0), Qt.DisplayRole)).split(/[\s,'’-]+/).some(m => m.startsWith(simple(saisie))) : false; }
     // Meilleur résultat : réponse, action évidente, appli, autre action, réglage, fichier ; le web en dernier recours.
     readonly property int meilleur: {
         if (saisie.length === 0) return -1;
         if (compte(1) > 0) return 1;
         if (compte(4) > 0 && actions[0].score >= 2) return 4;
+        if (compte(0) > 0 && compte(2) > 0 && !nomContient(sApps) && nomContient(sReg)) return 2;      // « son » : le réglage du son, pas une appli qui en parle dans sa description
         if (compte(0) > 0) return 0;
         if (compte(4) > 0) return 4;
         if (compte(2) > 0) return 2;
