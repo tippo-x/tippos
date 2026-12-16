@@ -89,16 +89,24 @@ class VM:
             for x in range(x0, x1, 2):
                 i = 3 * (y * l + x); t += 1; n += any(all(abs(p[i + k] - c[k]) <= marge for k in range(3)) for c in couleurs)
         return n / t
+    def largeur_changee(s, avant, y0, y1):
+        """Largeur (en pixels) de ce qui a changé depuis la capture `avant`, entre les lignes y0 et y1."""
+        l, _, p = s.pixels(); a = avant[2]
+        x = [x for x in range(l) if sum(max(abs(p[(i := 3 * (y * l + x)) + k] - a[i + k]) for k in range(3)) > 24 for y in range(y0, y1, 3)) > 3]
+        return x[-1] - x[0] + 1 if x else 0
     def nuances(s): l, a, p = s.pixels(); return len({p[i:i + 3] for i in range(0, l * a * 3, 3 * 997)})          # un écran noir ou uni en a très peu
 
     # ─── Souris et clavier ───
-    def clic(s, x, y):
+    def souris(s, x, y):
         axe = lambda n, v, m: {"type": "abs", "data": {"axis": n, "value": v * 32767 // (m - 1)}}
-        s.qmp("input-send-event", events=[axe("x", x, LARGEUR), axe("y", y, HAUTEUR)]); time.sleep(.25)
+        s.qmp("input-send-event", events=[axe("x", x, LARGEUR), axe("y", y, HAUTEUR)])
+    def clic(s, x, y):
+        s.souris(x, y); time.sleep(.25)
         for bas in (True, False): s.qmp("input-send-event", events=[{"type": "btn", "data": {"down": bas, "button": "left"}}]); time.sleep(.1)
     def touche(s, *t): s.qmp("send-key", keys=[{"type": "qcode", "data": x} for x in t], **{"hold-time": 60}); time.sleep(.15)
     def taper(s, touches):
-        for t in touches: s.touche(t)
+        """Une touche par élément ; « shift-1 » : plusieurs ensemble."""
+        for t in touches: s.touche(*t.split("-"))
 
     # ─── Shell root dans la machine ───
     def envoyer(s, c):

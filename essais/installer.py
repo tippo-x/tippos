@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Essai complet de TippOS : installer depuis l'ISO, redémarrer sans elle, se connecter, regarder le bureau.
-  installer.py --iso TippOS-installation.iso --sortie captures [--clavier jp] [--voisin windows.raw]
-Échoue si l'installation n'aboutit pas, s'il n'y a pas d'écran de connexion ou de bureau, ou si le disque voisin a changé."""
-import argparse, os, random, re, subprocess, sys, time, traceback
+"""Essai complet de TippOS : installer depuis l'ISO, redémarrer sans elle, se connecter, essayer le bureau et le code PIN.
+  installer.py --iso TippOS-installation.iso --sortie captures [--image essai] [--clavier jp] [--voisin windows.raw]
+Échoue si une étape échoue. Sans installation, écran de connexion ou bureau, l'essai s'arrête ; les autres contrôles se font tous."""
+import argparse, json, os, random, re, subprocess, sys, time, traceback
 from vm import VM, Echec, attendre
 
 # Écrans de l'installateur en 1920x1080. Le bouton principal, en bas à droite, n'est bleu que si la page est complète.
@@ -10,27 +10,39 @@ FRANCAIS = 698, 587; PREMIER_DISQUE = 800, 390; NOM = 960, 380; MDP = 668, 521; 
 ZONE_PRINCIPAL = 1400, 785, 1530, 826; BLEUS = (0x4f, 0x7c, 0xff), (0x6a, 0x90, 0xff)
 COMPTE = "testeur"                        # lettres au même endroit sur tous les claviers
 T = "/run/tippos-installateur"
+DISPOSITION = {"jp": ("jp", ""), "fr": ("fr", "oss")}
+CHIFFRE = {"jp": "", "fr": "shift-"}      # sur un clavier AZERTY, les chiffres demandent Maj
+DOCK = 1012, 1070; ICONE = 919, 1041; CARTE_PIN = 960, 400
 # Touches dont le caractère dépend du clavier : si l'écran de connexion n'a pas le clavier choisi, le mot de passe est refusé
 PIEGES = {"jp": ["bracket_left"], "fr": ["q", "w"]}
 
 p = argparse.ArgumentParser(); p.add_argument("--iso", required=True); p.add_argument("--sortie", required=True); p.add_argument("--travail", default="/tmp/essais")
-p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--titre", default="Essai"); o = p.parse_args()
+p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai"); o = p.parse_args()
 
 alea = random.SystemRandom(); secret = [alea.choice("bcdefghijklnoprstuvxy") for _ in range(12)]
 for t in PIEGES[o.clavier]: secret.insert(alea.randrange(len(secret)), t)
+def code():
+    """Code PIN au hasard, sans suite ni répétition régulière, sous forme de touches."""
+    while True:
+        n = [alea.randrange(10) for _ in range(6)]
+        if len({b - a for a, b in zip(n, n[1:])}) > 2: return [f"{CHIFFRE[o.clavier]}{x}" for x in n]
+pin, faux = code(), code()
+while faux == pin: faux = code()
 vm = VM(o.travail, o.sortie); disque = f"{o.travail}/tippos.raw"; subprocess.run(["truncate", "-s", "64G", disque], check=True)
 disques = [(disque, "DisqueVide")] + ([(o.voisin, "DisqueWindows")] if o.voisin else [])
 etapes, constats = [], []
 
 class etape:
-    """Une ligne du verdict : nom, réussite, durée. Un échec laisse une capture et arrête l'essai."""
-    def __init__(s, nom): s.nom = nom
+    """Une ligne du verdict : nom, réussite, durée. Un échec laisse une capture et arrête l'essai, sauf si `vital` est faux."""
+    def __init__(s, nom, vital=True): s.nom, s.vital = nom, vital
     def __enter__(s): s.t = time.monotonic(); print(f"── {s.nom}", flush=True)
-    def __exit__(s, _, e, __):
+    def __exit__(s, t, e, __):
         etapes.append((s.nom, e is None, time.monotonic() - s.t, str(e or ""))); print(f"   {'réussi' if e is None else f'ÉCHEC : {e}'} ({etapes[-1][2]:.0f} s)", flush=True)
         if e is not None and not vm.eteinte():
             try: vm.capture("echec")
             except Echec: pass
+            vm.discret = False
+        return t is Echec and not s.vital and not vm.eteinte()
 
 def bleu(): return vm.part(*ZONE_PRINCIPAL, BLEUS) > .4
 def insister(x, y, delai, quoi):
@@ -87,8 +99,51 @@ def installer():
 
 def sessions(classe):
     """Sessions graphiques ouvertes de cette classe (« greeter » : écran de connexion ; « user » : bureau)."""
-    r = vm.sh("for i in $(loginctl list-sessions --no-legend | awk '{print $1}'); do loginctl show-session $i -p Class -p Type -p State -p Name --value | tr '\\n' ' '; echo; done", 10) or ""
+    r = vm.sh("for i in $(loginctl list-sessions --no-legend | awk '{print $1}'); do loginctl show-session $i -p Class -p Type -p State -p Name -p LockedHint --value | tr '\\n' ' '; echo; done", 10) or ""
     return [l for l in map(str.split, r.splitlines()) if classe in l and "active" in l and ("wayland" in l or "x11" in l)]
+
+def ouverte(): return any(COMPTE in l for l in sessions("user"))
+def verrouillee(): return any(COMPTE in l and "yes" in l for l in sessions("user"))
+def bureau(): attendre(lambda: (vm.sh(f"pgrep -u {COMPTE} -x plasmashell", 10) or "").strip(), 180, "bureau (plasmashell)", 4)
+def pam(titre): note(titre, "localectl; cat /etc/tippos/clavier; loginctl; journalctl -b --no-pager -o short-monotonic | grep -iE 'plasmalogin|kscreenlocker|pam_|tippos-pin|unix_chkpwd' | tail -n 50")
+def connecter(touches, nom):
+    """Ouvre la session depuis l'écran de connexion."""
+    vm.clic(960, 700); time.sleep(3); vm.capture(f"connexion-{nom}"); vm.taper(touches); vm.touche("ret"); time.sleep(6); vm.capture(f"connexion-{nom}-envoyee")
+    try: attendre(ouverte, 120, "session graphique", 4)
+    except Echec: pam("Connexion refusée"); raise
+def fermer():
+    """Ferme la session comme le menu Démarrer, et attend le retour de l'écran de connexion."""
+    vm.sh(f"busctl --user -M {COMPTE}@ call org.kde.Shutdown /Shutdown org.kde.Shutdown logout"); attendre(lambda: not ouverte() and sessions("greeter"), 90, "retour à l'écran de connexion", 3)
+    attendre(lambda: vm.nuances() > 100, 60, "image à l'écran de connexion"); time.sleep(8)
+
+def nouveautes():
+    with etape("Clavier de la session", vital=False):
+        r = note("Clavier", f"localectl; cat /etc/tippos/clavier; cat /home/{COMPTE}/.config/kxkbrc; busctl --user -M {COMPTE}@ call org.kde.keyboard /Layouts org.kde.KeyboardLayouts getLayoutsList; cat /home/{COMPTE}/.config/fcitx5/profile 2>/dev/null")
+        lire = lambda c: (re.search(rf"^{c}=(.*)$", r, re.M) or ["", ""])[1].strip(); vu = lire("LayoutList"), lire("VariantList")
+        if vu != DISPOSITION[o.clavier]: raise Echec(f"la session est en {vu}, l'installateur en {DISPOSITION[o.clavier]}")
+    with etape("Dock et loupe", vital=False):
+        vm.sh("pkill tippos-bienvenu"); vm.souris(300, 500); time.sleep(3); vm.capture("dock"); avant = vm.pixels()
+        vm.souris(*ICONE); time.sleep(1.5); vm.capture("dock-loupe"); l = vm.largeur_changee(avant, *DOCK); vm.souris(300, 500)
+        if l < 150: raise Echec(f"la souris ne change que {l} pixels de large dans le Dock : pas de loupe")          # une simple surbrillance touche une seule icône
+    regle = False
+    with etape("Choix d'un code PIN", vital=False):
+        if vm.sh("test -x /usr/libexec/tippos/connexion && echo oui") != "oui": raise Echec("cette version de TippOS n'a pas de code PIN")
+        vm.sh(f"systemd-run --user -M {COMPTE}@ --collect tippos-bienvenue --connexion"); time.sleep(8); vm.capture("pin-page")
+        vm.clic(*CARTE_PIN); time.sleep(2); vm.capture("pin-choisi"); vm.discret = True; vm.taper([*secret, "tab", *pin, "tab", *pin, "ret"])
+        try: attendre(lambda: vm.sh(f"grep -c '\"pin\"' /var/lib/tippos/connexion/$(id -u {COMPTE}).json") == "1", 30, "enregistrement du PIN")
+        except Echec: pam("PIN non enregistré"); raise
+        vm.discret = False; time.sleep(1); vm.capture("pin-enregistre"); vm.sh("pkill tippos-bienvenu"); regle = True
+    if regle:
+        with etape("Verrouillage : mauvais PIN refusé, bon PIN accepté", vital=False):
+            vm.touche("meta_l", "l"); attendre(verrouillee, 20, "verrouillage par Win+L"); time.sleep(4); vm.clic(960, 700); time.sleep(3); vm.capture("verrou")
+            vm.taper(faux); vm.touche("ret"); time.sleep(6); vm.capture("verrou-mauvais-pin")
+            if not verrouillee(): raise Echec("un mauvais PIN ouvre la session")
+            vm.taper(pin); vm.touche("ret")
+            try: attendre(lambda: ouverte() and not verrouillee(), 20, "ouverture avec le PIN")
+            except Echec: pam("PIN refusé au verrouillage"); raise
+            time.sleep(3); vm.capture("verrou-ouvert")
+        with etape("Nouvelle connexion avec le PIN", vital=False): fermer(); connecter(pin, "pin"); bureau(); time.sleep(12); vm.capture("bureau-pin")
+    with etape("Nouvelle connexion avec le mot de passe", vital=False): fermer(); connecter(secret, "mot-de-passe-2"); bureau(); time.sleep(12); vm.capture("bureau-mot-de-passe")
 
 def utiliser():
     with etape("Écran de connexion"):
@@ -100,21 +155,20 @@ def utiliser():
         vm.qmp("query-status")            # relève les redémarrages survenus depuis la dernière capture
         if vm.redemarrages: constats.append(f"premier démarrage : la machine a redémarré {vm.redemarrages} fois avant l'écran de connexion")
         attendre(lambda: vm.nuances() > 100, 120, "image à l'écran de connexion"); time.sleep(12); vm.capture("connexion")
-    with etape("Ouverture de la session"):
-        vm.clic(960, 700); time.sleep(3); vm.capture("connexion-mot-de-passe"); vm.taper(secret); vm.touche("ret"); time.sleep(6); vm.capture("connexion-envoyee")
-        try: attendre(lambda: any(COMPTE in l for l in sessions("user")), 120, "session graphique", 4)
-        except Echec: note("Connexion refusée", "localectl; cat /etc/tippos/clavier; loginctl; journalctl -b --no-pager -o cat | grep -iE 'plasmalogin|pam_' | tail -n 40"); raise
+    with etape("Ouverture de la session"): connecter(secret, "mot-de-passe")
     with etape("Bureau"):
-        attendre(lambda: (vm.sh(f"pgrep -u {COMPTE} -x plasmashell", 10) or "").strip(), 180, "bureau (plasmashell)", 4)
-        time.sleep(15); vm.capture("bureau"); time.sleep(45); vm.capture("bureau-1min")
+        bureau(); time.sleep(15); vm.capture("bureau"); time.sleep(45); vm.capture("bureau-1min")
         if vm.nuances() < 100: raise Echec("le bureau est ouvert mais l'écran est vide")
         for l in ("esc", "meta_l"): vm.touche(l); time.sleep(5)
         vm.capture("menu"); vm.touche("esc"); time.sleep(2)
+    nouveautes()
+    with etape("Image installée", vital=False):
+        r = vm.sh("bootc status --json 2>/dev/null") or "{}"; image = json.loads(r)["status"]["booted"]["image"]; print(f"   {image['image']['image']} {image['imageDigest']}", flush=True)
+        if not image["image"]["image"].endswith(f":{o.image}"): raise Echec(f"c'est {image['image']['image']} qui est installée, pas la version « {o.image} »")
     with etape("État du système"):
         note("Système", "bootc status; uname -r; uptime; systemd-analyze; systemd-analyze blame | head -n 15; journalctl --list-boots --no-pager; timedatectl; free -m; df -h / /var /boot; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL,MOUNTPOINTS")
-        demarrage = note("Menu de démarrage du PC", "efibootmgr"); clavier = note("Clavier", f"localectl; cat /etc/tippos/clavier; cat /home/{COMPTE}/.config/kxkbrc")
+        demarrage = note("Menu de démarrage du PC", "efibootmgr")
         if (m := re.search(r"BootCurrent: (\w+)", demarrage)) and (e := re.search(rf"Boot{m[1]}\*? (.+?)\t", demarrage)) and "TippOS" not in e[1]: constats.append(f"le PC annonce « {e[1]} » au lieu de TippOS dans son menu de démarrage")
-        if (m := re.search(r"LayoutList=(\S*)", clavier)) and m[1].split(",")[0] != o.clavier: constats.append(f"clavier de la session : « {m[1]} », alors que « {o.clavier} » a été choisi dans l'installateur")
         pannes = note("Services en panne", "systemctl --failed --no-legend --plain"); plantages = note("Programmes plantés", "coredumpctl --no-pager --no-legend list")
         note("Erreurs du journal", "journalctl -b -p err --no-pager -o short-monotonic | grep -vE 'Failed to resolve group|NameOwnerChanged|systemd-analyze' | tail -n 150"); note("Refus SELinux", "journalctl -b --no-pager -o cat _TRANSPORT=audit | grep denied | tail -n 40")
         note("Installation, fin de recette", "cat /var/log/tippos-installation.log")
