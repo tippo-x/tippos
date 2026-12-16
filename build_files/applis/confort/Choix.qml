@@ -18,7 +18,7 @@ RowLayout {
             required property var modelData
             readonly property bool choisie: modelData.v === c.courant
             Layout.fillWidth: true; Layout.preferredWidth: 1
-            implicitHeight: 96
+            implicitHeight: 96; topPadding: 8; bottomPadding: 10; leftPadding: 8; rightPadding: 8
             enabled: c.actif
             text: modelData.label
             checkable: false

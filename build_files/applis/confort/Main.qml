@@ -6,7 +6,7 @@ ApplicationWindow {
     id: f
     visible: true
     width: 700; height: 820; minimumWidth: 560; minimumHeight: 560
-    title: t("TippOS comfort", "Confort de TippOS", "TippOS のかんたん設定")
+    title: t("Comfort", "Confort", "見やすさ・聞きやすさ")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window })
     color: Qt.alpha(systeme.window, .72)
@@ -170,9 +170,9 @@ ApplicationWindow {
                 Rubrique { titre: f.t("Screen magnifier", "Loupe de l'écran", "画面拡大鏡")
                     aide: f.t("Zooms into a part of the screen. Turn it on, then use these keys:", "Agrandit une partie de l'écran. Active-la, puis utilise ces touches :", "画面の一部を拡大します。オンにして、次のキーを使います。")
                     RowLayout { Layout.fillWidth: true; spacing: 8; visible: !!f.e && f.e.loupe
-                        Touche { texte: "Meta  +" } Text { text: f.t("zoom in", "agrandir", "拡大"); color: f.pal.texte }
-                        Touche { texte: "Meta  −" } Text { text: f.t("zoom out", "réduire", "縮小"); color: f.pal.texte }
-                        Touche { texte: "Meta  0" } Text { text: f.t("back to normal", "taille normale", "元に戻す"); color: f.pal.texte }
+                        Touche { texte: "Win  +" } Text { text: f.t("zoom in", "agrandir", "拡大"); color: f.pal.texte }
+                        Touche { texte: "Win  −" } Text { text: f.t("zoom out", "réduire", "縮小"); color: f.pal.texte }
+                        Touche { texte: "Win  0" } Text { text: f.t("back to normal", "taille normale", "元に戻す"); color: f.pal.texte }
                         Item { Layout.fillWidth: true }
                     }
                     Bouton { pal: f.pal; principal: !!f.e && !f.e.loupe; text: f.e && f.e.loupe ? f.t("Turn the magnifier off", "Désactiver la loupe", "拡大鏡をオフにする") : f.t("Turn the magnifier on", "Activer la loupe", "拡大鏡をオンにする")
