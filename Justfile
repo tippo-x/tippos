@@ -184,6 +184,7 @@ ostree-rechunk $target_image=image_name $tag=default_tag:
       --max-layers 127 \
       --format-version=2 \
       --bootc \
+      --label "org.opencontainers.image.version=$(sed -n 's/^VERSION_TIPPOS=//p' build_files/build.sh)" \
       --rootfs /rpm-ostree \
       --output "containers-storage:[overlay@/run/host-container-storage+/run/rpm-ostree-storage]localhost/${target_image}:${tag}"
 
