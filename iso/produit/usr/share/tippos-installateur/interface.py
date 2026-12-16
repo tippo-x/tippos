@@ -65,7 +65,7 @@ class Installateur(Gtk.ApplicationWindow):
         s.pages = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT, transition_duration=280, vexpand=True)
         s.points = boite(False, 8, valign=Gtk.Align.CENTER); s.gauche = boite(False, 10); s.droite = boite(False, 10)
         pied = Gtk.CenterBox(start_widget=s.gauche, center_widget=s.points, end_widget=s.droite, margin_top=20)
-        v = Verre(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER); v.set_size_request(940, 640)
+        v = Verre(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER); m = Gdk.Display.get_default().get_monitors(); v.set_size_request(min(1244, max(940, (m[0].get_geometry().width if len(m) else 1920) - 100)), 640)          # même largeur dans toutes les langues
         v.append(boite(True, 0, s.pages, pied, vexpand=True, margin_top=40, margin_bottom=32, margin_start=48, margin_end=48)); s.grand.add_named(v, "etapes")
         t = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE); t.connect("key-pressed", s.touche); s.add_controller(t)
         fond(moteur.fuseau, lambda z: setattr(s, "fuseau_vu", z)); s.mesurer()
@@ -99,8 +99,8 @@ class Installateur(Gtk.ApplicationWindow):
     def choisir_langue(s, lg, nom, locale, disposition, variante, seconde, fuseau):
         s.lg, s.nom_langue = lg, nom; s.c.update(locale=f"{locale}.UTF-8", disposition=disposition, variante=variante, seconde=seconde, fuseau=s.fuseau_vu or fuseau)
         vider(s.pages)
-        for n in ("clavier", "internet", "disque", "compte", "resume", "cours", "fini", "erreur"): s.pages.add_named(getattr(s, f"page_{n}")(), n)
-        s.appliquer_clavier(); s.aller("clavier")
+        for n in ("secure", "clavier", "internet", "disque", "compte", "resume", "cours", "fini", "erreur"): s.pages.add_named(getattr(s, f"page_{n}")(), n)
+        s.appliquer_clavier(); s.aller("secure" if moteur.secure_boot() else "clavier")
 
     # ─── Cadre commun ───
     def page(s, titre, sous, *corps):
@@ -116,19 +116,25 @@ class Installateur(Gtk.ApplicationWindow):
         getattr(s, f"entrer_{n}", lambda: None)(); s.pages.set_visible_child_name(n); s.grand.set_visible_child_name("etapes"); s.pied_de_page(n)
     def pied_de_page(s, n):
         for b in (s.gauche, s.droite, s.points): vider(b)
-        avant = {"clavier": "langue", "internet": "clavier", "disque": "clavier", "compte": "disque", "resume": "compte"}; s.suite = None
+        avant = {"secure": "langue", "clavier": "langue", "internet": "clavier", "disque": "clavier", "compte": "disque", "resume": "compte"}; s.suite = None
         if n in avant:
             s.gauche.append(bouton(s.t("retour"), lambda: s.aller(avant[n])))
-            for p in ("clavier", "disque", "compte", "resume"):
+            for p in ("clavier", "disque", "compte", "resume") if n != "secure" else ():
                 d = Gtk.Box(valign=Gtk.Align.CENTER); d.add_css_class("point"); basculer(d, "ici", p == ("disque" if n == "internet" else n)); s.points.append(d)
         if n == "disque": s.gauche.append(bouton(s.t("avance"), lambda: s.get_application().finir(CLASSIQUE), "lien"))
         if n == "erreur": s.gauche.append(bouton(s.t("eteindre"), lambda: moteur.sortie("systemctl", "--no-wall", "poweroff")))
-        f = {"clavier": ("continuer", lambda: s.aller("internet")), "internet": ("continuer", lambda: s.aller("disque")), "disque": ("continuer", lambda: s.aller("compte")), "compte": ("continuer", s.valider_compte),
+        f = {"secure": ("ouvrir_bios", s.vers_bios), "clavier": ("continuer", lambda: s.aller("internet")), "internet": ("continuer", lambda: s.aller("disque")), "disque": ("continuer", lambda: s.aller("compte")), "compte": ("continuer", s.valider_compte),
              "resume": ("installer", s.installer), "fini": ("redemarrer", s.redemarrer), "erreur": ("reessayer", s.reessayer)}.get(n)
         if f: s.suite = bouton(s.t(f[0]), f[1], "principal"); s.droite.append(s.suite); s.verifier()
     def verifier(s):
         """Le bouton principal n'est actif que si la page est complète."""
         if s.suite: s.suite.set_sensitive({"internet": lambda: s.reseau, "disque": lambda: bool(s.c["disque"]), "compte": s.compte_bon, "resume": lambda: s.accord.get_active() or not s.accord.get_visible()}.get(s.ici, lambda: True)())
+
+    # ─── Secure Boot ───
+    def page_secure(s):
+        l = [boite(False, 18, etiquette(str(i), "numero", x=.5, retour=False, valign=Gtk.Align.CENTER), etiquette(s.t(f"secure_{i}"), hexpand=True), css=("encart",)) for i in (1, 2, 3)]
+        return s.page("secure", "secure_s", *l)
+    def vers_bios(s): s.suite.set_sensitive(False); fond(moteur.ouvrir_reglages)
 
     # ─── Clavier ───
     def page_clavier(s):
@@ -270,8 +276,7 @@ class Installateur(Gtk.ApplicationWindow):
         return True
     def page_fini(s):
         l = Gtk.Image(paintable=s.logo, pixel_size=112)
-        e = [boite(True, 0, etiquette(s.t("secure")), css=("encart", "danger"))] if moteur.secure_boot() else []
-        return boite(True, 16, l, etiquette(s.t("fini"), "titre", x=.5), etiquette(s.t("fini_s"), "sous", x=.5), *e, valign=Gtk.Align.CENTER)
+        return boite(True, 16, l, etiquette(s.t("fini"), "titre", x=.5), etiquette(s.t("fini_s"), "sous", x=.5), valign=Gtk.Align.CENTER)
     def redemarrer(s): s.suite.set_sensitive(False); s.travail.redemarrer()
     def page_erreur(s):
         s.journal = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR); return s.page("erreur", "erreur_s", Gtk.Expander(label=s.t("details"), child=defilant(s.journal, min_content_height=260)))
