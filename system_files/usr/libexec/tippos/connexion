@@ -1,0 +1,49 @@
+#!/usr/bin/python3 -I
+"""Réglages de connexion d'un utilisateur, en administrateur (par pkexec, qui demande d'abord le mot de passe de cette personne).
+  connexion etat | pin | auto | mdp | visage-oui | visage-non        pin et auto lisent sur l'entrée standard : mot de passe, puis PIN, une ligne chacun.
+  pin, auto et mdp s'excluent. Codes de retour : 3 mot de passe faux, 4 PIN refusé."""
+import importlib.machinery, importlib.util, json, os, pwd, re, secrets, subprocess, sys
+_l = importlib.machinery.SourceFileLoader("pin", "/usr/libexec/tippos/pin-service"); _s = importlib.util.spec_from_loader("pin", _l); P = importlib.util.module_from_spec(_s); sys.dont_write_bytecode = True; _l.exec_module(P)
+AUTO = "/etc/plasmalogin.conf.d/50-tippos-auto.conf"
+
+def verifier(nom, mdp):
+    """Le mot de passe est-il le bon ? (programme de PAM, lit le mot de passe sur son entrée)"""
+    return subprocess.run(["unix_chkpwd", nom, "nullok"], input=mdp + b"\0", capture_output=True).returncode == 0
+def faible(pin):
+    n = [int(x) for x in pin]; e = {b - a for a, b in zip(n, n[1:])}
+    return len(e) == 1 and e <= {0, 1, -1}          # 1111, 1234, 9876
+def sceller(uid, mdp):
+    f = f"{P.BASE}/{uid}.coffre"          # chiffré par la puce TPM du PC si elle existe, sinon par la clé de cette installation
+    r = subprocess.run(["systemd-creds", "encrypt", "--with-key=auto", f"--name=tippos-{uid}", "-", f + ".n"], input=mdp, capture_output=True)
+    if r.returncode: sys.exit("coffre")
+    os.chmod(f + ".n", 0o600); os.replace(f + ".n", f)
+def ranger(uid, d):
+    P.ecrire(uid, d)
+    if not d.get("pin") and not d.get("auto"):      # plus rien n'en a besoin : ne pas garder le mot de passe
+        try: os.remove(f"{P.BASE}/{uid}.coffre")
+        except FileNotFoundError: pass
+
+def principal():
+    uid = int(os.environ.get("PKEXEC_UID") or os.getuid()); u = pwd.getpwuid(uid); d = P.charger(uid); c = sys.argv[1] if len(sys.argv) == 2 else ""
+    if uid < 1000: sys.exit("compte")
+    os.makedirs(P.BASE, mode=0o700, exist_ok=True)
+    if c == "etat": print(json.dumps({"pin": bool(d.get("pin")), "auto": bool(d.get("auto"))})); return
+    if c in ("pin", "auto"):
+        l = sys.stdin.buffer.read(2048).split(b"\n"); mdp = l[0]
+        if not mdp or not verifier(u.pw_name, mdp): sys.exit(3)
+        if c == "pin":
+            pin = l[1].decode("ascii", "replace") if len(l) > 1 else ""
+            if not re.fullmatch(r"\d{4,12}", pin) or faible(pin): sys.exit(4)
+            sel = secrets.token_hex(16); d = {"pin": P.derive(pin.encode(), sel), "sel": sel}
+        else: d = {"auto": True}
+        sceller(uid, mdp); ranger(uid, d)
+    elif c == "mdp": ranger(uid, {})
+    elif c in ("visage-oui", "visage-non"):
+        # Le module du visage n'est branché (et sa règle SELinux chargée) que sur demande
+        if c == "visage-oui" and os.path.exists("/usr/share/biopass/selinux/biopass.cil"): subprocess.run(["semodule", "-i", "/usr/share/biopass/selinux/biopass.cil"])
+        sys.exit(subprocess.run(["/usr/libexec/tippos/connexion-pam", "/", c[7:]]).returncode)
+    else: sys.exit(__doc__)
+    if c == "auto":
+        os.makedirs(os.path.dirname(AUTO), exist_ok=True); open(AUTO, "w").write(f"[Autologin]\nUser={u.pw_name}\nSession=plasma.desktop\n")
+    elif c in ("pin", "mdp") and os.path.exists(AUTO) and f"User={u.pw_name}\n" in open(AUTO).read(): os.remove(AUTO)
+principal()

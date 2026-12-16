@@ -172,6 +172,7 @@ FocusScope {
                     PlasmaExtras.MenuItem { text: page.tr("deconnexion"); icon: "system-log-out-symbolic"; onClicked: page.racine.session.requestLogout() }
                     PlasmaExtras.MenuItem { text: page.tr("veille"); icon: "system-suspend-symbolic"; onClicked: page.racine.session.suspend() }
                     PlasmaExtras.MenuItem { text: page.tr("redemarrer"); icon: "system-reboot-symbolic"; onClicked: page.racine.session.requestReboot() }
+                    PlasmaExtras.MenuItem { text: page.tr("windows"); icon: "system-reboot-symbolic"; visible: page.racine.systeme.aWindows; onClicked: page.racine.systeme.versWindows() }
                     PlasmaExtras.MenuItem { text: page.tr("eteindre"); icon: "system-shutdown-symbolic"; onClicked: page.racine.session.requestShutdown() }
                 }
             }

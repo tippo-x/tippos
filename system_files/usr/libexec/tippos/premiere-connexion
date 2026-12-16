@@ -4,5 +4,11 @@ M="${XDG_STATE_HOME:-$HOME/.local/state}/tippos/bienvenue"
 [ -e "$M" ] && exit 0
 mkdir -p "$(dirname "$M")"
 /usr/bin/tippos-clavier auto >/dev/null 2>&1
+# Attendre que le bureau soit dessiné (une minute au plus), sinon l'assistant s'ouvre sur un fond noir
+for _ in {1..60}; do
+  n=$(timeout 5 qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panels().length)' 2>/dev/null)
+  [ "${n:-0}" -ge 1 ] 2>/dev/null && { sleep 3; break; }
+  sleep 1
+done
 touch "$M"
 exec /usr/bin/tippos-bienvenue

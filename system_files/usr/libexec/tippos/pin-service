@@ -1,0 +1,56 @@
+#!/usr/bin/python3 -I
+"""Vérifie le PIN de connexion. Lancé par systemd (root) à chaque demande, la socket du client sur l'entrée standard.
+Demande : mode \\0 utilisateur \\0 PIN \\0      Réponse : « N » non · « O » oui · « M<mot de passe> » seulement si le demandeur est root (écran de connexion).
+5 erreurs : le PIN est refusé pendant 15 minutes après la dernière ; le mot de passe marche toujours."""
+import fcntl, json, os, pwd, socket, struct, subprocess, sys, time
+BASE = "/var/lib/tippos/connexion"; ESSAIS = 5; REPOS = 900
+
+# Rangée des chiffres tapée sans Maj, sur les claviers où elle donne autre chose : français, belge, tchèque, slovaque
+RANGEES = ("&é\"'(-è_çà", "&é\"'(§è!çà", "+ěščřžýáíé", "+ľščťžýáíé")
+def chiffres(saisie):
+    """« &é"' » tapé à la place de « 1234 » : la personne a bien appuyé sur les bonnes touches."""
+    if saisie.isdigit(): return saisie
+    try: t = saisie.decode("utf-8")
+    except UnicodeDecodeError: return saisie
+    for r in RANGEES:
+        if t and all(c in r for c in t): return "".join(str((r.index(c) + 1) % 10) for c in t).encode()
+    return saisie
+
+def charger(uid):
+    try: return json.load(open(f"{BASE}/{uid}.json"))
+    except (OSError, ValueError): return {}
+def ecrire(uid, d):
+    f = f"{BASE}/{uid}.json"
+    with open(os.open(f + ".n", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as s: json.dump(d, s); s.flush(); os.fsync(s.fileno())
+    os.replace(f + ".n", f)
+def mot_de_passe(uid):
+    r = subprocess.run(["systemd-creds", "decrypt", f"--name=tippos-{uid}", f"{BASE}/{uid}.coffre", "-"], capture_output=True)
+    return r.stdout if r.returncode == 0 else b""
+def derive(pin, sel):
+    import hashlib; return hashlib.scrypt(pin, salt=bytes.fromhex(sel), n=2**15, r=8, p=1, maxmem=2**26).hex()
+
+def repondre(mode, qui, pin, demandeur, maintenant=None):
+    import hmac; maintenant = maintenant or time.time()
+    try: uid = pwd.getpwnam(qui).pw_uid
+    except KeyError: return b"N"
+    if uid < 1000 or demandeur not in (0, uid): return b"N"
+    d = charger(uid)
+    if mode == "auto": return b"M" + mot_de_passe(uid) if demandeur == 0 and d.get("auto") else b"N"
+    if mode != "pin" or not d.get("pin") or not pin: return b"N"
+    pin = chiffres(pin)
+    if d.get("erreurs", 0) >= ESSAIS and maintenant - d.get("quand", 0) < REPOS: return b"N"
+    if not hmac.compare_digest(derive(pin, d["sel"]), d["pin"]):
+        # Seule une saisie qui ressemble à un PIN compte : taper son mot de passe ne bloque rien
+        if pin.isdigit(): d["erreurs"] = (d.get("erreurs", 0) if maintenant - d.get("quand", 0) < REPOS else 0) + 1; d["quand"] = maintenant; ecrire(uid, d)
+        return b"N"
+    if d.get("erreurs"): d["erreurs"] = 0; ecrire(uid, d)
+    if demandeur: return b"O"
+    m = mot_de_passe(uid); return b"M" + m if m else b"N"
+
+if __name__ == "__main__":
+    s = socket.socket(fileno=0); s.settimeout(5); demandeur = struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1]; t = b""
+    while len(t) < 1024 and (m := s.recv(1024)): t += m
+    c = t.split(b"\0")
+    if len(c) != 4: sys.exit(0)
+    with open(f"{BASE}/verrou", "w") as v:          # une demande à la fois : pas d'essais en parallèle
+        fcntl.flock(v, fcntl.LOCK_EX); s.sendall(repondre(c[0].decode("ascii", "replace"), c[1].decode("utf-8", "replace"), c[2], demandeur))

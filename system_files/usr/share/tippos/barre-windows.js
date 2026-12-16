@@ -16,6 +16,7 @@ applis.currentConfigGroup = ["General"];
 applis.writeConfig("launchers", ["preferred://filemanager", "preferred://browser", "applications:steam.desktop", "applications:io.github.kolunmi.Bazaar.desktop", "applications:systemsettings.desktop"]);
 applis.writeConfig("fill", false);
 applis.writeConfig("iconSpacing", 1);
+applis.writeConfig("tipposLoupe", false);
 applis.writeConfig("middleClickAction", "Close");
 applis.writeConfig("maxStripes", 1);
 barre.addWidget("org.kde.plasma.panelspacer");

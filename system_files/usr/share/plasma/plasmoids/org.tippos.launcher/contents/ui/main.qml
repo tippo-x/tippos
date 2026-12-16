@@ -72,13 +72,15 @@ PlasmoidItem {
         property bool etaitOuvert: false
         onPressed: etaitOuvert = racine.expanded
         onClicked: ev => ev.button === Qt.RightButton ? systeme.ouvrir() : racine.expanded = !etaitOuvert
-        Rectangle { anchors { fill: parent; margins: 3 } radius: 14; color: Kirigami.Theme.textColor; opacity: racine.expanded ? .13 : (bouton.containsMouse ? .10 : 0); Behavior on opacity { NumberAnimation { duration: 100 } } }
+        Rectangle { anchors { fill: parent; margins: 3 } radius: 14; color: Kirigami.Theme.textColor; opacity: racine.expanded ? .13 : 0; Behavior on opacity { NumberAnimation { duration: 100 } } }
         Kirigami.Icon {
+            // Même loupe que les applis du Dock (build_files/dock.py)
+            readonly property real repos: Math.round(Math.min(parent.width, parent.height) * 1.02)          // même taille que les autres icônes du Dock
             anchors.centerIn: parent
-            width: Math.round(Math.min(parent.width, parent.height) * .88); height: width
+            width: repos * 1.22; height: width
             source: "tippos-start"; roundToIconSize: false
-            scale: bouton.pressed ? .9 : (bouton.containsMouse ? 1.05 : 1)
-            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            scale: (bouton.containsMouse ? 1 : 1 / 1.22) * (bouton.pressed ? .88 : 1)
+            Behavior on scale { SpringAnimation { spring: 6; damping: .42; mass: .7; epsilon: .002 } }
         }
     }
     fullRepresentation: Plein { id: plein; racine: racineRef }

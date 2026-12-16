@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Sign-in options
+Name[fr]=Options de connexion
+Name[ja]=サインイン オプション
+Comment=Password, PIN, face, fingerprint
+Comment[fr]=Mot de passe, PIN, visage, empreinte
+Comment[ja]=パスワード、PIN、顔、指紋
+Exec=tippos-bienvenue --connexion
+Icon=tippos-connexion
+Categories=Qt;KDE;Settings;
+Keywords=pin;password;login;hello;face;fingerprint;mot de passe;connexion;visage;empreinte;パスワード;サインイン;顔認証;指紋;
+StartupNotify=false

@@ -1,1 +1,1 @@
-<RCC><qresource prefix="/"><file>Main.qml</file><file>Carte.qml</file><file>Bouton.qml</file><file>Puce.qml</file></qresource></RCC>
+<RCC><qresource prefix="/"><file>Main.qml</file><file>Connexion.qml</file><file>Carte.qml</file><file>Bouton.qml</file><file>Puce.qml</file></qresource></RCC>

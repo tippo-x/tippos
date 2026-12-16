@@ -178,6 +178,7 @@ reboot
 %post --log=/var/log/tippos-installation.log
 set -x
 systemctl set-default graphical.target
+e2label "$(findmnt -nvo SOURCE /boot)" tippos-demarrage          # nom qui la cache dans Fichiers
 # Le bureau s'ouvrira avec le clavier choisi ici, sans le redemander
 mkdir -p /etc/tippos /etc/X11/xorg.conf.d
 # Écrit nous-mêmes : Anaconda oublie la variante (AZERTY « oss », QWERTY avec accents)
