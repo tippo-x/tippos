@@ -38,16 +38,16 @@ ApplicationWindow {
     readonly property var exAttente: ({ version: "43.20261217.0", date: "2026-12-17T04:10:00Z" })
     readonly property var exAvant: ({ version: "43.20261203.0", date: "2026-12-03T04:09:00Z" })
     function cas(c) {
-        e = { en_cours: exEnCours, attente: null, avant: exAvant, retour_prevu: false }; message = ""; confirmer = false; occupe = false; fait = "";
-        if (c === "attente") { e.attente = exAttente; message = "pret"; fait = "maj"; }
-        else if (c === "seule") e.avant = null;
+        const x = { en_cours: exEnCours, attente: null, avant: exAvant, retour_prevu: false }; message = ""; confirmer = false; occupe = false; fait = "";
+        if (c === "attente") { x.attente = exAttente; message = "pret"; fait = "maj"; }
+        else if (c === "seule") x.avant = null;
         else if (c === "ajour") message = "ajour";
         else if (c === "confirmer") confirmer = true;
-        else if (c === "retour") { e.retour_prevu = true; e.attente = exAvant; e.avant = exEnCours; message = "retour"; fait = "retour"; }
+        else if (c === "retour") { x.retour_prevu = true; x.attente = exAvant; x.avant = exEnCours; message = "retour"; fait = "retour"; }
         else if (c === "reseau") message = "reseau";
-        else if (c === "erreur") { e = null; message = "illisible"; }
+        else if (c === "erreur") message = "illisible";
         else if (c === "occupe") occupe = true;
-        eChange();
+        e = c === "erreur" ? null : x;
     }
 
     Connections {
