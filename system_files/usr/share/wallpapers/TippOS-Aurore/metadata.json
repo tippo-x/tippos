@@ -1,0 +1,19 @@
+{
+  "KPlugin": {
+    "Id": "TippOS-Aurore",
+    "Name": "Aurore",
+    "Name[fr]": "Aurore",
+    "Name[en]": "Aurora",
+    "Name[ja]": "オーロラ",
+    "Description": "Rideaux de lumière polaire au-dessus d'une crête de verre",
+    "Description[fr]": "Rideaux de lumière polaire au-dessus d'une crête de verre",
+    "Description[en]": "Curtains of polar light above a glass ridge",
+    "Description[ja]": "ガラスの稜線の上に広がる極光のカーテン",
+    "Authors": [
+      {
+        "Name": "TippOS"
+      }
+    ],
+    "Category": "Wallpaper"
+  }
+}

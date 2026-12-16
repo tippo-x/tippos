@@ -1,0 +1,19 @@
+{
+  "KPlugin": {
+    "Id": "TippOS-Lagon",
+    "Name": "Lagon",
+    "Name[fr]": "Lagon",
+    "Name[en]": "Lagoon",
+    "Name[ja]": "ラグーン",
+    "Description": "Eau turquoise, lumière sur le sable",
+    "Description[fr]": "Eau turquoise, lumière sur le sable",
+    "Description[en]": "Turquoise water and light on the sand",
+    "Description[ja]": "ターコイズの水と砂に揺れる光",
+    "Authors": [
+      {
+        "Name": "TippOS"
+      }
+    ],
+    "Category": "Wallpaper"
+  }
+}

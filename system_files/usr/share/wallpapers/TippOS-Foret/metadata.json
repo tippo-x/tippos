@@ -1,0 +1,19 @@
+{
+  "KPlugin": {
+    "Id": "TippOS-Foret",
+    "Name": "Forêt de nuit",
+    "Name[fr]": "Forêt de nuit",
+    "Name[en]": "Night Forest",
+    "Name[ja]": "夜の森",
+    "Description": "Sapins dans la brume sous la pleine lune",
+    "Description[fr]": "Sapins dans la brume sous la pleine lune",
+    "Description[en]": "Fir trees in mist under a full moon",
+    "Description[ja]": "満月の下、霧にけむる樅の森",
+    "Authors": [
+      {
+        "Name": "TippOS"
+      }
+    ],
+    "Category": "Wallpaper"
+  }
+}
