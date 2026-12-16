@@ -135,7 +135,7 @@ with tempfile.TemporaryDirectory() as tmp:
     e = ok("defaut")
     assert e["modifie"] is False and e["lecteur"]["actif"] is False and e["texte"] == "normal" and e["curseur"] == "normal" and e["daltonisme"] == "aucun"
     for f in ("kdeglobals", "kwinrc", "kcminputrc"):
-        apres = ini(os.path.join(cfg, f)); assert apres == {g: v for g, v in avant[f].items()} or {g: v for g, v in apres.items() if v} == {g: v for g, v in avant[f].items() if v}, (f, apres, avant[f])
+        apres = ini(os.path.join(cfg, f)); assert apres == avant[f], (f, apres, avant[f])
     assert not os.path.exists(os.path.join(etat_d, "tippos", "confort.json"))
     assert ok("etat")["modifie"] is False
 
