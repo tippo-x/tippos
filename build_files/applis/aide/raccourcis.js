@@ -691,7 +691,7 @@ var RACCOURCIS = [
  {
   "id": "tuer",
   "groupe": "systeme",
-  "touches": "Ctrl+Alt+Esc",
+  "touches": "Meta+Ctrl+Esc",
   "aussi": [],
   "titre": {
    "en": "Force-close a frozen app: click it",

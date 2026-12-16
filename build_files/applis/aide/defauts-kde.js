@@ -58,72 +58,72 @@ var DEFAUTS = [
  {
   "touches": "Meta+Left",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Window Quick Tile Left",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Meta+Right",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Window Quick Tile Right",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Alt+F4",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Window Close",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Meta+D",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Show Desktop",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Meta+Ctrl+Right",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Switch One Desktop to the Right",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Meta+Ctrl+Left",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Switch One Desktop to the Left",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Ctrl+F1",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Switch to Desktop 1",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Ctrl+F2",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Switch to Desktop 2",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Ctrl+F3",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Switch to Desktop 3",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Ctrl+F4",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Switch to Desktop 4",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Meta+Shift+Right",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Window to Next Screen",
-  "verifie": false
+  "verifie": true
  },
  {
-  "touches": "Ctrl+Alt+Esc",
+  "touches": "Meta+Ctrl+Esc",
   "source": "KWin, action par défaut dans kglobalshortcutsrc (groupe kwin) : Kill Window",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Meta+L",
   "source": "Plasma, verrouillage de session (groupe ksmserver : Lock Session)",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Meta+V",
   "source": "Plasma 6, historique du presse-papiers (groupe klipper)",
-  "verifie": false
+  "verifie": true
  },
  {
   "touches": "Ctrl+Space",

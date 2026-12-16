@@ -629,17 +629,17 @@ var FICHES = [
   "etapes": {
    "en": [
     "Wait a few seconds: it may just be busy.",
-    "Press Ctrl+Alt+Esc, then click the stuck window to force it to close.",
+    "Press Win+Ctrl+Esc, then click the stuck window to force it to close.",
     "Or open the system monitor (Ctrl+Shift+Esc), find the app and stop it."
    ],
    "fr": [
     "Attends quelques secondes : elle est peut-être juste occupée.",
-    "Appuie sur Ctrl+Alt+Échap, puis clique sur la fenêtre bloquée pour la forcer à fermer.",
+    "Appuie sur Win+Ctrl+Échap, puis clique sur la fenêtre bloquée pour la forcer à fermer.",
     "Ou ouvre le moniteur système (Ctrl+Maj+Échap), trouve l'appli et arrête-la."
    ],
    "ja": [
     "数秒待ってみてください。処理中なだけかもしれません。",
-    "Ctrl+Alt+Esc を押し、固まったウィンドウをクリックすると強制的に閉じます。",
+    "Win+Ctrl+Esc を押し、固まったウィンドウをクリックすると強制的に閉じます。",
     "またはシステムモニター（Ctrl+Shift+Esc）で、そのアプリを見つけて止めます。"
    ]
   },
