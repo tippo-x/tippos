@@ -1,0 +1,17 @@
+#!/usr/bin/python3
+"""Prévient, une seule fois par version, qu'une mise à jour est prête. Rien d'autre à faire : elle s'applique au redémarrage."""
+import json, locale, os, subprocess
+MEMO = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos", "maj")
+d = json.loads(subprocess.run(["rpm-ostree", "status", "--json"], capture_output=True, text=True, timeout=60).stdout)["deployments"]
+if not d or d[0].get("booted") or not d[0].get("staged"): raise SystemExit
+ident = d[0].get("checksum", "")
+try:
+    if open(MEMO).read() == ident: raise SystemExit
+except OSError: pass
+l = (os.environ.get("LANG") or "en")[:2]
+T = {"fr": ("TippOS est à jour", "La nouvelle version est prête. Elle s'activera au prochain redémarrage.", "Redémarrer", "Plus tard"),
+     "ja": ("TippOS の更新", "新しいバージョンの準備ができました。次回の再起動時に適用されます。", "再起動", "後で"),
+     "en": ("TippOS is up to date", "The new version is ready. It will be active after the next restart.", "Restart", "Later")}
+t = T.get(l, T["en"]); os.makedirs(os.path.dirname(MEMO), exist_ok=True); open(MEMO, "w").write(ident)
+r = subprocess.run(["notify-send", "-a", "TippOS", "-i", "tippos", "-A", f"oui={t[2]}", "-A", f"non={t[3]}", t[0], t[1]], capture_output=True, text=True)
+if r.stdout.strip() == "oui": subprocess.run(["qdbus-qt6", "org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown.logoutAndReboot"])

@@ -1,0 +1,6 @@
+[Unit]
+Description=TippOS : prévenir qu'une mise à jour est prête
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/tippos/maj-notif

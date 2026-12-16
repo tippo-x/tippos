@@ -1,0 +1,10 @@
+[Desktop Entry]
+DefaultProfile=TippOS.profile
+
+[MainWindow]
+MenuBar=Disabled
+ToolBarsMovable=Disabled
+
+[FileLocation]
+scrollbackUseCacheLocation=true
+scrollbackUseSystemLocation=false

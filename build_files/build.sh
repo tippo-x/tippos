@@ -1,27 +1,127 @@
 #!/bin/bash
-# Recette TippOS : ce qu'on ajoute (ou retire) par-dessus Bazzite.
-# v0.1 = « squelette qui marche » : valider toute la chaîne (recette → build → registre → signature → démarrage).
-# v0.2 = le PC vérifie lui-même la signature de chaque mise à jour TippOS.
+# Recette TippOS : ce qu'on retire, ajoute et règle par-dessus Bazzite.
+# Principe : moins de choses installées, mais tout ce qui est là est réglé d'avance.
+set -euxo pipefail
 
-set -ouex pipefail
+VERSION_TIPPOS=1.0
+DNF="dnf5 -y --setopt=install_weak_deps=False"
 
-# Copier les fichiers de system_files/ du dépôt dans l'image
-# (dont la clé publique TippOS et la règle « signatures à côté de l'image »).
-cp -avf "/ctx/system_files"/. /
+### 1. MÉNAGE ###############################################################
+# Retirer ce qui ne sert pas à un PC de bureau. --no-autoremove : ne jamais emporter une dépendance partagée.
+RETIRER=(
+  # Doublons de saisie : IBus et ses moteurs, remplacés par Fcitx5 + Mozc
+  ibus-anthy ibus-anthy-python ibus-hangul ibus-libpinyin ibus-m17n ibus-chewing ibus-typing-booster ibus-setup ibus-panel python3-ibus ibus
+  # Serveurs et outils de développeur qui tournent ou encombrent pour rien
+  akonadi-server akonadi-server-mysql mariadb-server mariadb-backup
+  gcc gcc-c++ kernel-devel kernel-devel-matched edk2-ovmf python3-botocore python3-boto3 python3-s3transfer cosign tailscale
+  # Applications en double ou très spécialisées (toutes disponibles en un clic dans la boutique)
+  waydroid-nvidia waydroid-nvidia-selinux lutris webapp-manager btrfs-assistant rom-properties rom-properties-kf6 rom-properties-utils
+  krdc krdc-libs krfb krfb-libs kdebugsettings kjournald khelpcenter plasma-vault btop nvtop kate kate-krunner-plugin kate-plugins
+  # Thèmes et fonds d'écran des autres
+  plasma-workspace-wallpapers plasma-oxygen oxygen-icon-theme oxygen-cursor-themes steamdeck-kde-presets-desktop
+)
+PRESENTS=(); for p in "${RETIRER[@]}"; do rpm -q "$p" >/dev/null 2>&1 && PRESENTS+=("$p"); done
+# Un paquet nécessaire au bureau ne doit jamais partir avec le ménage.
+$DNF --assumeno remove --no-autoremove "${PRESENTS[@]}" > /tmp/menage.txt 2>&1 || true
+if grep -qE '^ (plasma-desktop|plasma-workspace|kwin|plasma-login-manager|dolphin|bazaar|steam|NetworkManager|pipewire) ' /tmp/menage.txt; then
+  echo "::error::Le ménage emporterait un composant essentiel"; cat /tmp/menage.txt; exit 1
+fi
+$DNF remove --no-autoremove "${PRESENTS[@]}"
 
-# Politique de confiance des images : par défaut, Bazzite accepte n'importe quelle image
-# venant d'un registre inconnu. On exige que ghcr.io/tippo-x/tippos soit signée par la clé TippOS,
-# sinon le PC refuse la mise à jour (comme Bazzite le fait déjà pour ses propres images).
+# Fichiers ajoutés par Bazzite hors paquets
+rm -rf /usr/share/wallpapers/{Air,Elarun,Grey,Horos,Altai,Autumn,Fedora,F45,VGUI2.jpg,Troll.jpg,bazzite*,convergence*,giants.jxl,penguins.jxl,ublue.png} /usr/share/wallpapers/Steam\ Deck* \
+       /usr/share/plasma/look-and-feel/{com.valve.*,org.kde.air,org.kde.oxygen*} /usr/share/plasma/desktoptheme/{air,oxygen,Vapor} \
+       /usr/share/icons/{Bluecurve,KDE_Classic,Oxygen_*} /usr/share/homebrew.tar.zst /etc/profile.d/{brew,brew-bash-completion,user-motd,bazzite-neofetch}.sh \
+       /etc/xdg/autostart/{bazzite-announcement,geoclue-demo-agent,orca-autostart}.desktop /etc/xdg/menus/applications-merged/waydroid.menu /etc/xdg/Xwayland-session.d/10-ibus-x11 \
+       /etc/skel/.config/autostart /etc/skel/.var/app/org.virt_manager.virt-manager
+rm -rf /usr/share/applications/{Waydroid,Waydroid.desktop,waydroid*.desktop,discourse.desktop,bazzite-documentation.desktop,bazzite-steam-bpm.desktop,bbrew.desktop,io.github.ublue_os.yafti_gtk.desktop,net.lutris*.desktop,geoclue-demo-agent.desktop,ibus-*.desktop,org.freedesktop.IBus*.desktop}
+systemctl disable brew-setup.service brew-update.timer brew-upgrade.timer 2>/dev/null || true
+# Services d'entreprise ou de serveur : inutiles sur un PC personnel (rien n'est supprimé, un « enable » les réactive)
+systemctl disable mdmonitor.service raid-check.timer NetworkManager-wait-online.service dnf-makecache.timer rpm-ostree-countme.timer 2>/dev/null || true
+
+### 2. AJOUTS ###############################################################
+cp /ctx/repos/tippos-build.repo /etc/yum.repos.d/
+$DNF install rsms-inter-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse NetworkManager-l2tp unrar-free
+# Mozc (japonais) : ses outils Qt5 entraîneraient 70 paquets Qt5/KF5 ; on ne prend que la base Qt5.
+mkdir -p /tmp/mozc && dnf5 -y download --arch=x86_64 --arch=noarch --destdir=/tmp/mozc fcitx5-mozc qt5-qtbase qt5-qtbase-common qt5-qtbase-gui
+rpm -Uvh --nodeps --oldpackage /tmp/mozc/*.rpm
+rm -f /etc/yum.repos.d/tippos-build.repo
+
+# Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
+for c in glass darkly icones bienvenue; do [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
+[ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
+rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
+
+# Garder dans le menu Démarrer uniquement ce qu'un utilisateur ouvre vraiment
+for f in cardwire-gui firewall-config gkbd-keyboard-display gnome-disk-image-mounter gnome-disk-image-writer nvidia-settings kdesystemsettings signon-ui yad-icon-browser \
+         org.kde.kinfocenter org.kde.kwalletmanager org.kde.klipper org.kde.plasma.emojier org.kde.knewstuff-dialog6 org.gnupg.pinentry-qt org.kde.kdeconnect.sms org.kde.kdeconnect.app \
+         org.kde.kfind org.kde.kcolorschemeeditor darklystyleconfig kcm_darklydecoration input-remapper-gtk io.github.rfrench3.bazzite-updater org.kde.filelight com.gerbilsoft.rom-properties.rp-config fcitx5-configtool org.kde.kdeconnect.nonplasma org.kde.krdpserver org.kde.kmenuedit orca; do
+  d=/usr/share/applications/$f.desktop; [ -f "$d" ] || continue
+  grep -q '^NoDisplay=' "$d" && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$d" || sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$d"
+done
+
+### 3. RÉGLAGES #############################################################
+cp -rf --no-preserve=mode,ownership /ctx/system_files/. /
+(cd /ctx/system_files && find . -type f -print0) | (cd / && xargs -0 chmod 0644)
+chmod 0755 /usr/bin/tippos-* /usr/libexec/tippos/*
+chmod 0644 /etc/polkit-1/rules.d/49-tippos-clavier.rules
+
+# Si le verre liquide n'a pas compilé contre cette version de KWin, revenir au flou standard.
+if [ ! -f /usr/lib64/qt6/plugins/kwin/effects/plugins/glass.so ]; then
+  sed -i 's/^glassEnabled=true/glassEnabled=false/; s/^blurEnabled=false/blurEnabled=true/' /etc/xdg/kwinrc
+fi
+if [ ! -f /usr/lib64/qt6/plugins/styles/darkly6.so ]; then
+  sed -i 's/^widgetStyle=Darkly/widgetStyle=Breeze/' /etc/xdg/kdeglobals /usr/share/plasma/look-and-feel/org.tippos.*/contents/defaults
+  sed -i 's/org.kde.darkly/org.kde.breeze/; s/theme=Darkly/theme=Breeze/' /etc/xdg/kwinrc /usr/share/plasma/look-and-feel/org.tippos.*/contents/defaults
+fi
+
+# Double-clic sur un programme Windows → Faugus (Proton), comme sous Windows
+python3 - <<'PY'
+p = "/etc/xdg/mimeapps.list"
+try: lignes = open(p).read().splitlines()
+except FileNotFoundError: lignes = []
+if "[Default Applications]" not in lignes: lignes.append("[Default Applications]")
+i = lignes.index("[Default Applications]") + 1
+types = ["application/x-ms-dos-executable", "application/vnd.microsoft.portable-executable", "application/x-msdownload", "application/x-msi", "application/x-ms-shortcut", "application/x-bat"]
+lignes = [l for l in lignes if not any(l.startswith(t + "=") for t in types)]
+lignes[i:i] = [t + "=io.github.Faugus.faugus-launcher.desktop" for t in types]
+open(p, "w").write("\n".join(lignes) + "\n")
+PY
+
+# Confiance : seule la clé TippOS peut signer une mise à jour de TippOS
 python3 - <<'PY'
 import json
-chemin = "/etc/containers/policy.json"
-with open(chemin) as f:
-    politique = json.load(f)
-politique["transports"]["docker"]["ghcr.io/tippo-x/tippos"] = [{
-    "type": "sigstoreSigned",
-    "keyPath": "/etc/pki/containers/tippos.pub",
-    "signedIdentity": {"type": "matchRepository"},
-}]
-with open(chemin, "w") as f:
-    json.dump(politique, f, indent=4)
+p = "/etc/containers/policy.json"; d = json.load(open(p))
+d["transports"]["docker"]["ghcr.io/tippo-x/tippos"] = [{"type": "sigstoreSigned", "keyPath": "/etc/pki/containers/tippos.pub", "signedIdentity": {"type": "matchRepository"}}]
+json.dump(d, open(p, "w"), indent=4)
+p = "/usr/share/ublue-os/image-info.json"; d = json.load(open(p))
+d.update({"image-vendor": "tippo-x", "image-ref": "ostree-image-signed:docker://ghcr.io/tippo-x/tippos", "image-tag": "latest"})
+json.dump(d, open(p, "w"), indent=2)
 PY
+
+### 4. IDENTITÉ #############################################################
+F=$(rpm -E %fedora); JOUR=$(date -u +%Y%m%d)
+sed -i -e 's/^NAME=.*/NAME="TippOS"/' -e "s/^VERSION=.*/VERSION=\"$VERSION_TIPPOS ($JOUR)\"/" -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"TippOS $VERSION_TIPPOS\"/" \
+  -e 's/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME="tippos"/' -e 's#^HOME_URL=.*#HOME_URL="https://github.com/tippo-x/tippos"#' -e 's#^DOCUMENTATION_URL=.*#DOCUMENTATION_URL="https://github.com/tippo-x/tippos"#' \
+  -e 's#^SUPPORT_URL=.*#SUPPORT_URL="https://github.com/tippo-x/tippos/issues"#' -e 's#^BUG_REPORT_URL=.*#BUG_REPORT_URL="https://github.com/tippo-x/tippos/issues"#' -e 's/^LOGO=.*/LOGO=tippos/' \
+  -e "s/^BOOTLOADER_NAME=.*/BOOTLOADER_NAME=\"TippOS $VERSION_TIPPOS\"/" -e "s/^BUILD_ID=.*/BUILD_ID=\"$JOUR (Fedora $F)\"/" /usr/lib/os-release
+sed -i "s/^VERSION=.*/VERSION=\"$VERSION_TIPPOS\"/; s/^DESCRIPTION=.*/DESCRIPTION=\"Bazzite NVIDIA, verre liquide, réflexes Windows, saisie japonaise\"/" /usr/share/tippos/tippos-release
+for t in 24 32 48 256; do d=/usr/share/icons/hicolor/${t}x${t}/places; [ -f $d/start-here.png ] && rm -f $d/start-here.png; done
+install -Dm644 /usr/share/icons/hicolor/scalable/apps/tippos.svg /usr/share/icons/hicolor/scalable/places/start-here.svg
+[ -f /usr/share/tippos/logo-demarrage.png ] && cp /usr/share/tippos/logo-demarrage.png /usr/share/plymouth/themes/spinner/watermark.png
+
+### 5. SERVICES #############################################################
+systemctl enable tippos-applis.service fwupd-refresh.timer
+systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer
+
+### 6. CACHES ET DÉMARRAGE ##################################################
+gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
+fc-cache -f
+update-desktop-database /usr/share/applications || true
+glib-compile-schemas /usr/share/glib-2.0/schemas || true
+# L'image de démarrage contient l'écran de boot : on la refait pour y mettre le logo TippOS.
+KV=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | tail -1)
+export DRACUT_NO_XATTR=1; mkdir -p "$(realpath -m /root)"
+dracut --force --no-hostonly --reproducible --zstd --kver "$KV" --add "ostree fido2" "/usr/lib/modules/$KV/initramfs.img"
+chmod 0600 "/usr/lib/modules/$KV/initramfs.img"
+rm -rf /tmp/* /var/cache/* /var/log/* /var/lib/dnf 2>/dev/null || true

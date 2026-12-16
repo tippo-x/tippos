@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""Meilleure fréquence pour chaque écran, la première fois qu'on le voit.
+KWin choisit la bonne définition et la bonne échelle, mais souvent 60 Hz sur un écran 144/240 Hz.
+Un écran déjà vu n'est plus jamais modifié : le choix de l'utilisateur est respecté."""
+import glob, hashlib, json, os, subprocess, time
+MEMO = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos", "ecrans.json")
+def identite(nom):
+    for f in glob.glob(f"/sys/class/drm/card*-{nom}/edid"):
+        try: b = open(f, "rb").read()
+        except OSError: continue
+        if b: return hashlib.sha256(b).hexdigest()[:24]
+    return None
+def lire():
+    r = subprocess.run(["kscreen-doctor", "-j"], capture_output=True, text=True, timeout=20)
+    return json.loads(r.stdout[r.stdout.index("{"):])["outputs"]
+try: connus = set(json.load(open(MEMO)))
+except (OSError, ValueError): connus = set()
+time.sleep(1)
+for e in lire():
+    if not e.get("connected", True) or not e.get("enabled"): continue
+    cle = identite(e["name"])
+    if not cle or cle in connus: continue
+    modes = e["modes"]; actuel = next((m for m in modes if m["id"] == e.get("currentModeId")), None)
+    if actuel:
+        t = lambda m: (m["size"]["width"], m["size"]["height"])
+        mieux = max((m for m in modes if t(m) == t(actuel)), key=lambda m: m["refreshRate"])
+        if mieux["refreshRate"] > actuel["refreshRate"] + 1:
+            subprocess.run(["kscreen-doctor", f"output.{e['name']}.mode.{mieux['id']}"], timeout=20)
+    connus.add(cle)
+os.makedirs(os.path.dirname(MEMO), exist_ok=True); json.dump(sorted(connus), open(MEMO, "w"))

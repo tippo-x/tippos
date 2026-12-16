@@ -1,0 +1,9 @@
+[Unit]
+Description=TippOS : vérifier si une mise à jour attend un redémarrage
+
+[Timer]
+OnStartupSec=10min
+OnUnitActiveSec=2h
+
+[Install]
+WantedBy=timers.target

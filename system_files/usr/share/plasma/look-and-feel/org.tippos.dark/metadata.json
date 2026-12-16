@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "TippOS" }],
+        "Category": "",
+        "Description": "Verre liquide, dock et barre du haut",
+        "Id": "org.tippos.dark",
+        "License": "GPL-3.0",
+        "Name": "TippOS sombre",
+        "Version": "1.0",
+        "Website": "https://github.com/tippo-x/tippos"
+    },
+    "X-Plasma-APIVersion": "2"
+}
