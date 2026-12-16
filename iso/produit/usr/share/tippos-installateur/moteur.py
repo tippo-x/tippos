@@ -181,20 +181,17 @@ systemctl set-default graphical.target
 mkdir -p /etc/tippos; echo '{c['disposition']}:{c.get('variante', '')}' > /etc/tippos/clavier
 # Les mises à jour devront porter la signature TippOS
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry {image}
-# Secure Boot : la clé du noyau est proposée au premier démarrage (écran bleu « Enroll MOK », mot de passe : tippos)
-C=/etc/pki/akmods/certs/akmods-ublue.der
-if mokutil --sb-state 2>/dev/null | grep -q enabled && [ -e $C ]; then mokutil --timeout -1; printf 'tippos\\ntippos\\n' | mokutil --import $C; fi
-# Si cet écran bleu est manqué (il ne vient qu'une fois), le noyau est refusé : GRUB rouvre alors l'enregistrement, avec la clé rangée sur le disque
-if [ -e $C ] && [ -d /boot/efi/EFI ]; then
-cp $C /boot/efi/CLE-TIPPOS.der
-cat > /boot/grub2/custom.cfg <<'FIN'
-menuentry 'Secure Boot : enregistrer la cle TippOS / enroll the TippOS key' --id tippos-cle {{
-  search --no-floppy --file /EFI/fedora/mmx64.efi --set=esp
-  chainloader ($esp)/EFI/fedora/mmx64.efi
+# Secure Boot réactivé plus tard : le noyau serait refusé. Le menu de démarrage rouvre alors les réglages du PC, jamais d'écran d'enregistrement de clé
+[ -d /boot/efi/EFI ] && cat > /boot/grub2/custom.cfg <<'FIN'
+menuentry 'TippOS' --id tippos-reglages {{
+  clear
+  echo 'Secure Boot est active : TippOS ne peut pas demarrer. Desactive-le, les reglages du PC vont s ouvrir.'
+  echo 'Secure Boot is on, so TippOS cannot start. Turn it off: the PC settings are about to open.'
+  sleep 8
+  fwsetup
 }}
-set fallback=tippos-cle
+set fallback=tippos-reglages
 FIN
-fi
 %end
 
 %onerror
@@ -209,6 +206,9 @@ while [ ! -e {TRAVAIL}/redemarrer ]; do sleep 1; done
 """
 
 def secure_boot(): return "enabled" in sortie("mokutil", "--sb-state")
+def ouvrir_reglages():
+    """Redémarre dans les réglages du PC (BIOS / UEFI). Si la carte mère ne sait pas le faire, redémarre simplement."""
+    if subprocess.run(["systemctl", "--no-wall", "reboot", "--firmware-setup"]).returncode: sortie("systemctl", "--no-wall", "reboot")
 
 class Installation:
     """Lance Anaconda sans écran et traduit ce qu'il raconte en avancement de 0 à 1."""
