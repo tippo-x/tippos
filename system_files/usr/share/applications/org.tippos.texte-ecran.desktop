@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Copy text from screen
+Name[fr]=Copier le texte de l'écran
+Name[ja]=画面のテキストをコピー
+Comment=Select an area: its text goes to the clipboard (French, English, Japanese)
+Comment[fr]=Entoure une zone : son texte va dans le presse-papiers (français, anglais, japonais)
+Comment[ja]=範囲を選ぶと、そのテキストがクリップボードにコピーされます（フランス語・英語・日本語）
+Exec=/usr/libexec/tippos/texte-ecran
+Icon=edit-select-text
+Categories=Utility;
+Keywords=ocr;text;copy;screenshot;capture;clipboard;japanese;texte;copier;écran;capture d'écran;presse-papiers;japonais;OCR;テキスト;コピー;画面;文字認識;スクリーンショット;日本語;
+StartupNotify=false
