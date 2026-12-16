@@ -16,7 +16,12 @@ Item {
     // ---- état
     property string mode: "off"            // off | choix | remplir
     property var sortie: null              // écran concerné
-    onModeChanged: { var n = 0, w = Workspace.windows; for (var i = 0; i < w.length; i++) if (w[i].internal) n++; console.info("tippos_ranger: voile.visible=" + voile.visible + " mode=" + mode + " fenetres internes=" + n + " sortie=" + sortie); }
+    property var voileObj: null
+    onModeChanged: {
+        if (mode !== "off" && !voileObj) voileObj = voileComp.createObject(null);
+        else if (mode === "off" && voileObj) { voileObj.destroy(30); voileObj = null; }
+        console.info("tippos_ranger: mode=" + mode + " voile=" + (voileObj ? voileObj.visible : "aucun"));
+    }
     property rect zone: Qt.rect(0, 0, 1, 1) // zone de travail réelle (sans barre ni Dock)
     property var cible: null               // fenêtre à placer en premier
     property var dispo: null               // disposition choisie
@@ -223,9 +228,11 @@ Item {
     }
 
     // ---- affichage : une fenêtre transparente sur tout l'écran concerné
+    Component {
+    id: voileComp
     QW.Window {
         id: voile
-        visible: racine.mode !== "off" && racine.sortie !== null
+        visible: true
         flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
         color: "transparent"
         x: racine.sortie ? racine.sortie.geometry.x : 0
@@ -374,5 +381,6 @@ Item {
                 style: Text.Outline; styleColor: racine.clair ? "#80ffffff" : "#80000000"
             }
         }
+    }
     }
 }
