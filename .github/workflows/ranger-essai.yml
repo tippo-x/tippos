@@ -19,7 +19,7 @@ jobs:
       - name: Explorer
         run: |
           cat /usr/share/kwin/scripts/desktopchangeosd/contents/ui/main.qml
-          which dbus-send gdbus busctl kglobalacceld; ls /usr/libexec | grep -i kglobal
+          ls /usr/libexec /usr/lib64/libexec 2>/dev/null| grep -i kglobal || true
           mkdir -p /usr/share/kwin/scripts/sonde/contents/ui
           cat > /usr/share/kwin/scripts/sonde/metadata.json <<'J'
           {"KPackageStructure":"KWin/Script","KPlugin":{"Id":"sonde","Name":"sonde","Version":"1"},"X-Plasma-API":"declarativescript","X-Plasma-MainScript":"ui/main.qml"}
