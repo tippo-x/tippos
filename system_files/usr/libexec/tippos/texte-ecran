@@ -35,13 +35,17 @@ def lancer(png, langue, psm):
     score = sum(len(m[0]) * m[1] for m in mots if not isinstance(m, str))   # caractères lus, pondérés par la confiance
     return nettoyer(texte), score
 def lire(image):
-    """Texte de l'image. Essaie la lecture horizontale (français, anglais, japonais) et, si la zone est haute, la verticale à deux échelles ; garde la meilleure."""
+    """Texte de l'image : lecture horizontale (japonais d'abord, qui lit mieux le japonais ; sans japonais trouvé, français d'abord, qui garde les accents),
+    puis verticale à deux échelles si la zone est haute ; on garde la meilleure."""
     png = image + ".prep.png"; essais = []
+    def passe(langue, f=None):
+        i = preparer(image, f)
+        if langue == "jpn_vert" and i.height * 2 < i.width: return None   # zone large : pas de colonnes
+        i.save(png); return lancer(png, langue, 5 if langue == "jpn_vert" and min(i.size) < 500 else (6 if i.height < 400 else 3))
     try:
-        for langue, f in (("jpn+eng+fra", None), ("fra+eng+jpn", None), ("jpn_vert", 1), ("jpn_vert", 2)):   # l'ordre des langues change la lecture : japonais en premier lit mieux le japonais, français en premier garde les accents
-            i = preparer(image, f)
-            if langue == "jpn_vert" and i.height * 2 < i.width: continue       # zone large : pas de colonnes
-            i.save(png); essais.append(lancer(png, langue, 5 if min(i.size) < 500 and langue == "jpn_vert" else (6 if i.height < 400 else 3)))
+        h = passe("jpn+eng+fra")
+        if not re.search(f"[{CJ}]", h[0]): h = passe("fra+eng+jpn") or h
+        essais = [x for x in (h, passe("jpn_vert", 1), passe("jpn_vert", 2)) if x]
     finally:
         try: os.remove(png)
         except OSError: pass
