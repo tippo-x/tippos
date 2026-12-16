@@ -1,0 +1,27 @@
+name: Démarrages en boucle
+# Démarre l'ISO 120 fois et compte les démarrages figés ; la première fois, une photo par seconde. À lancer à la main quand le démarrage de la clé change.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  iso:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: mkdir -p sortie && sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/sortie:/sortie" registry.fedoraproject.org/fedora:45 bash /iso/fabriquer.sh 45 /sortie tippos.essai
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: iso-boucle, path: sortie/TippOS-installation.iso, compression-level: 0, retention-days: 1 }
+  boucle:
+    needs: iso
+    runs-on: ubuntu-26.04
+    timeout-minutes: 70
+    strategy: { fail-fast: false, matrix: { lot: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Préparer la machine virtuelle
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf && sudo chmod 666 /dev/kvm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: { name: iso-boucle, path: cle }
+      - run: python3 essais/boucle.py cle/TippOS-installation.iso 15 captures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "boucle-${{ matrix.lot }}", path: captures }
