@@ -40,6 +40,8 @@ GROUPES = {
     # Steam : jeux et téléchargements, mais les parties sauvegardées dans les préfixes Wine (users/, ProgramData) restent copiées
     "jeux": [f"{b}/steamapps/{d}/" for b in STEAM for d in ("common", "downloading", "shadercache", "temp", "workshop/content")]
             + [f"{b}/steamapps/compatdata/*/pfx/drive_c/{d}/" for b in STEAM for d in ("windows", "Program Files", "Program Files (x86)")]
+            + [f"{b}/compatibilitytools.d/" for b in STEAM] + [".local/share/umu/", ".var/app/*/data/umu/"]                  # Proton et son environnement : plusieurs Go, retéléchargés tout seuls
+            + [f"Faugus/*/{x}drive_c/{d}/" for x in ("", "pfx/") for d in ("windows", "Program Files", "Program Files (x86)")]
             + ["+Games/Heroic/Prefixes/", "Games/Heroic/*/"],
     "conteneurs": [".local/share/containers/", ".local/share/docker/", ".local/share/flatpak/", ".local/share/distrobox/"],
 }
