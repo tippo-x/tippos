@@ -2,7 +2,8 @@
 Le travail risqué (partitions, démarrage, comptes) est confié à Anaconda, l'installateur de Fedora, piloté par un kickstart."""
 import json, os, re, shlex, subprocess, time, urllib.request
 
-REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9; TRAVAIL = "/run/tippos-installateur"; PAQUETS = "/tmp/packaging.log"
+REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9; ETIQUETTE = "essai" if "tippos.essai" in open("/proc/cmdline").read().split() else "latest"          # essais automatiques seulement
+TRAVAIL = "/run/tippos-installateur"; PAQUETS = "/tmp/packaging.log"
 GPT_WINDOWS = {"de94bba4-06d1-4d40-a16a-bfd50179d6ac"}                       # partition de récupération de Windows
 GPT_EFI = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"; NTFS = {"ntfs", "bitlocker"}
 RESERVES = {"root", "bin", "daemon", "adm", "lp", "sync", "shutdown", "halt", "mail", "operator", "games", "ftp", "nobody", "dbus", "tss", "polkitd", "wheel", "sudo", "admin", "users", "audio", "video", "disk", "input", "render", "systemd", "sddm", "avahi", "chrony", "colord", "flatpak", "geoclue", "pipewire", "rtkit", "usbmuxd", "gamemode", "docker", "libvirt", "kvm", "sshd", "rpc", "bazzite"}
@@ -112,7 +113,7 @@ def poids(image):
         def lire(ref):
             q = urllib.request.Request(f"https://{REGISTRE}/v2/{DEPOT}/{image}/manifests/{ref}", headers={"Authorization": f"Bearer {j}", "Accept": "application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json"})
             return json.load(urllib.request.urlopen(q, timeout=15))
-        m = lire("latest")
+        m = lire(ETIQUETTE)
         if "manifests" in m: m = lire(next(x["digest"] for x in m["manifests"] if x["platform"]["architecture"] == "amd64"))
         return sum(c["size"] for c in m["layers"])
     except Exception: return 0
@@ -154,7 +155,8 @@ def recette(c):
     d = f"disk/by-id/{os.path.basename(c['disque']['lien'])}" if c["disque"].get("lien") else c["disque"]["peripherique"]
     assert re.fullmatch(r"[A-Za-z0-9._:/+-]+", d), "nom de disque inattendu"
     assert identifiant_valide(c["identifiant"]) and re.fullmatch(r"[a-z-]+", c["image"]) and re.fullmatch(r"[A-Za-z0-9_+/-]+", c["fuseau"]) and re.fullmatch(r"[A-Za-z_]+\.UTF-8", c["locale"])
-    nom = re.sub(r'[\x00-\x1f":\\,]', " ", c["nom"]).strip() or c["identifiant"]; image = f"{REGISTRE}/{DEPOT}/{c['image']}:latest"
+    assert re.fullmatch(r"[a-z]{2,12}", c["disposition"]) and re.fullmatch(r"[A-Za-z0-9_-]{0,24}", c.get("variante", ""))
+    nom = re.sub(r'[\x00-\x1f":\\,]', " ", c["nom"]).strip() or c["identifiant"]; image = f"{REGISTRE}/{DEPOT}/{c['image']}:{ETIQUETTE}"
     return f"""# Écrit par l'installateur TippOS. Sans --utc : Windows est sur un autre disque et lit l'horloge du PC en heure locale
 lang {c['locale']}
 {clavier_ks(c['disposition'], c.get('variante', ''), c.get('seconde', ''))}
@@ -176,22 +178,34 @@ reboot
 %post --log=/var/log/tippos-installation.log
 set -x
 systemctl set-default graphical.target
+# Le bureau s'ouvrira avec le clavier choisi ici, sans le redemander
+mkdir -p /etc/tippos /etc/X11/xorg.conf.d
+# Écrit nous-mêmes : Anaconda oublie la variante (AZERTY « oss », QWERTY avec accents)
+cat > /etc/X11/xorg.conf.d/00-keyboard.conf <<'FIN'
+Section "InputClass"
+        Identifier "system-keyboard"
+        MatchIsKeyboard "on"
+        Option "XkbLayout" "{c['disposition'] + (',' + c['seconde'] if c.get('seconde') else '')}"
+        Option "XkbModel" "{'jp106' if c['disposition'] == 'jp' else 'pc105'}"
+        Option "XkbVariant" "{c.get('variante', '') + (',' if c.get('seconde') else '')}"{chr(10) + '        Option "XkbOptions" "grp:alt_shift_toggle"' if c.get('seconde') else ''}
+EndSection
+FIN
+echo '{c['disposition']}:{c.get('variante', '')}' > /etc/tippos/clavier
 # Les mises à jour devront porter la signature TippOS
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry {image}
-# Secure Boot : la clé du noyau est proposée au premier démarrage (écran bleu « Enroll MOK », mot de passe : tippos)
-C=/etc/pki/akmods/certs/akmods-ublue.der
-if mokutil --sb-state 2>/dev/null | grep -q enabled && [ -e $C ]; then mokutil --timeout -1; printf 'tippos\\ntippos\\n' | mokutil --import $C; fi
-# Si cet écran bleu est manqué (il ne vient qu'une fois), le noyau est refusé : GRUB rouvre alors l'enregistrement, avec la clé rangée sur le disque
-if [ -e $C ] && [ -d /boot/efi/EFI ]; then
-cp $C /boot/efi/CLE-TIPPOS.der
-cat > /boot/grub2/custom.cfg <<'FIN'
-menuentry 'Secure Boot : enregistrer la cle TippOS / enroll the TippOS key' --id tippos-cle {{
-  search --no-floppy --file /EFI/fedora/mmx64.efi --set=esp
-  chainloader ($esp)/EFI/fedora/mmx64.efi
+# Pas de menu noir à chaque démarrage : Échap (ou Maj) au tout début le fait apparaître, pour revenir à la version d'avant.
+# Secure Boot réactivé plus tard : le noyau serait refusé. Le menu de démarrage rouvre alors les réglages du PC, jamais d'écran d'enregistrement de clé
+[ -d /boot/efi/EFI ] && cat > /boot/grub2/custom.cfg <<'FIN'
+if [ -z "${{menu_show_once_timeout}}" ]; then set timeout_style=hidden; set timeout=1; fi
+menuentry 'TippOS' --id tippos-reglages {{
+  clear
+  echo 'Secure Boot est active : TippOS ne peut pas demarrer. Desactive-le, les reglages du PC vont s ouvrir.'
+  echo 'Secure Boot is on, so TippOS cannot start. Turn it off: the PC settings are about to open.'
+  sleep 8
+  fwsetup
 }}
-set fallback=tippos-cle
+set fallback=tippos-reglages
 FIN
-fi
 %end
 
 %onerror
@@ -206,6 +220,9 @@ while [ ! -e {TRAVAIL}/redemarrer ]; do sleep 1; done
 """
 
 def secure_boot(): return "enabled" in sortie("mokutil", "--sb-state")
+def ouvrir_reglages():
+    """Redémarre dans les réglages du PC (BIOS / UEFI). Si la carte mère ne sait pas le faire, redémarre simplement."""
+    if subprocess.run(["systemctl", "--no-wall", "reboot", "--firmware-setup"]).returncode: sortie("systemctl", "--no-wall", "reboot")
 
 class Installation:
     """Lance Anaconda sans écran et traduit ce qu'il raconte en avancement de 0 à 1."""

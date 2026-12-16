@@ -18,6 +18,6 @@ cp -r "$ICI/produit" "$W/produit"; mkdir -p "$W/produit/usr/share/fonts/inter"; 
 find "$W/produit" -type f -exec chmod 644 {} +; chmod 755 "$W/produit/usr/libexec/tippos-installateur"
 (cd "$W/produit" && find . | cpio -o -H newc --owner=0:0 --quiet | gzip -9) > ajout/images/product.img
 mkdir -p "$SORTIE"
-# Premier écran : on entre directement dans l'installateur (3 s pour choisir autre chose), sans test de la clé imposé
-mkksiso --volid TIPPOS --add ajout/images -R 'set default="1"' 'set default="0"' -R 'set timeout=60' 'set timeout=3' -R "Install Fedora $F" "Installer TippOS / Install TippOS" -R "Test this media & install Fedora $F" "Verifier la cle puis installer TippOS" "$ISO" "$SORTIE/TippOS-installation.iso"
+# Premier écran : on entre directement dans l'installateur (menu caché ; Échap pendant 2 s pour l'ouvrir : mode graphique simple, vérification de la clé), sans test de la clé imposé
+mkksiso --volid TIPPOS --add ajout/images -R 'set default="1"' 'set default="0"' -R 'set timeout=60' 'set timeout_style=hidden; set timeout=2' -R "Install Fedora $F" "Installer TippOS / Install TippOS" -R "Test this media & install Fedora $F" "Verifier la cle puis installer TippOS" "$ISO" "$SORTIE/TippOS-installation.iso"
 cd "$SORTIE"; sha256sum TippOS-installation.iso > TippOS-installation.iso.sha256; ls -lh
