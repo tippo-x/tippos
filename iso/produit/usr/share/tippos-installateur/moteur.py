@@ -12,13 +12,6 @@ def sortie(*c, **k):
     try: return subprocess.run(c, capture_output=True, text=True, timeout=k.pop("timeout", 30), **k).stdout
     except (OSError, subprocess.TimeoutExpired): return ""
 
-def tuer(motif):
-    """pkill n'existe pas dans l'environnement de l'installateur."""
-    for p in filter(str.isdigit, os.listdir("/proc")):
-        try:
-            if motif in open(f"/proc/{p}/cmdline").read().replace("\0", " ") and int(p) != os.getpid(): os.kill(int(p), 15)
-        except OSError: pass
-
 # ───────────── Disques ─────────────
 def _descendants(d):
     for e in d.get("children") or []:
@@ -232,12 +225,12 @@ class Installation:
         s.depart = s.base = None; s.vu = time.monotonic(); s.journal = f"{TRAVAIL}/anaconda.log"
     def lancer(s):
         os.makedirs(TRAVAIL, mode=0o700, exist_ok=True)
-        for f in (f"{TRAVAIL}/fini", f"{TRAVAIL}/redemarrer", f"{TRAVAIL}/erreur", PAQUETS):
+        for f in (f"{TRAVAIL}/fini", f"{TRAVAIL}/redemarrer", f"{TRAVAIL}/erreur", f"{TRAVAIL}/coupure", PAQUETS):
             if os.path.exists(f): os.remove(f)
         ks = f"{TRAVAIL}/installation.ks"
         with open(os.open(ks, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: f.write(recette(s.choix))
         e = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "GDK_BACKEND")}
-        s.p = subprocess.Popen(["anaconda", "--cmdline", f"--kickstart={ks}"], stdin=subprocess.DEVNULL, stdout=open(s.journal, "w"), stderr=subprocess.STDOUT, env={**e, "LANG": "C.UTF-8"})
+        s.p = subprocess.Popen(["anaconda", "--cmdline", f"--kickstart={ks}"], stdin=subprocess.DEVNULL, stdout=open(s.journal, "w"), stderr=subprocess.STDOUT, env={**e, "LANG": "C.UTF-8", "PATH": "/usr/libexec/tippos-outils:" + e.get("PATH", "/usr/bin:/usr/sbin")})
     def suivre(s):
         """À appeler chaque seconde."""
         lire = lambda f: open(f, errors="replace").read() if os.path.exists(f) else ""
@@ -258,6 +251,3 @@ class Installation:
         e = time.monotonic() - s.depart; f = (recu() - s.base) / s.total
         return None if e < 20 or f < .01 else e / f * (1 - f) * 1.12
     def redemarrer(s): open(f"{TRAVAIL}/redemarrer", "w").close()
-    def nettoyer(s):
-        if hasattr(s, "p") and s.p.poll() is None: s.p.terminate()
-        tuer("pyanaconda.modules"); time.sleep(2); sortie("umount", "-R", "/mnt/sysimage"); sortie("umount", "-R", "/mnt/sysroot"); sortie("rm", "-f", "/run/anaconda.pid")

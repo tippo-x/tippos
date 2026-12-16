@@ -1,0 +1,17 @@
+{
+  "KPlugin": {
+    "Id": "TippOS-Encre",
+    "Name": "Ink and Paper",
+    "Name[fr]": "Encre et papier",
+    "Name[ja]": "墨と和紙",
+    "Description": "Ink-wash mountains on Japanese paper",
+    "Description[fr]": "Montagnes lavées à l'encre sur papier japonais",
+    "Description[ja]": "和紙に描かれた水墨の山並み",
+    "Authors": [
+      {
+        "Name": "TippOS"
+      }
+    ],
+    "Category": "Wallpaper"
+  }
+}

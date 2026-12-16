@@ -3,7 +3,7 @@
 # Principe : moins de choses installées, mais tout ce qui est là est réglé d'avance.
 set -euxo pipefail
 
-VERSION_TIPPOS=1.2
+VERSION_TIPPOS=1.3
 export NOM=${NOM:-tippos}; NOM=${NOM##*/}
 DNF="dnf5 -y --setopt=install_weak_deps=False"
 
@@ -42,7 +42,7 @@ systemctl disable mdmonitor.service raid-check.timer NetworkManager-wait-online.
 
 ### 2. AJOUTS ###############################################################
 cp /ctx/repos/tippos-build.repo /etc/yum.repos.d/
-$DNF install rsms-inter-fonts google-carlito-fonts google-crosextra-caladea-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse NetworkManager-l2tp unrar-free
+$DNF install rsms-inter-fonts google-carlito-fonts google-crosextra-caladea-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse NetworkManager-l2tp unrar-free tesseract tesseract-langpack-fra tesseract-langpack-eng tesseract-langpack-jpn tesseract-langpack-jpn_vert python3-pillow wl-clipboard
 # Mozc (japonais) : ses outils Qt5 entraîneraient 70 paquets Qt5/KF5 ; on ne prend que la base Qt5.
 mkdir -p /tmp/mozc && dnf5 -y download --arch=x86_64 --arch=noarch --destdir=/tmp/mozc fcitx5-mozc qt5-qtbase qt5-qtbase-common qt5-qtbase-gui
 rpm -Uvh --nodeps --oldpackage /tmp/mozc/*.rpm
@@ -57,14 +57,14 @@ rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org
 
 # Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
 # Un composant compilé pour d'autres bibliothèques que celles de cette image ne se chargerait pas : il est écarté, bruyamment.
-for c in glass darkly dock connexion bienvenue; do
+for c in glass darkly dock connexion bienvenue versions; do
   [ -d "/composants/$c" ] || continue
   M=$(find "/composants/$c" -type f \( -name '*.so*' -o -path '*/bin/*' \) -exec ldd {} \; 2>&1 | grep -E 'not found|no version information' | sort -u | head -5 || true)
   [ -z "$M" ] && continue
   echo "::warning title=TippOS::$c incompatible avec cette image, écarté : $(tr '\n' ' ' <<< "$M")"; ECARTES="${ECARTES:-} $c"
-  [ "$c" = bienvenue ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }
+  [ "$c" = bienvenue ] || [ "$c" = versions ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }
 done
-for c in glass darkly dock connexion icones bienvenue; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
+for c in glass darkly dock connexion icones bienvenue versions; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
 [ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
 rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
 
@@ -96,6 +96,8 @@ if grep -q 'Preparing System - Please wait, this may take a while' $H; then
 else echo "::warning title=TippOS::Message du premier démarrage introuvable"; fi
 cp -rf --no-preserve=mode,ownership /ctx/system_files/. /
 (cd /ctx/system_files && find . -type f -print0) | (cd / && xargs -0 chmod 0644)
+# Sans metadata.json, Plasma refuse de remettre un fond d'écran une fois qu'on en a changé
+for f in /usr/share/wallpapers/TippOS*; do python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["KPlugin"]["Id"] == sys.argv[2]' "$f/metadata.json" "$(basename "$f")"; done
 chmod 0755 /usr/bin/tippos-* /usr/libexec/tippos/*
 rm -f /etc/xdg/kglobalshortcutsrc
 chmod 0644 /etc/polkit-1/rules.d/49-tippos-clavier.rules

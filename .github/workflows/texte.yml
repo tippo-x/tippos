@@ -1,0 +1,31 @@
+name: Texte de l'écran
+# Lit des images de texte (français, anglais, japonais, vertical) avec les paquets ajoutés à l'image, dans l'image TippOS publiée.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['system_files/usr/libexec/tippos/texte-ecran', 'tests/test_texte_ecran.py', '.github/workflows/texte.yml']
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  lecture:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    container:
+      image: ghcr.io/tippo-x/tippos-amd:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Installer les paquets ajoutés par build.sh (même liste que l'image)
+        run: |
+          P=$(grep -oE '\b(tesseract[a-z_-]*|python3-pillow|wl-clipboard)\b' build_files/build.sh | sort -u | tr '\n' ' ')
+          echo "Paquets : $P"
+          dnf5 -y --setopt=install_weak_deps=False install $P google-noto-sans-cjk-vf-fonts dejavu-sans-fonts 2>&1 | tail -15 || true
+          echo "### Poids installé (Mo)"; rpm -q --qf '%{SIZE} %{NAME}\n' $P | awk '{s+=$1; printf "%7.1f %s\n",$1/1048576,$2} END {printf "%7.1f TOTAL\n",s/1048576}'
+          echo "### Dépendances installées par cette étape"; dnf5 history info last 2>/dev/null | grep -E 'Install|Upgrade' | head -30 || true
+      - name: Lire les images
+        run: python3 -B tests/test_texte_ecran.py

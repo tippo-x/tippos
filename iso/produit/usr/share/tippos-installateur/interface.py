@@ -268,6 +268,7 @@ class Installateur(Gtk.ApplicationWindow):
         fond(moteur.disques, verifie)
     def battre(s):
         t = s.travail; t.suivre(); s.n += 1
+        if os.path.exists(f"{moteur.TRAVAIL}/coupure") and not t.erreur: s.etape.set_label(s.t("coupure")); s.reste.set_label(" "); return True      # le relais attend la connexion, puis continue
         if t.erreur: s.journal.get_buffer().set_text(t.erreur); s.aller("erreur"); return False
         if t.fini: s.aller("fini"); return False
         s.barre.set_fraction(t.part); s.pourcent.set_label(f"{int(t.part * 100)} %"); s.etape.set_label(s.t("e_disque" if t.etape == "disque" else t.etape))
@@ -280,7 +281,7 @@ class Installateur(Gtk.ApplicationWindow):
     def redemarrer(s): s.suite.set_sensitive(False); s.travail.redemarrer()
     def page_erreur(s):
         s.journal = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR); return s.page("erreur", "erreur_s", Gtk.Expander(label=s.t("details"), child=defilant(s.journal, min_content_height=260)))
-    def reessayer(s): s.suite.set_sensitive(False); fond(s.travail.nettoyer, lambda _: s.aller("disque"))
+    def reessayer(s): s.suite.set_sensitive(False); moteur.sortie("systemctl", "--no-wall", "reboot")      # relancer Anaconda sans redémarrer se fige : on repart de la clé, proprement
 
 class Application(Gtk.Application):
     def __init__(s): super().__init__(application_id="org.tippos.installateur", flags=Gio.ApplicationFlags.NON_UNIQUE); s.code = 0

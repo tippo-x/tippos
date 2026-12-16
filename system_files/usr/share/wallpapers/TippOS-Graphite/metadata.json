@@ -1,0 +1,17 @@
+{
+  "KPlugin": {
+    "Id": "TippOS-Graphite",
+    "Name": "Graphite",
+    "Name[fr]": "Graphite",
+    "Name[ja]": "グラファイト",
+    "Description": "Very calm glass planes, made for focus",
+    "Description[fr]": "Plans de verre très calmes, pour se concentrer",
+    "Description[ja]": "集中のための、静かなガラスの面",
+    "Authors": [
+      {
+        "Name": "TippOS"
+      }
+    ],
+    "Category": "Wallpaper"
+  }
+}

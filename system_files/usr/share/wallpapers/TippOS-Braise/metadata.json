@@ -1,0 +1,17 @@
+{
+  "KPlugin": {
+    "Id": "TippOS-Braise",
+    "Name": "Embers",
+    "Name[fr]": "Braise",
+    "Name[ja]": "残り火",
+    "Description": "Glowing glass blades and drifting embers",
+    "Description[fr]": "Lames de verre incandescentes et braises en suspension",
+    "Description[ja]": "燃えるガラスの刃と舞い上がる火の粉",
+    "Authors": [
+      {
+        "Name": "TippOS"
+      }
+    ],
+    "Category": "Wallpaper"
+  }
+}

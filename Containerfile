@@ -12,6 +12,7 @@ FROM ${BASE} AS composants
 COPY build_files/composants.sh build_files/boutons-fenetre.py build_files/dock.py /ctx/
 COPY build_files/repos /ctx/repos
 COPY build_files/bienvenue /ctx/bienvenue
+COPY build_files/versions /ctx/versions
 COPY build_files/connexion /ctx/connexion
 RUN bash /ctx/composants.sh
 

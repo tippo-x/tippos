@@ -1,0 +1,41 @@
+#!/usr/bin/python3 -I
+"""Versions de TippOS, en administrateur (par pkexec). Trois commandes fixes, aucun argument libre :
+  versions etat     JSON : en_cours, attente (prête au redémarrage), avant (version d'avant), retour_prevu
+  versions maj      bootc upgrade, la sortie défile ; code 5 = pas d'Internet
+  versions retour   bootc rollback : la version d'avant démarrera au prochain redémarrage"""
+import json, re, subprocess, sys
+BOOTC = "/usr/bin/bootc"
+RESEAU = re.compile(r"resolve|connect|network|dns|timed? ?out|unreachable|Temporary failure|dial tcp|no route", re.I)
+
+def _ver(d):
+    """Une entrée de `bootc status` (booted, staged, rollback) → version, date, image ; None si absente."""
+    if not d: return None
+    im = d.get("image") or {}; ref = (im.get("image") or {}).get("image") or ""
+    return {"version": im.get("version") or "", "date": im.get("timestamp") or "", "image": ref, "empreinte": (im.get("imageDigest") or "")[7:19]}
+
+def analyser(texte):
+    """JSON de `bootc status --json` → ce que l'écran affiche. Lève ValueError si ce n'est pas un hôte bootc."""
+    try: s = json.loads(texte)["status"]
+    except (ValueError, KeyError, TypeError): raise ValueError("pas de statut bootc")
+    if not isinstance(s, dict) or not s.get("booted"): raise ValueError("pas démarré depuis une image bootc")
+    return {"en_cours": _ver(s["booted"]), "attente": _ver(s.get("staged")), "avant": _ver(s.get("rollback")), "retour_prevu": bool(s.get("rollbackQueued"))}
+
+def etat():
+    r = subprocess.run([BOOTC, "status", "--json"], capture_output=True, text=True)
+    if r.returncode: sys.exit(2)
+    try: print(json.dumps(analyser(r.stdout)))
+    except ValueError: sys.exit(2)
+
+def maj():
+    p = subprocess.Popen([BOOTC, "upgrade"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True); tout = ""
+    for l in p.stdout: tout += l; print(l, end="", flush=True)
+    c = p.wait()
+    sys.exit(0 if c == 0 else 5 if RESEAU.search(tout) else 1)
+
+def main(argv):
+    c = argv[1] if len(argv) == 2 else ""
+    if c == "etat": etat()
+    elif c == "maj": maj()
+    elif c == "retour": sys.exit(subprocess.run([BOOTC, "rollback"], stdout=subprocess.DEVNULL).returncode and 1)
+    else: sys.exit(__doc__)
+if __name__ == "__main__": main(sys.argv)

@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+# Commandes du centre de contrôle : bascule <nuit|eveil|perf> <etat|oui|non>      « etat » affiche oui, non ou absent (tuile cachée)
+P=(net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles)
+case "$1 $2" in
+  "nuit etat") [ "$(kreadconfig6 --file kwinrc --group NightColor --key Active)" = true ] && echo oui || echo non ;;
+  "nuit oui") kwriteconfig6 --file kwinrc --group NightColor --key Mode --notify Constant; kwriteconfig6 --file kwinrc --group NightColor --key Active --type bool --notify true ;;
+  "nuit non") kwriteconfig6 --file kwinrc --group NightColor --key Active --type bool --notify false ;;
+  "eveil etat") command -v kde-inhibit >/dev/null || { echo absent; exit; }; systemctl --user -q is-active tippos-eveil.service && echo oui || echo non ;;
+  "eveil oui") systemd-run --user -q --collect --unit tippos-eveil kde-inhibit --power --screenSaver sleep infinity ;;      # jusqu'à ce qu'on l'éteigne ou qu'on ferme la session
+  "eveil non") systemctl --user stop tippos-eveil.service ;;
+  "perf etat") e=$(busctl get-property "${P[@]}" ActiveProfile 2>/dev/null) || { echo absent; exit; }
+    busctl get-property "${P[@]}" Profiles 2>/dev/null | grep -q '"performance"' || { echo absent; exit; }; [ "$e" = 's "performance"' ] && echo oui || echo non ;;
+  "perf oui") busctl set-property "${P[@]}" ActiveProfile s performance ;;
+  "perf non") busctl set-property "${P[@]}" ActiveProfile s balanced ;;
+  *) echo "bascule <nuit|eveil|perf> <etat|oui|non>" >&2; exit 2 ;;
+esac
