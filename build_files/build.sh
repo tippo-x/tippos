@@ -75,6 +75,11 @@ if [ -f /usr/lib/systemd/system/nvidia-cdi-refresh.service ]; then
   mkdir -p /usr/lib/systemd/system/nvidia-cdi-refresh.service.d && printf '[Unit]\nConditionPathExists=/proc/driver/nvidia/version\n' > /usr/lib/systemd/system/nvidia-cdi-refresh.service.d/10-tippos.conf
 fi
 
+# Nom affiché dans les réglages du PC (menu de démarrage UEFI) : bootupd le lit dans system-release
+for f in /usr/lib/system-release /usr/lib/fedora-release /etc/system-release /etc/fedora-release; do [ -f "$f" ] && [ ! -L "$f" ] && sed -i 's/^Bazzite/TippOS/' "$f"; done; cat /etc/system-release
+
+# Outils de contributeur Fedora : rien à faire dans le menu d'un utilisateur
+grep -rlE '^Name(\[[a-z_A-Z]+\])?=.*(Fedora Account|compte Fedora)' /usr/share/applications | while read -r d; do echo "masqué : $d"; sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$d"; done
 # Garder dans le menu Démarrer uniquement ce qu'un utilisateur ouvre vraiment
 for f in cardwire-gui firewall-config gkbd-keyboard-display gnome-disk-image-mounter gnome-disk-image-writer nvidia-settings kdesystemsettings signon-ui yad-icon-browser \
          org.kde.kinfocenter org.kde.kwalletmanager org.kde.klipper org.kde.plasma.emojier org.kde.knewstuff-dialog6 org.gnupg.pinentry-qt org.kde.kdeconnect.sms org.kde.kdeconnect.app \
@@ -87,7 +92,7 @@ done
 # Premier démarrage : le message de Bazzite, dans la langue de l'utilisateur
 H=/usr/libexec/bazzite-hardware-setup
 if grep -q 'Preparing System - Please wait, this may take a while' $H; then
-  sed -i 's|--text="Preparing System - Please wait, this may take a while"|--text="$(grep -q "^LANG=.\\?fr" /etc/locale.conf 2>/dev/null \&\& echo "TippOS prépare ton matériel. Cela n'"'"'arrive qu'"'"'une fois." \|\| echo "TippOS is getting your hardware ready. This only happens once.")"|' $H; bash -n $H; grep -n 'getting your hardware' $H | cut -c1-220
+  sed -i 's|--text="Preparing System - Please wait, this may take a while"|--text="$(grep -q "^LANG=.\\?fr" /etc/locale.conf 2>/dev/null \&\& echo "TippOS prépare ton matériel. Cela n'"'"'arrive qu'"'"'une fois, et le PC peut redémarrer." \|\| echo "TippOS is getting your hardware ready. This only happens once, and the PC may restart.")"|' $H; bash -n $H; grep -n 'getting your hardware' $H | cut -c1-220
 else echo "::warning title=TippOS::Message du premier démarrage introuvable"; fi
 cp -rf --no-preserve=mode,ownership /ctx/system_files/. /
 (cd /ctx/system_files && find . -type f -print0) | (cd / && xargs -0 chmod 0644)
