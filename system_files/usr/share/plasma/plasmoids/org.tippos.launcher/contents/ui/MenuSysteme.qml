@@ -18,6 +18,19 @@ Item {
         engine: "executable"
         onNewData: source => disconnectSource(source)
     }
+    // « Redémarrer sous Windows », seulement si ce PC a un Windows
+    property bool aWindows: false
+    function versWindows() { double.connectSource("pkexec /usr/libexec/tippos/windows prochain"); }
+    P5Support.DataSource {
+        id: double
+        engine: "executable"
+        connectedSources: ["/usr/libexec/tippos/windows present"]
+        onNewData: (source, d) => {
+            disconnectSource(source);
+            if (source.endsWith("present")) racine.aWindows = d.stdout.trim() === "oui";
+            else if (d["exit code"] === 0) session.requestReboot(Sessions.SessionManagement.Skip);
+        }
+    }
     Sessions.SessionManagement { id: session }
 
     PlasmaExtras.Menu {
@@ -39,6 +52,7 @@ Item {
         PlasmaExtras.MenuItem { text: racine.tr("deconnexion"); icon: "system-log-out-symbolic"; onClicked: session.requestLogout() }
         PlasmaExtras.MenuItem { text: racine.tr("veille"); icon: "system-suspend-symbolic"; visible: session.canSuspend; onClicked: session.suspend() }
         PlasmaExtras.MenuItem { text: racine.tr("redemarrer"); icon: "system-reboot-symbolic"; onClicked: session.requestReboot() }
+        PlasmaExtras.MenuItem { text: racine.tr("windows"); icon: "system-reboot-symbolic"; visible: racine.aWindows; onClicked: racine.versWindows() }
         PlasmaExtras.MenuItem { text: racine.tr("eteindre"); icon: "system-shutdown-symbolic"; onClicked: session.requestShutdown() }
     }
 }

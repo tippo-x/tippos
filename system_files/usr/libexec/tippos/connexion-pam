@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+# Branche le PIN sur l'écran de connexion et l'écran de verrouillage, et sur rien d'autre : sudo demande toujours le mot de passe.
+#   connexion-pam <racine> [oui|non]      oui : ajoute aussi la reconnaissance du visage (Biopass). Réécrit toujours à partir d'un fichier propre.
+set -euo pipefail
+R=${1%/}; V=${2:-non}; E=$R/etc/pam.d; U=$R/usr/lib/pam.d
+if [ "$V" = oui ]; then
+  # Entrée sans rien taper → visage ; sinon on saute directement au mot de passe
+  L='-auth      [success=done authinfo_unavail=ignore default=1]  pam_tippos_pin.so'$'\n''-auth      [success=1 default=ignore]  libbiopass_pam.so authtok'
+else L='-auth      [success=done default=ignore]  pam_tippos_pin.so'; fi
+poser() { # service, lignes, motif : juste avant la première règle « auth » qui contient ce motif
+  local o=$E/$1; [ -e "$o" ] || o=$U/$1; [ -e "$o" ] || { echo "PAM : $1 introuvable" >&2; return 1; }
+  grep -vE 'pam_tippos_pin|libbiopass_pam|# portefeuille TippOS' "$o" | awk -v L="$2" -v M="$3" '!f && /^[[:space:]]*-?auth[[:space:]]/ && index($0, M) { print L; f=1 } { print } END { exit !f }' > "$E/.$1.n" || { rm -f "$E/.$1.n"; echo "PAM : $1 a changé, laissé tel quel" >&2; return 1; }
+  chmod 644 "$E/.$1.n"; mv "$E/.$1.n" "$E/$1"
+}
+poser plasmalogin "$L" password-auth; poser kde "$L" password-auth
+poser plasmalogin-autologin '-auth      optional  pam_tippos_pin.so auto'$'\n''-auth      optional  pam_kwallet5.so   # portefeuille TippOS' 'include'
+command -v restorecon >/dev/null && restorecon "$E"/{plasmalogin,kde,plasmalogin-autologin} 2>/dev/null || true

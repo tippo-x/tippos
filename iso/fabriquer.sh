@@ -1,6 +1,7 @@
 #!/bin/bash
 # ISO TippOS = installateur officiel Fedora (inchangé, donc compatible Secure Boot) + nos réglages (images/product.img).
-#   fabriquer.sh <version Fedora> <dossier de sortie>       à lancer en root dans un conteneur Fedora
+#   fabriquer.sh <version Fedora> <dossier de sortie> [option de démarrage]       à lancer en root dans un conteneur Fedora
+#   L'option (« tippos.essai » : installer la version d'essai) ne sert qu'aux essais automatiques, jamais à l'ISO publiée.
 set -euxo pipefail
 F=$1; SORTIE=$2; W=$(mktemp -d); ICI=$(cd "$(dirname "$0")" && pwd)
 dnf -y install lorax xorriso cpio gnupg2 curl rsms-inter-fonts >/dev/null
@@ -19,5 +20,5 @@ find "$W/produit" -type f -exec chmod 644 {} +; chmod 755 "$W/produit/usr/libexe
 (cd "$W/produit" && find . | cpio -o -H newc --owner=0:0 --quiet | gzip -9) > ajout/images/product.img
 mkdir -p "$SORTIE"
 # Premier écran : on entre directement dans l'installateur (menu caché ; Échap pendant 2 s pour l'ouvrir : mode graphique simple, vérification de la clé), sans test de la clé imposé
-mkksiso --volid TIPPOS --add ajout/images -R 'set default="1"' 'set default="0"' -R 'set timeout=60' 'set timeout_style=hidden; set timeout=2' -R "Install Fedora $F" "Installer TippOS / Install TippOS" -R "Test this media & install Fedora $F" "Verifier la cle puis installer TippOS" "$ISO" "$SORTIE/TippOS-installation.iso"
+mkksiso ${3:+--cmdline "$3"} --volid TIPPOS --add ajout/images -R 'set default="1"' 'set default="0"' -R 'set timeout=60' 'set timeout_style=hidden; set timeout=2' -R "Install Fedora $F" "Installer TippOS / Install TippOS" -R "Test this media & install Fedora $F" "Verifier la cle puis installer TippOS" "$ISO" "$SORTIE/TippOS-installation.iso"
 cd "$SORTIE"; sha256sum TippOS-installation.iso > TippOS-installation.iso.sha256; ls -lh

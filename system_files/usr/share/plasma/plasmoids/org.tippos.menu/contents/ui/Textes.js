@@ -12,6 +12,7 @@ var T = {
     verrouiller: ["Lock", "Verrouiller", "ロック"],
     deconnexion: ["Sign out", "Se déconnecter", "サインアウト"],
     veille: ["Sleep", "Veille", "スリープ"],
+    windows: ["Restart into Windows", "Redémarrer sous Windows", "Windows で再起動"],
     redemarrer: ["Restart", "Redémarrer", "再起動"],
     eteindre: ["Shut down", "Éteindre", "シャットダウン"],
     apropos: ["About this PC", "À propos de ce PC", "このPCについて"],

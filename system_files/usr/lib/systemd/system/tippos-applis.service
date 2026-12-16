@@ -4,7 +4,7 @@ Wants=network-online.target
 After=network-online.target bazzite-flatpak-manager.service
 
 [Service]
-Type=oneshot
+Type=exec
 ExecStart=/usr/libexec/tippos/applis
 Restart=on-failure
 RestartSec=2min

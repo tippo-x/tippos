@@ -3,7 +3,7 @@
 # Principe : moins de choses installées, mais tout ce qui est là est réglé d'avance.
 set -euxo pipefail
 
-VERSION_TIPPOS=1.0
+VERSION_TIPPOS=1.2
 export NOM=${NOM:-tippos}; NOM=${NOM##*/}
 DNF="dnf5 -y --setopt=install_weak_deps=False"
 
@@ -42,16 +42,29 @@ systemctl disable mdmonitor.service raid-check.timer NetworkManager-wait-online.
 
 ### 2. AJOUTS ###############################################################
 cp /ctx/repos/tippos-build.repo /etc/yum.repos.d/
-$DNF install rsms-inter-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse NetworkManager-l2tp unrar-free
+$DNF install rsms-inter-fonts google-carlito-fonts google-crosextra-caladea-fonts fcitx5 fcitx5-gtk3 fcitx5-gtk4 fcitx5-hangul ifuse NetworkManager-l2tp unrar-free
 # Mozc (japonais) : ses outils Qt5 entraîneraient 70 paquets Qt5/KF5 ; on ne prend que la base Qt5.
 mkdir -p /tmp/mozc && dnf5 -y download --arch=x86_64 --arch=noarch --destdir=/tmp/mozc fcitx5-mozc qt5-qtbase qt5-qtbase-common qt5-qtbase-gui
 rpm -Uvh --nodeps --oldpackage /tmp/mozc/*.rpm
+# Visage (Biopass) : version et empreinte figées ; le module n'est branché sur la connexion que si l'utilisateur l'active (connexion-pam)
+BIOPASS=2.1.1; curl -fsSL --retry 3 -o /tmp/biopass.rpm "https://github.com/phucvinh57/biopass/releases/download/$BIOPASS/biopass-$BIOPASS-1.x86_64.rpm"
+if echo "5273d4ba106a5d12e446e0f5cdf93dfaf7e70df1b21fa6df1402464e8dbbaa5a  /tmp/biopass.rpm" | sha256sum -c - && $DNF install /tmp/biopass.rpm; then
+  rm -f /etc/yum.repos.d/biopass.repo; sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' /usr/share/applications/biopass.desktop
+else echo "::warning title=TippOS::Biopass absent : pas de reconnaissance du visage dans cette image"; fi
 rm -f /etc/yum.repos.d/tippos-build.repo
 # Fcitx n'est relié au clavier que si KWin le lance : empêcher son réveil par D-Bus ou par un lanceur
 rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org.fcitx.Fcitx5.desktop
 
 # Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
-for c in glass darkly icones bienvenue; do [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
+# Un composant compilé pour d'autres bibliothèques que celles de cette image ne se chargerait pas : il est écarté, bruyamment.
+for c in glass darkly dock connexion bienvenue; do
+  [ -d "/composants/$c" ] || continue
+  M=$(find "/composants/$c" -type f \( -name '*.so*' -o -path '*/bin/*' \) -exec ldd {} \; 2>&1 | grep -E 'not found|no version information' | sort -u | head -5 || true)
+  [ -z "$M" ] && continue
+  echo "::warning title=TippOS::$c incompatible avec cette image, écarté : $(tr '\n' ' ' <<< "$M")"; ECARTES="${ECARTES:-} $c"
+  [ "$c" = bienvenue ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }
+done
+for c in glass darkly dock connexion icones bienvenue; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
 [ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
 rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
 
@@ -62,6 +75,11 @@ if [ -f /usr/lib/systemd/system/nvidia-cdi-refresh.service ]; then
   mkdir -p /usr/lib/systemd/system/nvidia-cdi-refresh.service.d && printf '[Unit]\nConditionPathExists=/proc/driver/nvidia/version\n' > /usr/lib/systemd/system/nvidia-cdi-refresh.service.d/10-tippos.conf
 fi
 
+# Nom affiché dans les réglages du PC (menu de démarrage UEFI) : bootupd le lit dans system-release
+for f in /usr/lib/system-release /usr/lib/fedora-release /etc/system-release /etc/fedora-release; do [ -f "$f" ] && [ ! -L "$f" ] && sed -i 's/^Bazzite/TippOS/' "$f"; done; cat /etc/system-release
+
+# Outils de contributeur Fedora : rien à faire dans le menu d'un utilisateur
+grep -rlE '^Name(\[[a-z_A-Z]+\])?=.*(Fedora Account|compte Fedora)' /usr/share/applications | while read -r d; do echo "masqué : $d"; sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$d"; done
 # Garder dans le menu Démarrer uniquement ce qu'un utilisateur ouvre vraiment
 for f in cardwire-gui firewall-config gkbd-keyboard-display gnome-disk-image-mounter gnome-disk-image-writer nvidia-settings kdesystemsettings signon-ui yad-icon-browser \
          org.kde.kinfocenter org.kde.kwalletmanager org.kde.klipper org.kde.plasma.emojier org.kde.knewstuff-dialog6 org.gnupg.pinentry-qt org.kde.kdeconnect.sms org.kde.kdeconnect.app \
@@ -71,6 +89,11 @@ for f in cardwire-gui firewall-config gkbd-keyboard-display gnome-disk-image-mou
 done
 
 ### 3. RÉGLAGES #############################################################
+# Premier démarrage : le message de Bazzite, dans la langue de l'utilisateur
+H=/usr/libexec/bazzite-hardware-setup
+if grep -q 'Preparing System - Please wait, this may take a while' $H; then
+  sed -i 's|--text="Preparing System - Please wait, this may take a while"|--text="$(grep -q "^LANG=.\\?fr" /etc/locale.conf 2>/dev/null \&\& echo "TippOS prépare ton matériel. Cela n'"'"'arrive qu'"'"'une fois, et le PC peut redémarrer." \|\| echo "TippOS is getting your hardware ready. This only happens once, and the PC may restart.")"|' $H; bash -n $H; grep -n 'getting your hardware' $H | cut -c1-220
+else echo "::warning title=TippOS::Message du premier démarrage introuvable"; fi
 cp -rf --no-preserve=mode,ownership /ctx/system_files/. /
 (cd /ctx/system_files && find . -type f -print0) | (cd / && xargs -0 chmod 0644)
 chmod 0755 /usr/bin/tippos-* /usr/libexec/tippos/*
@@ -86,7 +109,7 @@ if [ ! -f /usr/lib64/qt6/plugins/styles/darkly6.so ]; then
   sed -i 's/org.kde.darkly/org.kde.breeze/; s/theme=Darkly/theme=Breeze/' /etc/xdg/kwinrc /usr/share/plasma/look-and-feel/org.tippos.*/contents/defaults
 fi
 
-# Double-clic sur un programme Windows → Faugus (Proton), comme sous Windows
+# Applis par défaut : programme Windows → Faugus (Proton), pages web → Chrome
 python3 - <<'PY'
 p = "/etc/xdg/mimeapps.list"
 try: lignes = open(p).read().splitlines()
@@ -95,7 +118,9 @@ if "[Default Applications]" not in lignes: lignes.append("[Default Applications]
 i = lignes.index("[Default Applications]") + 1
 types = ["application/x-ms-dos-executable", "application/vnd.microsoft.portable-executable", "application/x-msdownload", "application/x-msi", "application/x-ms-shortcut", "application/x-bat"]
 lignes = [l for l in lignes if not any(l.startswith(t + "=") for t in types)]
-lignes[i:i] = [t + "=io.github.Faugus.faugus-launcher.desktop" for t in types]
+web = ["x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml"]          # Chrome s'il est là, sinon Firefox
+lignes = [l for l in lignes if not any(l.startswith(t + "=") for t in web)]
+lignes[i:i] = [t + "=io.github.Faugus.faugus-launcher.desktop" for t in types] + [t + "=com.google.Chrome.desktop;org.mozilla.firefox.desktop;" for t in web]
 open(p, "w").write("\n".join(lignes) + "\n")
 PY
 
@@ -154,6 +179,9 @@ case "$NOM" in *amd) V='AMD · Intel' ;; *ancien) V='NVIDIA GTX 900 et 1000' ;; 
 
 ### 5. SERVICES #############################################################
 echo "$NOM" > /usr/share/tippos/variante
+# Connexion : PIN (module PAM + service + règle SELinux). Tout ou rien.
+if [ -e /usr/lib64/security/pam_tippos_pin.so ] && semodule -n -i /ctx/connexion/tippos_pin.cil && bash /usr/libexec/tippos/connexion-pam / non; then systemctl enable tippos-pin.socket; grep -H pam_tippos_pin /etc/pam.d/*
+else echo "::error::Connexion : le PIN n'a pas pu être branché"; exit 1; fi
 systemctl enable tippos-applis.service tippos-variante.service fwupd-refresh.timer
 systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer tippos-firmware.timer
 

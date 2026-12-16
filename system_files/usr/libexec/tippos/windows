@@ -1,0 +1,10 @@
+#!/usr/bin/bash
+# « Redémarrer sous Windows » : windows present → affiche « oui » si ce PC a un Windows ; windows prochain → le choisit pour le prochain démarrage (une seule fois).
+# Seule la variable BootNext du PC est écrite : ni le disque de Windows ni l'ordre de démarrage ne changent.
+set -euo pipefail
+n=$(efibootmgr 2>/dev/null | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*? +Windows Boot Manager.*/\1/p' | head -n1) || true
+case "${1:-}" in
+  present) [ -n "$n" ] && echo oui || true ;;
+  prochain) [ -n "$n" ] || exit 1; exec efibootmgr -q -n "$n" ;;
+  *) echo "windows present | prochain" >&2; exit 2 ;;
+esac

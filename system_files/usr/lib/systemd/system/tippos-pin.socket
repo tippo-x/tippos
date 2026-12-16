@@ -1,0 +1,11 @@
+[Unit]
+Description=TippOS : PIN de connexion
+
+[Socket]
+ListenStream=/run/tippos-pin.sock
+SocketMode=0666
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target

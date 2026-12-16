@@ -3,6 +3,8 @@ glassEnabled=true
 blurEnabled=false
 contrastEnabled=false
 magiclampEnabled=true
+scaleEnabled=false
+tippos_fenetresEnabled=true
 squashEnabled=false
 minimizeallEnabled=true
 
@@ -34,6 +36,9 @@ RefractionExcludeTooltips=true
 RimSpecular=false
 EdgeLighting=false
 EdgeLightingDock=false
+
+[Effect-magiclamp]
+AnimationDuration=280
 
 [Windows]
 BorderlessMaximizedWindows=false
