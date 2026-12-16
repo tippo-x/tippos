@@ -12,7 +12,7 @@ COMPTE = "testeur"                        # lettres au même endroit sur tous le
 T = "/run/tippos-installateur"
 DISPOSITION = {"jp": ("jp", ""), "fr": ("fr", "oss")}
 CHIFFRE = {"jp": "", "fr": "shift-"}      # sur un clavier AZERTY, les chiffres demandent Maj
-DOCK = 1012, 1070; ICONE = 919, 1041; CARTE_PIN = 960, 400; ZONE_PIN = 820, 330, 1100, 470
+DOCK = 1012, 1070; ICONE = 954, 1041; CARTE_PIN = 960, 400; ZONE_PIN = 820, 330, 1100, 470
 # Touches dont le caractère dépend du clavier : si l'écran de connexion n'a pas le clavier choisi, le mot de passe est refusé
 PIEGES = {"jp": ["bracket_left"], "fr": ["q", "w"]}
 
@@ -142,8 +142,9 @@ def nouveautes():
     if regle:
         with etape("Verrouillage : mauvais PIN refusé, bon PIN accepté", vital=False):
             vm.touche("meta_l", "l"); attendre(verrouillee, 20, "verrouillage par Win+L"); time.sleep(4); vm.clic(960, 700); time.sleep(3); vm.capture("verrou")
-            vm.taper(faux); vm.touche("ret"); time.sleep(6); vm.capture("verrou-mauvais-pin")
+            vm.taper(faux); vm.touche("ret"); time.sleep(2.5); vm.capture("verrou-mauvais-pin"); time.sleep(4)
             if not verrouillee(): raise Echec("un mauvais PIN ouvre la session")
+            if vm.sh(f"grep -c '\"erreurs\": 1' /var/lib/tippos/connexion/$(id -u {COMPTE}).json") != "1": raise Echec("le mauvais PIN n'a pas été compté comme une erreur")
             vm.taper(pin); vm.touche("ret")
             try: attendre(lambda: ouverte() and not verrouillee(), 20, "ouverture avec le PIN")
             except Echec: pam("PIN refusé au verrouillage"); raise
