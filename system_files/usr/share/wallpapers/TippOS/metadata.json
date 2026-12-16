@@ -1,0 +1,15 @@
+{
+  "KPlugin": {
+    "Id": "TippOS",
+    "Name": "TippOS",
+    "Description": "The original TippOS wallpaper",
+    "Description[fr]": "Le fond d'origine de TippOS",
+    "Description[ja]": "TippOS の標準の壁紙",
+    "Authors": [
+      {
+        "Name": "TippOS"
+      }
+    ],
+    "Category": "Wallpaper"
+  }
+}

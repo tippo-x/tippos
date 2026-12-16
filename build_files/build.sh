@@ -96,6 +96,8 @@ if grep -q 'Preparing System - Please wait, this may take a while' $H; then
 else echo "::warning title=TippOS::Message du premier démarrage introuvable"; fi
 cp -rf --no-preserve=mode,ownership /ctx/system_files/. /
 (cd /ctx/system_files && find . -type f -print0) | (cd / && xargs -0 chmod 0644)
+# Sans metadata.json, Plasma refuse de remettre un fond d'écran une fois qu'on en a changé
+for f in /usr/share/wallpapers/TippOS*; do python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["KPlugin"]["Id"] == sys.argv[2]' "$f/metadata.json" "$(basename "$f")"; done
 chmod 0755 /usr/bin/tippos-* /usr/libexec/tippos/*
 rm -f /etc/xdg/kglobalshortcutsrc
 chmod 0644 /etc/polkit-1/rules.d/49-tippos-clavier.rules
