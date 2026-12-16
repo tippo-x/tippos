@@ -13,7 +13,7 @@ jobs:
         continue-on-error: true
         run: |
           sudo docker run --rm --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --security-opt seccomp=unconfined -e HOME=/root -e STORAGE_DRIVER=vfs -v "$PWD/system_files/usr/libexec/tippos:/s:ro" ghcr.io/tippo-x/tippos-amd:latest bash -c '
-            mkdir -p /etc/containers; printf "[engine]\ncgroup_manager=\"cgroupfs\"\nevents_logger=\"file\"\n[containers]\nlog_driver=\"k8s-file\"\n" > /etc/containers/containers.conf;
+            mkdir -p /etc/containers/containers.conf.d; printf "[engine]\ncgroup_manager=\"cgroupfs\"\nevents_logger=\"file\"\n[containers]\nlog_driver=\"k8s-file\"\n" > /etc/containers/containers.conf.d/99-ci.conf;
             export PATH=$PATH:/usr/bin
             for g in python web c rust; do
               echo "=== creer $g"; s=$(date +%s); timeout 900 /usr/bin/python3 -I /s/atelier espace creer $g; echo "code=$? en $(( $(date +%s) - s )) s"; cat /root/.cache/tippos-atelier/derniere-erreur.txt 2>&1 | tail -15
