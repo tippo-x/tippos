@@ -155,10 +155,10 @@ def recette(c):
     assert re.fullmatch(r"[A-Za-z0-9._:/+-]+", d), "nom de disque inattendu"
     assert identifiant_valide(c["identifiant"]) and re.fullmatch(r"[a-z-]+", c["image"]) and re.fullmatch(r"[A-Za-z0-9_+/-]+", c["fuseau"]) and re.fullmatch(r"[A-Za-z_]+\.UTF-8", c["locale"])
     nom = re.sub(r'[\x00-\x1f":\\,]', " ", c["nom"]).strip() or c["identifiant"]; image = f"{REGISTRE}/{DEPOT}/{c['image']}:latest"
-    return f"""# Écrit par l'installateur TippOS
+    return f"""# Écrit par l'installateur TippOS. Sans --utc : Windows est sur un autre disque et lit l'horloge du PC en heure locale
 lang {c['locale']}
 {clavier_ks(c['disposition'], c.get('variante', ''), c.get('seconde', ''))}
-timezone {c['fuseau']} --utc
+timezone {c['fuseau']}{'' if c.get('windows_a_cote') else ' --utc'}
 network --hostname=tippos
 # Seul ce disque est visible pour la suite : les autres ne peuvent pas être touchés
 ignoredisk --only-use={d}

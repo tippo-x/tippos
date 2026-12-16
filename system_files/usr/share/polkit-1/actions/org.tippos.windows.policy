@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <!-- Redémarrer sous Windows : aussi anodin que redémarrer, donc sans mot de passe pour la personne devant le PC -->
+  <action id="org.tippos.windows">
+    <description>Restart into Windows</description>
+    <description xml:lang="fr">Redémarrer sous Windows</description>
+    <description xml:lang="ja">Windows で再起動</description>
+    <message>Authentication is required to restart into Windows</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/tippos/windows</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">prochain</annotate>
+  </action>
+</policyconfig>

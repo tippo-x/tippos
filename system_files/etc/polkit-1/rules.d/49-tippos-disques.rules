@@ -1,0 +1,8 @@
+// Ouvrir un disque interne (celui de Windows, un disque de données) dans Fichiers ne demande pas de mot de passe
+// à un administrateur connecté devant la machine. Formater ou modifier les partitions le demande toujours.
+polkit.addRule(function(action, subject) {
+    if ((action.id == "org.freedesktop.udisks2.filesystem-mount-system" || action.id == "org.freedesktop.udisks2.encrypted-unlock-system")
+        && subject.local && subject.active && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

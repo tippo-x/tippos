@@ -258,7 +258,7 @@ class Installateur(Gtk.ApplicationWindow):
         s.suite.set_sensitive(False); d = s.c["disque"]; meme = lambda x: all(x[k] == d[k] for k in ("peripherique", "serie", "taille", "etat"))
         def verifie(l):         # le disque est-il toujours là, et est-ce bien le même ?
             if not any(map(meme, l)): s.aller("disque"); return
-            s.travail = moteur.Installation(dict(s.c), s.poids); s.travail.lancer(); s.n = 0; s.aller("cours"); GLib.timeout_add_seconds(1, s.battre)
+            s.c["windows_a_cote"] = any(x["etat"] == "windows" and not meme(x) for x in l); s.travail = moteur.Installation(dict(s.c), s.poids); s.travail.lancer(); s.n = 0; s.aller("cours"); GLib.timeout_add_seconds(1, s.battre)
         fond(moteur.disques, verifie)
     def battre(s):
         t = s.travail; t.suivre(); s.n += 1
