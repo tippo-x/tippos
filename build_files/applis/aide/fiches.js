@@ -129,19 +129,19 @@ var FICHES = [
   },
   "etapes": {
    "en": [
-    "Open Faugus Launcher, the app made for programs built for Windows.",
-    "Add your .exe or .msi file and follow the installer.",
-    "Next time, start the program from the same place, or from the menu."
+    "Double-click your .exe or .msi file in Files.",
+    "The first time, TippOS gets ready on its own. Then follow the installer.",
+    "Find your programs again in Faugus Launcher."
    ],
    "fr": [
-    "Ouvre Faugus Launcher, l'appli faite pour les programmes prévus pour Windows.",
-    "Ajoute ton fichier .exe ou .msi et suis l'installation.",
-    "La prochaine fois, lance le programme au même endroit, ou depuis le menu."
+    "Double-clique sur ton fichier .exe ou .msi dans Fichiers.",
+    "La première fois, TippOS se prépare tout seul. Suis ensuite l'installation.",
+    "Retrouve tes programmes dans Faugus Launcher."
    ],
    "ja": [
-    "Windows 用のプログラムを動かすアプリ「Faugus Launcher」を開きます。",
-    ".exe や .msi のファイルを追加し、表示に従ってインストールします。",
-    "次回は同じ場所か、メニューから起動できます。"
+    "「ファイル」で .exe や .msi をダブルクリックします。",
+    "初回は TippOS が自動で準備します。あとは表示に従ってインストールします。",
+    "入れたプログラムは「Faugus Launcher」にまとまっています。"
    ]
   },
   "actions": [
@@ -169,17 +169,17 @@ var FICHES = [
   },
   "etapes": {
    "en": [
-    "Press Super+Shift+T, or the button below.",
+    "Press Win+Shift+T, or the button below.",
     "Draw a rectangle around the text, even in a picture or a video.",
     "Paste it anywhere with Ctrl+V."
    ],
    "fr": [
-    "Appuie sur Super+Maj+T, ou sur le bouton ci-dessous.",
+    "Appuie sur Win+Maj+T, ou sur le bouton ci-dessous.",
     "Entoure le texte avec un rectangle, même dans une image ou une vidéo.",
     "Colle-le où tu veux avec Ctrl+V."
    ],
    "ja": [
-    "Super+Shift+T か下のボタンを押します。",
+    "Win+Shift+T か下のボタンを押します。",
     "文字を四角で囲みます。画像や動画の中の文字でもOKです。",
     "Ctrl+V で好きな場所に貼り付けます。"
    ]
@@ -209,17 +209,17 @@ var FICHES = [
   },
   "etapes": {
    "en": [
-    "Press Super+Shift+R, or the button below.",
+    "Press Win+Shift+R, or the button below.",
     "Draw the area you want to film.",
     "Press the same shortcut again to stop. The video is saved for you."
    ],
    "fr": [
-    "Appuie sur Super+Maj+R, ou sur le bouton ci-dessous.",
+    "Appuie sur Win+Maj+R, ou sur le bouton ci-dessous.",
     "Entoure la zone à filmer.",
     "Appuie de nouveau sur le même raccourci pour arrêter. La vidéo est enregistrée."
    ],
    "ja": [
-    "Super+Shift+R か下のボタンを押します。",
+    "Win+Shift+R か下のボタンを押します。",
     "録画したい範囲を囲みます。",
     "もう一度同じショートカットを押すと止まります。動画は保存されます。"
    ]
@@ -249,17 +249,17 @@ var FICHES = [
   },
   "etapes": {
    "en": [
-    "Press Print (or Super+Shift+S).",
+    "Press Print (or Win+Shift+S).",
     "Choose what to capture: an area, a window or everything.",
     "Copy it or save it from the window that opens."
    ],
    "fr": [
-    "Appuie sur Impr. écran (ou Super+Maj+S).",
+    "Appuie sur Impr. écran (ou Win+Maj+S).",
     "Choisis quoi capturer : une zone, une fenêtre ou tout.",
     "Copie-la ou enregistre-la depuis la fenêtre qui s'ouvre."
    ],
    "ja": [
-    "Print Screen（または Super+Shift+S）を押します。",
+    "Print Screen（または Win+Shift+S）を押します。",
     "範囲・ウィンドウ・全体から撮るものを選びます。",
     "開いた画面からコピーまたは保存します。"
    ]
@@ -413,17 +413,17 @@ var FICHES = [
   "etapes": {
    "en": [
     "Plug in the cable. The screen is detected on its own.",
-    "Press Super+P to mirror it or extend your desktop onto it.",
+    "Press Win+P to mirror it or extend your desktop onto it.",
     "To move or resize things, open the display settings."
    ],
    "fr": [
     "Branche le câble. L'écran est reconnu tout seul.",
-    "Appuie sur Super+P pour le dupliquer ou étendre ton bureau dessus.",
+    "Appuie sur Win+P pour le dupliquer ou étendre ton bureau dessus.",
     "Pour les placer ou changer la taille, ouvre les réglages d'écran."
    ],
    "ja": [
     "ケーブルをつなぐと、画面は自動で認識されます。",
-    "Super+P で同じ画面を映すか、デスクトップを広げるかを選びます。",
+    "Win+P で同じ画面を映すか、デスクトップを広げるかを選びます。",
     "位置やサイズを変えるには、ディスプレイ設定を開きます。"
    ]
   },

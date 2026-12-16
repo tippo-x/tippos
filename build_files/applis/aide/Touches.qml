@@ -1,6 +1,6 @@
 import QtQuick
 
-// Un raccourci écrit en petites touches : "Meta+Shift+T" donne Super, Maj, T
+// Un raccourci écrit en petites touches : "Meta+Shift+T" donne Win, Maj, T
 Row {
     id: r
     property var app

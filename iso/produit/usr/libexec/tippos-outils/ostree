@@ -1,0 +1,59 @@
+#!/usr/bin/python3
+"""Relais placé devant ostree pendant l'installation (PATH d'Anaconda, voir moteur.py). Si Internet coupe pendant le téléchargement du système,
+il attend le retour de la connexion puis relance ce seul téléchargement : les morceaux déjà reçus sont gardés, et Anaconda ne voit rien.
+Relancer Anaconda lui-même ne marche pas : sa deuxième exécution se fige à la préparation du disque.
+Pendant l'attente, le fichier TRAVAIL/coupure existe : l'installateur affiche alors « Connexion coupée »."""
+import os, subprocess, sys, time
+VRAI = "/usr/bin/ostree"; MUET = 45; BLOQUE = 60; LENT = 300; ESSAIS = 5; PAS = 2; SEUIL = 200_000
+
+def activite(pid):
+    """Octets écrits par le programme et ses enfants : à la fin, il travaille longtemps sans rien télécharger."""
+    n = 0
+    for p in [pid] + enfants(pid):
+        try: n += sum(int(l.split()[1]) for l in open(f"/proc/{p}/io") if l.startswith(("wchar", "rchar")))
+        except (OSError, ValueError): pass
+    return n
+def enfants(pid):
+    r = []
+    for p in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if int(open(f"/proc/{p}/stat").read().rsplit(")", 1)[1].split()[1]) == pid: r += [int(p)] + enfants(int(p))
+        except (OSError, ValueError, IndexError): pass
+    return r
+def arreter(p):
+    for q in enfants(p.pid) + [p.pid]:
+        try: os.kill(q, 15)
+        except OSError: pass
+    try: p.wait(20)
+    except subprocess.TimeoutExpired: p.kill(); p.wait()
+
+def telecharger(cmd, temoin, recu, en_ligne):
+    """Lance cmd jusqu'à ce qu'il réussisse ; renvoie son dernier code s'il échoue plusieurs fois alors qu'Internet marche."""
+    def coupe(oui):
+        if oui: open(temoin, "w").close()
+        elif os.path.exists(temoin): os.remove(temoin)
+    def attendre():
+        coupe(True)
+        while not en_ligne(): time.sleep(PAS)
+        coupe(False)
+    echecs = 0; limite = LENT             # sans coupure constatée, être patient : un vieux disque peut écrire longtemps en silence
+    while True:
+        p = subprocess.Popen(cmd); r0, a0, vu = recu(), activite(p.pid), time.monotonic()
+        while p.poll() is None:
+            time.sleep(PAS); r, a = recu(), activite(p.pid)
+            if r - r0 > SEUIL or a - a0 > SEUIL: r0, a0, vu = r, a, time.monotonic(); continue
+            if time.monotonic() - vu < MUET: continue
+            if not en_ligne(): print("tippos: connexion coupée", file=sys.stderr, flush=True); attendre(); vu = time.monotonic(); r0, a0 = recu(), activite(p.pid); echecs = 0; limite = BLOQUE; continue      # la même connexion peut repartir d'elle-même
+            if time.monotonic() - vu > limite: print("tippos: téléchargement bloqué, relancé", file=sys.stderr, flush=True); arreter(p); limite = LENT; break
+        if p.returncode == 0: coupe(False); return 0
+        print(f"tippos: ostree arrêté (code {p.returncode})", file=sys.stderr, flush=True)
+        if not en_ligne(): attendre(); echecs = 0; continue
+        echecs += 1
+        if echecs >= ESSAIS: coupe(False); return p.returncode if p.returncode > 0 else 1
+        time.sleep(PAS * echecs)
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a[:3] != ["container", "image", "deploy"]: os.execv(VRAI, [VRAI] + a)
+    sys.path.insert(0, "/usr/share/tippos-installateur"); import moteur
+    sys.exit(telecharger([VRAI] + a, f"{moteur.TRAVAIL}/coupure", moteur.recu, moteur.en_ligne))

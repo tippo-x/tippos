@@ -51,7 +51,7 @@ Item {
         return set;
     }
     function nom(k) {
-        const m = { Meta: "Super", Shift: "⇧", Caps: "⇪", Tab: "⇥", Backspace: "⌫", Enter: "⏎", Space: "", Up: "↑", Down: "↓", Left: "←", Right: "→", Zenkaku: "半/全", Muhenkan: "無変換", Henkan: "変換", Kana: "かな", PgDown: "PgDn",
+        const m = { Meta: "Win", Shift: "⇧", Caps: "⇪", Tab: "⇥", Backspace: "⌫", Enter: "⏎", Space: "", Up: "↑", Down: "↓", Left: "←", Right: "→", Zenkaku: "半/全", Muhenkan: "無変換", Henkan: "変換", Kana: "かな", PgDown: "PgDn",
             Esc: app.t("Esc", "Échap", "Esc"), Print: app.t("Print", "Impr", "Print"), Del: app.t("Del", "Suppr", "Del") };
         return m[k] !== undefined ? m[k] : k;
     }

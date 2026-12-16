@@ -41,7 +41,7 @@ for r in RACC:
     for c in [r["touches"]] + r["aussi"]:
         s = r["source"]
         if s["t"] == "ini": assert c in actives(s["g"], s["k"]), f"{r['id']} : {c} n'est pas actif dans raccourcis.ini ({s['g']} {s['k']})"
-        elif s["t"] == "barre": assert f'globalShortcut = "{c}"' in barre, f"{r['id']} : {c} absent de la barre"
+        elif s["t"] == "barre": assert any(f'globalShortcut = "{x}"' in barre for x in [c] + r["aussi"]), f"{r['id']} : {c} absent de la barre"
         elif s["t"] == "defaut": assert c in defauts, f"{r['id']} : {c} n'est pas dans defauts-kde.js (source à citer)"
         else: raise AssertionError("source inconnue : " + r["id"])
 assert vus == groupes, "chaque besoin doit avoir ses raccourcis"

@@ -508,8 +508,8 @@ var RACCOURCIS = [
  {
   "id": "menu",
   "groupe": "systeme",
-  "touches": "Meta+X",
-  "aussi": [],
+  "touches": "Meta",
+  "aussi": ["Meta+X"],
   "titre": {
    "en": "Open the menu",
    "fr": "Ouvrir le menu",

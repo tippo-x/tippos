@@ -11,9 +11,9 @@ var GESTES = [
    "ja": "メニューを開く"
   },
   "texte": {
-   "en": "Press Super+X, or click the menu button at the top left. All your apps are there; start typing to search.",
-   "fr": "Appuie sur Super+X, ou clique sur le bouton du menu, en haut à gauche. Toutes tes applis y sont ; commence à écrire pour chercher.",
-   "ja": "Super+X を押すか、左上のメニューボタンをクリックします。アプリはすべてここにあります。文字を入力すると検索できます。"
+   "en": "Press the Win key, or click the menu button at the top left. All your apps are there; start typing to search.",
+   "fr": "Appuie sur la touche Win, ou clique sur le bouton du menu, en haut à gauche. Toutes tes applis y sont ; commence à écrire pour chercher.",
+   "ja": "Win キーを押すか、左上のメニューボタンをクリックします。アプリはすべてここにあります。文字を入力すると検索できます。"
   },
   "mots": {
    "en": "menu apps start",
@@ -33,9 +33,9 @@ var GESTES = [
    "ja": "ウィンドウを2つ並べる"
   },
   "texte": {
-   "en": "Open two apps. Press Super+Left on one and Super+Right on the other: each takes half of the screen.",
-   "fr": "Ouvre deux applis. Appuie sur Super+Gauche sur l'une et Super+Droite sur l'autre : chacune prend la moitié de l'écran.",
-   "ja": "アプリを2つ開き、片方で Super+← 、もう片方で Super+→ を押します。画面の半分ずつになります。"
+   "en": "Open two apps. Press Win+Left on one and Win+Right on the other: each takes half of the screen.",
+   "fr": "Ouvre deux applis. Appuie sur Win+Gauche sur l'une et Win+Droite sur l'autre : chacune prend la moitié de l'écran.",
+   "ja": "アプリを2つ開き、片方で Win+← 、もう片方で Win+→ を押します。画面の半分ずつになります。"
   },
   "mots": {
    "en": "tile side by side split",
@@ -54,9 +54,9 @@ var GESTES = [
    "ja": "すべてのウィンドウを見る"
   },
   "texte": {
-   "en": "Press Super+W: every open window is laid out in front of you. Click one to go to it.",
-   "fr": "Appuie sur Super+W : toutes les fenêtres ouvertes s'étalent devant toi. Clique sur l'une d'elles pour y aller.",
-   "ja": "Super+W を押すと、開いているウィンドウがすべて並んで表示されます。クリックするとそのウィンドウへ移動します。"
+   "en": "Press Win+W: every open window is laid out in front of you. Click one to go to it.",
+   "fr": "Appuie sur Win+W : toutes les fenêtres ouvertes s'étalent devant toi. Clique sur l'une d'elles pour y aller.",
+   "ja": "Win+W を押すと、開いているウィンドウがすべて並んで表示されます。クリックするとそのウィンドウへ移動します。"
   },
   "mots": {
    "en": "overview windows all",
@@ -75,9 +75,9 @@ var GESTES = [
    "ja": "コントロールセンターを開く"
   },
   "texte": {
-   "en": "Press Super+A for quick settings, like night mode. Press it again, or Esc, to close it.",
-   "fr": "Appuie sur Super+A pour les réglages rapides, comme le mode nuit. Appuie encore, ou sur Échap, pour le fermer.",
-   "ja": "Super+A で夜間モードなどのクイック設定を開きます。もう一度押すか Esc で閉じます。"
+   "en": "Press Win+A for quick settings, like night mode. Press it again, or Esc, to close it.",
+   "fr": "Appuie sur Win+A pour les réglages rapides, comme le mode nuit. Appuie encore, ou sur Échap, pour le fermer.",
+   "ja": "Win+A で夜間モードなどのクイック設定を開きます。もう一度押すか Esc で閉じます。"
   },
   "mots": {
    "en": "control center quick settings night",
@@ -96,9 +96,9 @@ var GESTES = [
    "ja": "画面の文字をコピーする"
   },
   "texte": {
-   "en": "Show some text on screen, press Super+Shift+T, draw a rectangle around it, then paste it with Ctrl+V.",
-   "fr": "Affiche un texte à l'écran, appuie sur Super+Maj+T, entoure-le avec un rectangle, puis colle-le avec Ctrl+V.",
-   "ja": "画面に文字を表示して Super+Shift+T を押し、四角で囲んでから Ctrl+V で貼り付けます。"
+   "en": "Show some text on screen, press Win+Shift+T, draw a rectangle around it, then paste it with Ctrl+V.",
+   "fr": "Affiche un texte à l'écran, appuie sur Win+Maj+T, entoure-le avec un rectangle, puis colle-le avec Ctrl+V.",
+   "ja": "画面に文字を表示して Win+Shift+T を押し、四角で囲んでから Ctrl+V で貼り付けます。"
   },
   "mots": {
    "en": "ocr text copy",

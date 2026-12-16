@@ -90,7 +90,7 @@ ApplicationWindow {
         return out;
     }
     function nomTouche(k) {
-        const m = { Meta: "Super", Shift: t("Shift", "Maj", "Shift"), Esc: t("Esc", "Échap", "Esc"), Print: t("Print", "Impr", "Print"), Space: t("Space", "Espace", "Space"), Del: t("Del", "Suppr", "Del"),
+        const m = { Meta: "Win", Shift: t("Shift", "Maj", "Shift"), Esc: t("Esc", "Échap", "Esc"), Print: t("Print", "Impr", "Print"), Space: t("Space", "Espace", "Space"), Del: t("Del", "Suppr", "Del"),
                     Left: "←", Right: "→", Up: "↑", Down: "↓", PgDown: "PgDn", Zenkaku: "半/全", Enter: t("Enter", "Entrée", "Enter") };
         return m[k] !== undefined ? m[k] : k;
     }
@@ -224,7 +224,7 @@ ApplicationWindow {
                         delegate: GesteCarte { required property var modelData; required property int index; Layout.fillWidth: true; app: f; geste: modelData; numero: index + 1 }
                     }
                     Text { Layout.fillWidth: true; Layout.topMargin: 4; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, .6); font.pixelSize: 12
-                        text: f.t("Super is the key with a logo, between Ctrl and Alt. Your ticks are kept for next time.", "Super est la touche avec un logo, entre Ctrl et Alt. Tes coches sont gardées pour la prochaine fois.", "Super はロゴのついたキーで、Ctrl と Alt の間にあります。チェックは次回も残ります。") }
+                        text: f.t("Win is the key with a logo, between Ctrl and Alt. Your ticks are kept for next time.", "Win est la touche avec un logo, entre Ctrl et Alt. Tes coches sont gardées pour la prochaine fois.", "Win はロゴのついたキーで、Ctrl と Alt の間にあります。チェックは次回も残ります。") }
                 }
             }
 
