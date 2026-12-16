@@ -1,6 +1,5 @@
 [Unit]
 Description=TippOS : sauvegarde automatique du dossier personnel (une fois par jour au plus, si le disque est branché)
-ConditionVirtualization=no
 
 [Service]
 Type=oneshot

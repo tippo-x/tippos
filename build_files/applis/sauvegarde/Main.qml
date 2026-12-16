@@ -55,8 +55,8 @@ ApplicationWindow {
     function dateTexte(iso) { return new Date(iso).toLocaleString(Qt.locale(), Locale.ShortFormat); }
     function taille(o) {
         if (o < 0) return "";
-        if (o >= 1e12) return (o / 1e12).toFixed(1) + t(" TB", " To", " TB");
-        if (o >= 1e9) return (o / 1e9).toFixed(1) + t(" GB", " Go", " GB");
+        if (o >= 1e12) return Number(o / 1e12 >= 10 ? Math.round(o / 1e12) : (o / 1e12).toFixed(1)).toLocaleString(Qt.locale(), "f", o / 1e12 >= 10 || o / 1e12 % 1 < .05 ? 0 : 1) + t(" TB", " To", " TB");
+        if (o >= 1e9) return Number(o / 1e9 >= 10 ? Math.round(o / 1e9) : (o / 1e9).toFixed(1)).toLocaleString(Qt.locale(), "f", o / 1e9 >= 10 || o / 1e9 % 1 < .05 ? 0 : 1) + t(" GB", " Go", " GB");
         if (o >= 1e6) return Math.round(o / 1e6) + t(" MB", " Mo", " MB");
         return Math.max(1, Math.round(o / 1e3)) + t(" kB", " ko", " kB");
     }

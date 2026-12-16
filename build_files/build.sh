@@ -185,7 +185,7 @@ echo "$NOM" > /usr/share/tippos/variante
 if [ -e /usr/lib64/security/pam_tippos_pin.so ] && semodule -n -i /ctx/connexion/tippos_pin.cil && bash /usr/libexec/tippos/connexion-pam / non; then systemctl enable tippos-pin.socket; grep -H pam_tippos_pin /etc/pam.d/*
 else echo "::error::Connexion : le PIN n'a pas pu être branché"; exit 1; fi
 systemctl enable tippos-applis.service tippos-variante.service fwupd-refresh.timer
-systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer tippos-firmware.timer
+systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer tippos-firmware.timer tippos-sauvegarde.path tippos-sauvegarde.timer
 
 ### 6. CACHES ET DÉMARRAGE ##################################################
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
