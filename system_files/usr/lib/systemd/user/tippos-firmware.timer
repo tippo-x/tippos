@@ -1,0 +1,9 @@
+[Unit]
+Description=TippOS : chercher des mises à jour de firmware
+
+[Timer]
+OnStartupSec=25min
+OnUnitActiveSec=1d
+
+[Install]
+WantedBy=timers.target

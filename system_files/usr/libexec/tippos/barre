@@ -1,0 +1,4 @@
+#!/usr/bin/bash
+# dock | windows : change la disposition des barres, immédiatement.
+case "$1" in dock|windows) ;; *) exit 2 ;; esac
+exec busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$(< /usr/share/tippos/barre-$1.js)"

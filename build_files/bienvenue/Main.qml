@@ -24,6 +24,7 @@ ApplicationWindow {
     property string toucheVue: ""        // "", "jis", "autre"
     property bool clavierChange: false
     property string theme: sombre ? "sombre" : "clair"
+    property string barre: "dock"
     property var applis: []
 
     Connections {
@@ -128,7 +129,7 @@ ApplicationWindow {
                     Texte { text: f.t("You can change it any time in Settings.", "Modifiable à tout moment dans les Réglages.", "設定からいつでも変更できます。") }
                     RowLayout { Layout.fillWidth: true; spacing: 16
                         Repeater { model: [{ c: "clair", n: f.t("Light", "Clair", "ライト") }, { c: "sombre", n: f.t("Dark", "Sombre", "ダーク") }, { c: "auto", n: f.t("Automatic", "Automatique", "自動") }]
-                            AbstractButton { id: choix; required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0; implicitHeight: 230
+                            AbstractButton { id: choix; required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0; implicitHeight: 196
                                 onClicked: { f.theme = modelData.c; Systeme.executer("theme", ["/usr/libexec/tippos/apparence", modelData.c]); }
                                 background: Carte { pal: f.pal; border { width: f.theme === choix.modelData.c ? 3 : 1; color: f.theme === choix.modelData.c ? f.pal.accent : Qt.alpha(f.pal.texte, .12) } }
                                 contentItem: ColumnLayout { spacing: 12
@@ -140,6 +141,19 @@ ApplicationWindow {
                                     Text { Layout.alignment: Qt.AlignHCenter; Layout.bottomMargin: 14; text: choix.modelData.n; color: f.pal.texte; font.weight: Font.DemiBold; font.pixelSize: 15 }
                                 }
                             } } }
+                    RowLayout { Layout.fillWidth: true; spacing: 16
+                        Repeater { model: [{ c: "dock", n: f.t("Dock", "Dock", "ドック"), d: f.t("Floating glass, slim bar on top", "Verre flottant, barre fine en haut", "浮かぶガラスと上部の細いバー") }, { c: "windows", n: f.t("Taskbar", "Barre des tâches", "タスクバー"), d: f.t("One bar at the bottom, like Windows", "Une seule barre en bas, comme Windows", "Windows のように下に1本") }]
+                            AbstractButton { id: cb; required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0; implicitHeight: 92
+                                onClicked: { f.barre = modelData.c; Systeme.executer("barre", ["/usr/libexec/tippos/barre", modelData.c]); }
+                                background: Carte { pal: f.pal; border { width: f.barre === cb.modelData.c ? 3 : 1; color: f.barre === cb.modelData.c ? f.pal.accent : Qt.alpha(f.pal.texte, .12) } }
+                                contentItem: RowLayout { spacing: 14
+                                    Rectangle { Layout.leftMargin: 16; implicitWidth: 92; implicitHeight: 58; radius: 8; color: Qt.alpha(f.pal.accent, .30); border { width: 1; color: Qt.alpha(f.pal.texte, .2) } clip: true
+                                        Rectangle { visible: cb.modelData.c === "dock"; width: parent.width; height: 6; color: Qt.alpha(f.pal.texte, .45) }
+                                        Rectangle { anchors { bottom: parent.bottom; bottomMargin: cb.modelData.c === "dock" ? 5 : 0; horizontalCenter: parent.horizontalCenter } width: cb.modelData.c === "dock" ? 48 : parent.width; height: 11; radius: cb.modelData.c === "dock" ? 5 : 0; color: Qt.alpha(f.pal.texte, .55)
+                                            Row { anchors.centerIn: parent; spacing: 3; Repeater { model: 4; Rectangle { width: 6; height: 6; radius: 2; color: f.pal.accent } } } } }
+                                    Column { Layout.fillWidth: true
+                                        Text { text: cb.modelData.n; color: f.pal.texte; font.weight: Font.DemiBold; font.pixelSize: 15 }
+                                        Text { width: parent.width; text: cb.modelData.d; color: Qt.alpha(f.pal.texte, .62); font.pixelSize: 12; wrapMode: Text.Wrap } } } } } }
                     Item { Layout.fillHeight: true }
                 }
             }

@@ -155,7 +155,7 @@ case "$NOM" in *amd) V='AMD · Intel' ;; *ancien) V='NVIDIA GTX 900 et 1000' ;; 
 ### 5. SERVICES #############################################################
 echo "$NOM" > /usr/share/tippos/variante
 systemctl enable tippos-applis.service tippos-variante.service fwupd-refresh.timer
-systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer
+systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer tippos-firmware.timer
 
 ### 6. CACHES ET DÉMARRAGE ##################################################
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true

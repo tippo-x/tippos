@@ -1,0 +1,32 @@
+#!/usr/bin/python3
+"""Propose les mises à jour de firmware (carte mère, SSD, périphériques), une seule fois par version.
+Rien ne s'installe sans un clic : un firmware ne doit jamais être écrit à l'insu de l'utilisateur."""
+import json, os, subprocess
+MEMO = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos", "firmware.json")
+T = {"fr": ("Mise à jour de firmware disponible", "Garde le PC branché au secteur pendant l'installation.", "Installer", "Plus tard", "Firmware installé", "Redémarre le PC pour terminer.", "Le firmware n'a pas pu être installé", "Rien n'a été modifié. TippOS réessaiera avec la prochaine version."),
+     "ja": ("ファームウェアの更新があります", "インストール中は電源に接続したままにしてください。", "インストール", "後で", "ファームウェアをインストールしました", "完了するには PC を再起動してください。", "ファームウェアをインストールできませんでした", "変更はありません。次のバージョンで再試行します。"),
+     "en": ("Firmware update available", "Keep the PC plugged in during the installation.", "Install", "Later", "Firmware installed", "Restart the PC to finish.", "The firmware could not be installed", "Nothing was changed. TippOS will try again with the next version.")}
+def attente(donnees, vus):
+    """Appareils à mettre à jour, hors versions déjà proposées : [(identifiant, nom, version)]"""
+    r = []
+    for d in donnees.get("Devices", []):
+        rel = d.get("Releases") or []
+        if d.get("DeviceId") and rel and rel[0].get("Version") and vus.get(d["DeviceId"]) != rel[0]["Version"]: r.append((d["DeviceId"], d.get("Name", "?"), rel[0]["Version"]))
+    return r
+def notifier(titre, texte, *actions):
+    a = [x for i, n in enumerate(actions) for x in ("-A", f"{i}={n}")]
+    return subprocess.run(["notify-send", "-a", "TippOS", "-i", "tippos", *a, titre, texte], capture_output=True, text=True).stdout.strip()
+def principal():
+    r = subprocess.run(["fwupdmgr", "get-updates", "--json", "--no-unreported-check"], capture_output=True, text=True, timeout=180)
+    try: donnees = json.loads(r.stdout)
+    except ValueError: return
+    try: vus = json.load(open(MEMO))
+    except (OSError, ValueError): vus = {}
+    l = attente(donnees, vus)
+    if not l: return
+    t = T.get((os.environ.get("LANG") or "en")[:2], T["en"]); vus.update({i: v for i, _, v in l})
+    os.makedirs(os.path.dirname(MEMO), exist_ok=True); json.dump(vus, open(MEMO, "w"))
+    if notifier(t[0], "\n".join(f"{n} → {v}" for _, n, v in l) + "\n" + t[1], t[2], t[3]) != "0": return
+    ok = all(subprocess.run(["fwupdmgr", "update", i, "-y", "--no-reboot-check"]).returncode in (0, 2) for i, _, _ in l)
+    notifier(*(t[4:6] if ok else t[6:8]))
+if __name__ == "__main__": principal()

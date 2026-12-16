@@ -1,0 +1,7 @@
+[Main]
+Product=TippOS
+Version=45
+BugURL=https://github.com/tippo-x/tippos/issues
+IsFinal=True
+UUID=202612160000.x86_64
+Variant=Everything
