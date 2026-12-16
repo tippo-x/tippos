@@ -94,7 +94,8 @@ ApplicationWindow {
             readonly property bool bon: f.message === "pret" || f.message === "retour" || f.message === "ajour"
             implicitHeight: txt.implicitHeight + 28
             border.color: bon ? "#3ddc97" : "#ff6b6b"
-            Text { id: txt; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 18 }; wrapMode: Text.Wrap; color: f.pal.texte; font.pixelSize: 14
+            Text { id: txt; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 18 }
+                wrapMode: Text.Wrap; color: f.pal.texte; font.pixelSize: 14
                 text: ({
                     ajour: f.t("You're up to date. There is nothing new to install.", "Tu es à jour. Il n'y a rien de nouveau à installer.", "最新の状態です。インストールする更新はありません。"),
                     pret: f.t("The new version is downloaded. It starts at the next restart.", "La nouvelle version est téléchargée. Elle démarrera au prochain redémarrage.", "新しいバージョンをダウンロードしました。次回の再起動で始まります。"),
