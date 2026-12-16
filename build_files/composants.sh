@@ -19,28 +19,30 @@ DNF="dnf5 -y --setopt=install_weak_deps=False --setopt=keepcache=False"
 
 alerte() { echo "::warning title=TippOS::$*"; echo "!! $*" >> /out/alertes.txt; }
 
-# Outils et en-têtes, aux versions EXACTES de l'image. Les dépôts de Fedora avancent plus vite que Bazzite : compilé contre un Qt plus récent,
-# un composant ne se chargerait pas dans l'image. « updates-archive » garde les versions précédentes.
-QT=$(rpm -q --qf '%{VERSION}' qt6-qtbase); KF=$(rpm -q --qf '%{VERSION}' kf6-kcoreaddons)
-exacts() { local v=$1 n; shift; for n in "$@"; do echo "$n-devel-$v"; done; }      # nom → nom-devel-version
-$DNF install git cmake ninja-build gcc-c++ extra-cmake-modules gettext pam-devel kwayland-devel wayland-devel libepoxy-devel libdrm-devel vulkan-headers \
-  $(exacts "$QT" qt6-qtbase qt6-qtbase-private qt6-qtdeclarative qt6-qttools) \
-  $(exacts "$KF" kf6-{kconfig,kconfigwidgets,kcoreaddons,kcmutils,kcolorscheme,kguiaddons,ki18n,kiconthemes,kwindowsystem,frameworkintegration,kirigami,kio,kglobalaccel,knotifications,kcrash,kservice,kpackage,kdbusaddons,kxmlgui,kwidgetsaddons,ksvg,kitemmodels,kidletime,knotifyconfig,kbookmarks,kparts,ktextwidgets}) \
-  $(exacts "$PLASMA" kdecoration libplasma plasma-workspace plasma-activities plasma-activities-stats libksysguard) kf6-kirigami-addons-devel \
-  || alerte "Installation des outils de compilation incomplète (Qt $QT, KDE Frameworks $KF, Plasma $PLASMA)"
-[ "$(rpm -q --qf '%{VERSION}' qt6-qtbase)" = "$QT" ] || alerte "Qt a changé pendant la compilation : $QT → $(rpm -q --qf '%{VERSION}' qt6-qtbase)"
+# Outils : leur version importe peu.
+$DNF install git cmake ninja-build gcc gcc-c++ extra-cmake-modules gettext pam-devel vulkan-headers libepoxy-devel libdrm-devel wayland-devel \
+  || { echo "::error::Outils de compilation introuvables"; exit 1; }
 
-# kwin-devel doit avoir la même version que le KWin de l'image (l'effet est refusé sinon).
-$DNF install "kwin-devel-$KWIN" || $DNF install --allowerasing "kwin-devel-$KWIN*" || {
-  echo "kwin-devel $KWIN absent des dépôts : récupération dans les archives Fedora (koji)"
-  R=$(rpm -q --qf '%{RELEASE}' kwin)
-  for r in "$R" 1.fc45 2.fc45 3.fc45; do
-    u="https://kojipkgs.fedoraproject.org/packages/kwin/$KWIN/$r/x86_64/kwin-devel-$KWIN-$r.x86_64.rpm"
-    curl -fsSL -o /tmp/kwin-devel.rpm "$u" && rpm -i --nodeps /tmp/kwin-devel.rpm && break
-  done
+# En-têtes : à la version ET à la révision exactes de l'image. Les dépôts de Fedora avancent plus vite que Bazzite ; compilé contre un Qt ou un
+# KWin plus récent, un composant ne se chargerait pas. « updates-archive » garde les versions précédentes ; sinon, archives de Fedora (koji).
+QT=$(rpm -q --qf '%{VERSION}' qt6-qtbase); KF=$(rpm -q --qf '%{VERSION}' kf6-kcoreaddons)
+revision() { # paquet -devel → version-révision de la bibliothèque présente dans l'image
+  local b=${1%-devel}; case $b in qt6-qtbase-private) b=qt6-qtbase ;; esac
+  rpm -q --qf '%{VERSION}-%{RELEASE}\n' "$b" 2>/dev/null | head -1 | grep -v 'not installed' || { case $b in kf6-*) echo "$KF-*" ;; qt6-*) echo "$QT-*" ;; *) echo "$PLASMA-*" ;; esac; }
 }
-DEVEL=$(rpm -q --qf '%{VERSION}' kwin-devel)
-[ "$DEVEL" = "$KWIN" ] || alerte "kwin-devel ($DEVEL) différent de KWin ($KWIN) : effet verre non compilé"
+ENTETES=(qt6-{qtbase,qtbase-private,qtdeclarative,qttools}-devel
+  kf6-{kconfig,kconfigwidgets,kcoreaddons,kcmutils,kcolorscheme,kguiaddons,ki18n,kiconthemes,kwindowsystem,frameworkintegration,kirigami,kio,kglobalaccel,knotifications,kcrash,kservice,kpackage,kdbusaddons,kxmlgui,kwidgetsaddons,ksvg,kitemmodels,kauth,kbookmarks,kcodecs,kcompletion,kitemviews,kjobwidgets,solid,knewstuff,attica,sonnet,ktextwidgets,kirigami-addons}-devel
+  {kwin,kwayland,kdecoration,libplasma,plasma-workspace,plasma-activities,plasma-activities-stats,libksysguard}-devel)
+VOULUS=(); for p in "${ENTETES[@]}"; do VOULUS+=("$p-$(revision "$p")"); done
+$DNF install "${VOULUS[@]}" || $DNF install --skip-unavailable --skip-broken "${VOULUS[@]}" || true
+for p in "${ENTETES[@]}"; do                         # ce que les dépôts n'ont plus
+  rpm -q "$p" >/dev/null 2>&1 && continue
+  vr=$(revision "$p"); v=${vr%%-*}; r=${vr#*-}; [ "$r" = '*' ] && { alerte "$p introuvable"; continue; }
+  src=$(rpm -q --qf '%{SOURCERPM}' "$(sed 's/-private-devel$//; s/-devel$//' <<< "$p")" | sed -E 's/-[^-]+-[^-]+$//')
+  echo "Archives Fedora : $p $v-$r"; curl -fsSL -o /tmp/p.rpm "https://kojipkgs.fedoraproject.org/packages/$src/$v/$r/x86_64/$p-$v-$r.x86_64.rpm" && rpm -i --nodeps /tmp/p.rpm || alerte "$p $v-$r introuvable"
+done
+[ "$(rpm -q --qf '%{VERSION}' qt6-qtbase)" = "$QT" ] || alerte "Qt a changé pendant la préparation : $QT → $(rpm -q --qf '%{VERSION}' qt6-qtbase)"
+DEVEL=$(rpm -q --qf '%{VERSION}' kwin-devel); [ "$DEVEL" = "$KWIN" ] || alerte "kwin-devel ($DEVEL) différent de KWin ($KWIN) : effet verre non compilé"
 
 compiler() { # nom dépôt révision options…
   local nom=$1 repo=$2 rev=$3; shift 3
