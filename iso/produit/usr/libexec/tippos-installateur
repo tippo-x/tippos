@@ -1,0 +1,25 @@
+#!/usr/bin/bash
+# Premier programme de l'installateur : nos écrans, ou Anaconda tel quel si on le demande (ou si les nôtres ne démarrent pas).
+for m in $(</proc/cmdline); do case $m in inst.ks*|inst.text|inst.cmdline|inst.rescue|rescue|inst.rdp*|inst.vnc*|tippos.classique) exec anaconda;; esac; done
+D=/usr/share/tippos-installateur; J=/tmp/tippos-installateur.log; T=/run/tippos-installateur; S=wl-tippos-0
+processus() { local p c r=1; for p in /proc/[0-9]*; do c=$(tr "\0" " " <$p/cmdline 2>/dev/null) && [[ $c == *"$1"* ]] && { echo ${p#/proc/}; r=0; }; done; return $r; }      # pgrep n'existe pas ici
+export XDG_RUNTIME_DIR=/run/user/0 XDG_SESSION_TYPE=wayland
+mkdir -p -m 700 $XDG_RUNTIME_DIR; udevadm settle -t 20
+vt=(); gnome-kiosk --help 2>&1 | grep -q enable-vt-switch && vt=(--enable-vt-switch)
+XDG_DATA_DIRS=/usr/share/anaconda/window-manager:/usr/share XDG_CONFIG_DIRS=/usr/share/anaconda \
+  /usr/libexec/anaconda/run-in-new-session --user root --service anaconda --session-type wayland --session-class user --vt 6 \
+  gnome-kiosk --wayland --wayland-display $S "${vt[@]}" >>$J 2>&1 &
+K=$!
+for i in {1..300}; do [ -S $XDG_RUNTIME_DIR/$S ] && break; kill -0 $K 2>/dev/null || break; sleep .1; done
+if [ -S $XDG_RUNTIME_DIR/$S ]; then
+  # Deuxième essai en dessin logiciel : certaines cartes graphiques récentes n'ont pas encore de pilote complet ici
+  for r in "" cairo; do
+    d=$SECONDS; WAYLAND_DISPLAY=$S GDK_BACKEND=wayland GSK_RENDERER=$r python3 -B $D/interface.py >>$J 2>&1; c=$?
+    [ $c = 10 ] && break
+    (( SECONDS - d > 20 )) && break
+  done
+fi
+# Nos écrans se sont fermés pendant l'installation : on la laisse finir, puis on redémarre
+while processus "anaconda --cmdline" >/dev/null; do [ -e $T/fini ] && touch $T/redemarrer; sleep 2; done
+kill $K $(processus "gnome-kiosk --wayland") 2>/dev/null; sleep 1
+exec anaconda

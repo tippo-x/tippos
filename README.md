@@ -14,7 +14,7 @@ Un Linux de bureau pour les gens qui quittent Windows : beau comme une Apple, fa
 
 1. Télécharger [TippOS-installation.iso](https://github.com/tippo-x/tippos/releases/tag/iso) (1,2 Go) et l'écrire sur une clé USB avec Fedora Media Writer ou Rufus.
 2. Démarrer sur la clé, choisir la langue, **le bon disque** (il sera effacé) et son compte.
-3. Redémarrer. TippOS est téléchargé pendant l'installation : il est donc à jour dès le premier jour, mais une connexion Internet est nécessaire.
+3. Redémarrer. Si Secure Boot est activé, un écran bleu s'affiche une fois : « Enroll MOK », « Continue », « Yes », mot de passe `tippos`. TippOS est téléchargé pendant l'installation : il est donc à jour dès le premier jour, mais une connexion Internet est nécessaire.
 
 Déjà sur Bazzite ou une autre Fedora atomique ? `sudo bootc switch ghcr.io/tippo-x/tippos:latest`, puis redémarrer. L'ancien bureau est rangé dans `~/.config/avant-tippos-…`.
 

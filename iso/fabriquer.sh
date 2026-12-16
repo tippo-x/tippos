@@ -3,7 +3,7 @@
 #   fabriquer.sh <version Fedora> <dossier de sortie>       à lancer en root dans un conteneur Fedora
 set -euxo pipefail
 F=$1; SORTIE=$2; W=$(mktemp -d); ICI=$(cd "$(dirname "$0")" && pwd)
-dnf -y install lorax xorriso cpio gnupg2 curl >/dev/null
+dnf -y install lorax xorriso cpio gnupg2 curl rsms-inter-fonts >/dev/null
 U=https://dl.fedoraproject.org/pub/fedora/linux/releases/$F/Everything/x86_64/iso
 ISO=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-netinst-x86_64-$F-[0-9.]+\.iso" | sort -V | tail -1)
 SOMMES=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-$F-[0-9.]+-x86_64-CHECKSUM" | sort -V | tail -1)
@@ -14,7 +14,10 @@ for i in 1 2 3 4 5 6 7 8; do curl -fL -sS --retry 3 -C - -o "$ISO" "https://down
 curl -fsSL https://fedoraproject.org/fedora.gpg | gpg --batch --import; gpg --batch --output sommes --decrypt "$SOMMES"
 grep "$ISO" sommes | sha256sum -c -
 mkdir -p ajout/images
-(cd "$ICI/produit" && find . | cpio -o -H newc --owner=0:0 --quiet | gzip -9) > ajout/images/product.img
+cp -r "$ICI/produit" "$W/produit"; mkdir -p "$W/produit/usr/share/fonts/inter"; cp /usr/share/fonts/rsms-inter-fonts/Inter-{Regular,Medium,SemiBold,Bold}.ttf "$W/produit/usr/share/fonts/inter/"
+find "$W/produit" -type f -exec chmod 644 {} +; chmod 755 "$W/produit/usr/libexec/tippos-installateur"
+(cd "$W/produit" && find . | cpio -o -H newc --owner=0:0 --quiet | gzip -9) > ajout/images/product.img
 mkdir -p "$SORTIE"
-mkksiso --volid TIPPOS --add ajout/images -R "Install Fedora $F" "Installer TippOS / Install TippOS" -R "Test this media & install Fedora $F" "Verifier la cle puis installer TippOS" "$ISO" "$SORTIE/TippOS-installation.iso"
+# Premier écran : on entre directement dans l'installateur (3 s pour choisir autre chose), sans test de la clé imposé
+mkksiso --volid TIPPOS --add ajout/images -R 'set default="1"' 'set default="0"' -R 'set timeout=60' 'set timeout=3' -R "Install Fedora $F" "Installer TippOS / Install TippOS" -R "Test this media & install Fedora $F" "Verifier la cle puis installer TippOS" "$ISO" "$SORTIE/TippOS-installation.iso"
 cd "$SORTIE"; sha256sum TippOS-installation.iso > TippOS-installation.iso.sha256; ls -lh
