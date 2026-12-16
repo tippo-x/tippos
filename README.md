@@ -13,11 +13,11 @@ TippOS s'installe seul sur le PC, sans Windows à côté ni compte en ligne. Il 
 
 ## Ce que tu y trouves
 
-**Une interface de verre.** Une barre fine en haut, un Dock flottant en bas, des menus translucides. Thème clair, sombre ou automatique. Si tu préfères une seule barre des tâches, c'est un bouton dans l'assistant de bienvenue.
+**Une interface de verre.** Une barre fine en haut, un Dock flottant en bas, des menus translucides. Les icônes du Dock grossissent sous la souris et rebondissent au lancement. Thème clair, sombre ou automatique. Si tu préfères une seule barre des tâches, c'est un bouton dans l'assistant de bienvenue.
 
 **Des raccourcis familiers.** `Win+E` ouvre les fichiers, `Win+V` l'historique du presse-papiers, `Win+Maj+S` fait une capture d'écran, `Win+A` ouvre le centre de contrôle.
 
-**Le japonais prêt à l'emploi.** Au premier démarrage, tu appuies sur la touche à droite de la barre d'espace. Si c'est 変換, TippOS règle le clavier japonais et la saisie (Mozc). `変換`, `無変換`, `半角/全角` et `Win+Espace` font ce que tu attends. Le coréen est prévu aussi.
+**Le japonais prêt à l'emploi.** Dans l'installateur, tu appuies sur la touche à droite de la barre d'espace. Si c'est 変換, TippOS règle le clavier japonais et la saisie (Mozc). `変換`, `無変換`, `半角/全角` et `Win+Espace` font ce que tu attends. Les kanji gardent leur forme japonaise, même si le système est en français ou en anglais. Le coréen est prévu aussi.
 
 **Les jeux et les programmes .exe.**
 
@@ -30,9 +30,13 @@ TippOS s'installe seul sur le PC, sans Windows à côté ni compte en ligne. Il 
 
 Certains programmes refusent de s'ouvrir, et certains jeux en ligne bloquent Linux à cause de leur système anti-triche.
 
-**Des mises à jour sans y penser.** Elles se téléchargent en arrière-plan, et celles qui ne portent pas la signature de TippOS sont refusées. Elles s'activent au redémarrage. La version d'avant reste sur le disque, et tu peux la choisir au démarrage.
+**La connexion à ton goût.** Mot de passe, code PIN ou ouverture directe, dans « Options de connexion ». Le PIN sert seulement à ouvrir la session. Avec l'ouverture directe, toute personne qui allume le PC y entre.
 
-**Peu de choses au départ.** Sept applis : Firefox, images, PDF, calculatrice, vidéo, programmes Windows, AppImage. Le reste s'ajoute depuis la boutique.
+**Des mises à jour sans y penser.** Elles se téléchargent en arrière-plan, et celles qui ne portent pas la signature de TippOS sont refusées. Elles s'activent au redémarrage. La version d'avant reste sur le disque : pour y revenir, appuie sur `Échap` ou `Maj` au tout début du démarrage, puis choisis-la.
+
+**Peu de choses au départ.** Sept applis : Chrome, images, PDF, calculatrice, vidéo, programmes Windows, AppImage. Au premier lancement de Chrome, Google demande d'accepter ses conditions. Le reste, Firefox compris, est dans la boutique.
+
+<p align="center"><img src="site/images/dock.webp" width="60%" alt="Le Dock de près : sous la souris, l'icône Fichiers est plus grande que les autres"></p>
 
 <p align="center"><img src="site/images/menu.webp" width="46%" alt="Le menu Démarrer en thème clair"> <img src="site/images/japonais.webp" width="51%" alt="Un clavier japonais reconnu, et les propositions de conversion de « nihongo »"></p>
 
@@ -52,7 +56,9 @@ TippOS a tourné sur peu de matériels différents. Attends-toi à des défauts.
 
 **Essayé en machine virtuelle**
 - installation complète, puis premier démarrage ;
-- détection du clavier et saisie du japonais ;
+- détection du clavier et saisie du japonais, y compris dans Chromium, le moteur de Chrome ;
+- le Dock animé ;
+- connexion par mot de passe, par PIN et directe ;
 - un petit programme `.exe` ouvert d'un double-clic ;
 - une mise à jour signée, d'une version à la suivante.
 
@@ -60,20 +66,10 @@ TippOS a tourné sur peu de matériels différents. Attends-toi à des défauts.
 - les vraies cartes graphiques, NVIDIA en particulier ;
 - le son, le Bluetooth, plusieurs écrans ;
 - les jeux, et l'installation de Battle.net ;
+- la connexion par le visage, avec une caméra infrarouge, et par empreinte ;
 - les PC portables : batterie, mise en veille.
 
-**Défaut connu** : à la première session, le clavier peut passer en disposition américaine. L'assistant de bienvenue permet de le corriger.
-
 Tu l'as essayé ? [Raconte ce qui marche et ce qui casse](https://github.com/tippo-x/tippos/issues), avec le modèle de ta carte graphique.
-
-### Bientôt
-
-En préparation, sans date. Rien de cela n'est dans la version à télécharger.
-
-- Dock avec effet de loupe
-- Connexion par code PIN
-- Connexion par le visage, avec une caméra infrarouge
-- Chrome comme navigateur par défaut
 
 ## Installer
 
@@ -87,7 +83,9 @@ Il te faut un PC 64 bits (x86), un disque d'au moins 60 Go, une clé USB de 2 Go
 3. Démarre sur la clé. Choisis ta langue, ton clavier, le disque et ton compte.
 4. Laisse TippOS s'installer, puis redémarre. Le système est téléchargé à ce moment-là (4 à 5 Go), il est donc à jour dès le départ.
 
-<!-- À COMPLÉTER : Secure Boot. Le déroulement est en train de changer ; décrire ici ce que la personne verra au premier redémarrage. -->
+**Secure Boot.** S'il est activé, l'installateur te le dit et ouvre les réglages du PC pour que tu le désactives. L'installation reprend ensuite.
+
+<!-- À AJOUTER ici quand ce sera publié et essayé : démarrer avec Secure Boot activé sur AMD et Intel. Ne rien promettre avant. -->
 
 ![Premier écran de l'installateur : choix de la langue parmi six grandes cartes](site/images/installateur.webp)
 

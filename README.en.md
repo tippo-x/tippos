@@ -13,11 +13,11 @@ TippOS runs on its own, with no Windows alongside and no online account. It buil
 
 ## What you get
 
-**A glass interface.** A slim bar at the top, a floating Dock at the bottom, translucent menus. Light, dark or automatic theme. If you prefer a single taskbar, it is one button in the welcome assistant.
+**A glass interface.** A slim bar at the top, a floating Dock at the bottom, translucent menus. Dock icons grow under the pointer and bounce when an app opens. Light, dark or automatic theme. If you prefer a single taskbar, it is one button in the welcome assistant.
 
 **Familiar shortcuts.** `Win+E` opens your files, `Win+V` the clipboard history, `Win+Shift+S` takes a screenshot, `Win+A` opens the control center.
 
-**Japanese, ready to type.** On first start, you press the key to the right of the space bar. If it is 変換, TippOS sets up the Japanese layout and input (Mozc). `変換`, `無変換`, `半角/全角` and `Win+Space` do what you expect. Korean is covered too.
+**Japanese, ready to type.** In the installer, you press the key to the right of the space bar. If it is 変換, TippOS sets up the Japanese layout and input (Mozc). `変換`, `無変換`, `半角/全角` and `Win+Space` do what you expect. Kanji keep their Japanese shapes, even when the system is in English or French. Korean is covered too.
 
 **Games and .exe programs.**
 
@@ -30,9 +30,13 @@ TippOS runs on its own, with no Windows alongside and no online account. It buil
 
 Some programs refuse to open, and some online games block Linux because of their anti-cheat system.
 
-**Updates you don't have to think about.** They download in the background, and any update without the TippOS signature is refused. They become active after a restart. The previous version stays on the disk, and you can pick it at startup.
+**Sign in your way.** Password, PIN or straight to the desktop, under “Sign-in options”. The PIN only opens your session. If you go straight to the desktop, anyone who turns on the PC gets in.
 
-**Few things to start with.** Seven apps: Firefox, pictures, PDF, calculator, video, Windows programs, AppImage files. Add the rest from the store.
+**Updates you don't have to think about.** They download in the background, and any update without the TippOS signature is refused. They become active after a restart. The previous version stays on the disk: to go back, press `Esc` or `Shift` right as the PC starts, then pick it.
+
+**Few things to start with.** Seven apps: Chrome, pictures, PDF, calculator, video, Windows programs, AppImage files. The first time Chrome opens, Google asks you to accept its terms. The rest, Firefox included, is in the store.
+
+<p align="center"><img src="site/images/dock.webp" width="60%" alt="The Dock up close: under the pointer, the Files icon is larger than the others"></p>
 
 <p align="center"><img src="site/images/menu.webp" width="46%" alt="The Start menu in the light theme"> <img src="site/images/japonais.webp" width="51%" alt="A Japanese keyboard recognized, with conversion candidates for “nihongo”"></p>
 
@@ -54,7 +58,9 @@ TippOS has run on few kinds of hardware. Expect rough edges. A spare PC or a spa
 
 **Tested in a virtual machine**
 - full installation, then first start;
-- keyboard detection and Japanese typing;
+- keyboard detection and Japanese typing, including in Chromium, the engine behind Chrome;
+- the animated Dock;
+- signing in with a password, with a PIN and directly;
 - a small `.exe` program opened with a double-click;
 - a signed update from one version to the next.
 
@@ -62,20 +68,10 @@ TippOS has run on few kinds of hardware. Expect rough edges. A spare PC or a spa
 - real graphics cards, NVIDIA in particular;
 - sound, Bluetooth, several screens;
 - games, and installing Battle.net;
+- signing in with your face, with an infrared camera, and with a fingerprint;
 - laptops: battery, sleep.
 
-**Known issue**: in the first session, the keyboard may switch to the US layout. You can correct it in the welcome assistant.
-
 Tried it? [Tell us what works and what breaks](https://github.com/tippo-x/tippos/issues), and include your graphics card model.
-
-### Coming later
-
-In the works, no date set. None of this is in the current download.
-
-- Dock with a magnifying effect
-- Sign-in with a PIN
-- Face sign-in, with an infrared camera
-- Chrome as the default browser
 
 ## Install
 
@@ -89,7 +85,9 @@ You need a 64-bit (x86) PC, a disk of at least 60 GB, a USB drive of 2 GB or mor
 3. Start the PC from the drive. Choose your language, keyboard, disk and account.
 4. Let TippOS install, then restart. The system is downloaded at this point (4 to 5 GB), so it is up to date from the start.
 
-<!-- TO COMPLETE: Secure Boot. The steps are changing; describe here what people will see on the first restart. -->
+**Secure Boot.** If it is on, the installer tells you and opens the PC settings so you can turn it off. The installation then picks up again.
+
+<!-- TO ADD here once released and tested: starting with Secure Boot on, for AMD and Intel. Promise nothing before that. -->
 
 ![First screen of the installer: six large cards to choose a language](site/images/installateur.webp)
 
