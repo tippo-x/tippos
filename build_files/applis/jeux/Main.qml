@@ -102,7 +102,7 @@ ApplicationWindow {
                 text: c.actif ? (f.phase === "telecharge" ? f.t("Downloading…", "Téléchargement…", "ダウンロード中…") : f.phase === "installe" ? f.t("Installing…", "Installation…", "インストール中…") + (f.mo > 4 ? f.t(" %1 MB received", " %1 Mo reçus", " %1 MB 受信済み").arg(f.mo) : "") : f.t("Getting ready…", "Préparation…", "準備中…"))
                     : c.msg === "reseau" ? f.t("No Internet connection. Check your network and try again.", "Pas d'Internet. Vérifie ta connexion et réessaie.", "インターネットに接続できません。接続を確認してもう一度お試しください。")
                     : c.msg === "erreur" ? f.t("That didn't work. Try again in a moment.", "Ça n'a pas marché. Réessaie dans un instant.", "うまくいきませんでした。しばらくしてからもう一度お試しください。")
-                    : c.msg === "lance" ? f.t("The installer is open. Accept Blizzard's terms in its window.", "L'installateur est ouvert. Accepte les conditions de Blizzard dans sa fenêtre.", "インストーラーが開きました。Blizzard の利用規約はそのウィンドウで同意してください。")
+                    : c.msg === "lance" ? f.t("The installer is opening. The first time, it takes 2 to 3 minutes. Then accept Blizzard's terms in its window.", "L'installateur s'ouvre. La première fois, compte 2 à 3 minutes. Accepte ensuite les conditions de Blizzard dans sa fenêtre.", "インストーラーを開いています。初回は2〜3分かかります。そのあと、ウィンドウで Blizzard の規約に同意してください。")
                     : c.ici ? f.t("Installed", "Installé", "インストール済み") : f.t("Not installed", "Pas installé", "未インストール") }
             Barre { visible: c.actif; Layout.fillWidth: true; indeterminate: f.pct < 0; value: Math.max(0, f.pct) / 100 }
             Bouton { pal: f.pal; principal: !c.ici; enabled: !c.pris
