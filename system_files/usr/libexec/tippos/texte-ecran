@@ -2,7 +2,7 @@
 """Copier le texte de l'écran : on entoure une zone, le texte (français, anglais, japonais, même vertical) va dans le presse-papiers.
 Tout se fait sur le PC (Spectacle puis Tesseract) ; rien n'est envoyé. L'image temporaire est toujours effacée.
 Spectacle (Plasma 6.6+) sait extraire du texte, mais seulement depuis sa fenêtre, sans ligne de commande, et sans le japonais vertical : on garde Spectacle pour le cadre et Tesseract pour la lecture."""
-import os, re, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 T = {"fr": ("Texte copié", "Aucun texte trouvé dans cette zone", "Entoure une zone plus grande ou plus nette, puis réessaie.", "Lecture du texte impossible", "Tesseract est introuvable sur ce système."),
      "ja": ("テキストをコピーしました", "この範囲にテキストが見つかりません", "もっと大きく、はっきりした範囲を選んでやり直してください。", "テキストを読み取れません", "Tesseract が見つかりません。"),
      "en": ("Text copied", "No text found in this area", "Select a larger or clearer area and try again.", "Cannot read the text", "Tesseract was not found on this system.")}
@@ -22,7 +22,7 @@ def preparer(image, f=None):
     if f > 1: i = i.resize((i.width * f, i.height * f), Image.LANCZOS)
     return ImageOps.expand(i, 20, 255)                                # marge : Tesseract lit mal le texte collé au bord
 def lancer(png, langue, psm):
-    r = subprocess.run(["tesseract", png, "-", "-l", langue, "--psm", str(psm), "--dpi", "300", "tsv"], capture_output=True, text=True, timeout=120)
+    r = subprocess.run(["tesseract", png, "-", "-l", langue, "--psm", str(psm), "--dpi", "300", "tsv"], capture_output=True, text=True, timeout=120, env={**os.environ, "OMP_THREAD_LIMIT": "1"})
     mots, ligne = [], None
     for l in r.stdout.splitlines()[1:]:
         c = l.split("\t", 11)
@@ -32,25 +32,33 @@ def lancer(png, langue, psm):
         elif mots: mots.append(" ")
         ligne = cle; mots.append((c[11], float(c[10])))
     texte = "".join(m if isinstance(m, str) else m[0] for m in mots)
-    score = sum(len(m[0]) * m[1] for m in mots if not isinstance(m, str))   # caractères lus, pondérés par la confiance
+    score = sum(len(m[0]) * (m[1] - 50) for m in mots if not isinstance(m, str))   # caractères lus avec confiance ; ceux lus au hasard (moins de 50 %) coûtent des points
     return nettoyer(texte), score
 def lire(image):
-    """Texte de l'image : lecture horizontale (japonais d'abord, qui lit mieux le japonais ; sans japonais trouvé, français d'abord, qui garde les accents),
-    puis verticale à deux échelles si la zone est haute ; on garde la meilleure."""
-    png = image + ".prep.png"; essais = []
-    def passe(langue, f=None):
-        i = preparer(image, f)
-        if langue == "jpn_vert" and i.height * 2 < i.width: return None   # zone large : pas de colonnes
-        i.save(png); return lancer(png, langue, 5 if langue == "jpn_vert" and min(i.size) < 500 else (6 if i.height < 400 else 3))
+    """Texte de l'image. Tesseract ne lit bien que des caractères d'une certaine taille, qu'on ne connaît pas d'avance : on essaie plusieurs agrandissements,
+    en horizontal et en vertical, et on garde la lecture la plus sûre."""
+    from PIL import Image
+    from concurrent.futures import ThreadPoolExecutor
+    with Image.open(image) as i: large, haut = i.size
+    d = tempfile.mkdtemp(dir=os.path.dirname(image) or None)
+    def passe(langue, f, psm):
+        png = f"{d}/{langue[:8]}-{f}-{psm}.png"; preparer(image, f).save(png); return lancer(png, langue, psm)
+    tailles = [f for f in (1, 2, 3, 4) if haut * f <= 2400 and large * f <= 6000] or [1]
+    bloc = 6 if haut < 400 else 3
+    def meilleure(cas):
+        with ThreadPoolExecutor(min(4, os.cpu_count() or 2)) as e: r = list(e.map(lambda c: passe(*c), cas))
+        if os.environ.get("TEXTE_ECRAN_DEBUG"): [print(c, r[k], file=sys.stderr) for k, c in enumerate(cas)]
+        return max(r, key=lambda x: x[1])
     try:
-        h = passe("jpn+eng+fra")
-        if not re.search(f"[{CJ}]", h[0]): h = passe("fra+eng+jpn") or h
-        essais = [x for x in (h, passe("jpn_vert", 1), passe("jpn_vert", 2)) if x]
-    finally:
-        try: os.remove(png)
-        except OSError: pass
-    if os.environ.get("TEXTE_ECRAN_DEBUG"): print(essais, file=sys.stderr)
-    return max(essais, key=lambda e: e[1])[0]
+        h = meilleure([("jpn+eng+fra", f, bloc) for f in tailles])
+        if not re.search(f"[{CJ}]", h[0]):                            # pas de japonais : français d'abord, qui garde les accents
+            f = meilleure([("fra+eng+jpn", f, bloc) for f in tailles]); h = f if f[1] >= h[1] * .9 else h
+        # Le vertical n'est essayé que sur une zone assez haute, et ne l'emporte que s'il est nettement plus sûr
+        if haut * 2 >= large:
+            v = meilleure([("jpn_vert", f, p) for f in tailles[:3] for p in ((5, 6) if min(large, haut) < 500 else (5,))])
+            if v[1] > h[1] * 1.15: h = v
+    finally: shutil.rmtree(d, ignore_errors=True)
+    return h[0]
 def notifier(titre, texte=""):
     subprocess.run(["notify-send", "-a", "TippOS", "-i", "tippos", titre, texte], capture_output=True)
 def principal():

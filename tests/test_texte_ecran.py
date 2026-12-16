@@ -7,7 +7,10 @@ SCRIPT = f"{RACINE}/system_files/usr/libexec/tippos/texte-ecran"
 spec = importlib.util.spec_from_loader("texte_ecran", importlib.machinery.SourceFileLoader("texte_ecran", SCRIPT)); te = importlib.util.module_from_spec(spec); spec.loader.exec_module(te)
 def police(langue, taille):
     p = subprocess.run(["fc-match", "-f", "%{file}", f":lang={langue}"], capture_output=True, text=True).stdout
-    return ImageFont.truetype(p, taille)
+    f = ImageFont.truetype(p, taille)
+    try: f.set_variation_by_name("Regular")                           # police variable : sans ça, Pillow prend la graisse la plus fine
+    except (OSError, ValueError): pass
+    return f
 def image(lignes, langue, taille, fond=(255, 255, 255), encre=(20, 20, 20)):
     f = police(langue, taille); w = max(int(f.getlength(l)) for l in lignes) + 40; h = int(taille * 1.5) * len(lignes) + 30
     i = Image.new("RGB", (w, h), fond); d = ImageDraw.Draw(i)
@@ -26,6 +29,8 @@ CAS = [  # nom, image, texte attendu, taux minimal
     ("mixte", image(["Chapter 3 : 第三章 はじまり", "Le héros arrive à 東京"], "ja", 40), "Chapter 3 : 第三章 はじまり\nLe héros arrive à 東京", 0.80),
     ("sous-titre clair sur sombre", image(["Où est-ce que tu vas ?"], "fr", 36, (25, 25, 40), (240, 240, 240)), "Où est-ce que tu vas ?", 0.90),
     ("petit texte japonais", image(["日本語を勉強しています"], "ja", 18), "日本語を勉強しています", 0.80),
+    ("menu de jeu", image(["ステータス画面を開く", "装備を変更する", "冒険を続けますか？"], "ja", 28, (20, 24, 40), (235, 235, 245)), "ステータス画面を開く\n装備を変更する\n冒険を続けますか？", 0.90),
+    ("japonais serré", image(["漢字の読み方を調べるのは大変ですが、", "毎日少しずつ練習すれば必ず上達します。"], "ja", 22), "漢字の読み方を調べるのは大変ですが、\n毎日少しずつ練習すれば必ず上達します。", 0.90),
     ("japonais vertical", vertical(["吾輩は猫である", "名前はまだない"], 48), "吾輩は猫である\n名前はまだない", 0.70),
 ]
 def taux(a, b): return difflib.SequenceMatcher(None, "".join(a.split()), "".join(b.split())).ratio()
