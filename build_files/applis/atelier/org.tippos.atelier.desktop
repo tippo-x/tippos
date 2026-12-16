@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Workshop
+Name[fr]=Atelier
+Name[ja]=ワークショップ
+Comment=Start coding or using AI in one click: editors, code spaces, Claude Code, AI on your computer
+Comment[fr]=Coder ou utiliser l'IA en un clic : éditeurs, espaces de code, Claude Code, IA sur ton ordinateur
+Comment[ja]=ワンクリックでコーディングやAIを始める：エディター、コードスペース、Claude Code、PC上のAI
+Exec=tippos-atelier
+Icon=applications-development
+Categories=Qt;KDE;Development;
+Keywords=code;coding;programming;vscode;zed;git;python;node;rust;ollama;claude;ai;ia;atelier;coder;プログラミング;
+StartupNotify=false

@@ -1,0 +1,353 @@
+#!/usr/bin/python3 -I
+"""Atelier de TippOS : coder et utiliser l'IA en un clic, en simple utilisateur (aucun mot de passe). Commandes fixes, sortie JSON :
+  atelier etat                 outils (VS Code, Zed, Gittyup), espaces de code, Claude Code, Ollama (installé, actif, modèles)
+  atelier machine              mémoire, carte graphique et modèles d'IA qui conviennent (plus lent : appelé une fois)
+  atelier installer <outil>    vscode | zed | gittyup (Flatpak)
+  atelier ouvrir <outil>       lance l'outil dans le dossier des projets
+  atelier espace creer <genre> python | web | c | rust : un conteneur distrobox prêt à l'emploi
+  atelier espace terminal <nom> | supprimer <nom>
+  atelier claude installer | ouvrir
+  atelier ollama installer | demarrer | arreter | modele <nom> | oublier <nom> | discuter <nom>
+  atelier projets              crée le dossier des projets s'il manque et l'ouvre
+  atelier avancement           JSON {"phase", "pct", "mo"} de l'opération en cours
+Codes de sortie : 0 fait, 5 pas d'Internet, 7 outil absent de cette machine, 1 autre erreur.
+Tout vit dans des Flatpak, des conteneurs ou le dossier personnel : jamais dans /usr."""
+import grp, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request
+from urllib.parse import urlparse
+
+# ---------- ce qu'on propose (identifiants vérifiés sur Flathub, images sur leurs registres) ----------
+OUTILS = {"vscode": "com.visualstudio.code", "zed": "dev.zed.Zed", "gittyup": "com.github.Murmele.Gittyup"}
+FLATHUB = "/etc/flatpak/remotes.d/flathub.flatpakrepo"; FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+IMAGE_ESPACE = "registry.fedoraproject.org/fedora-toolbox:latest"     # l'image officielle de Fedora pour distrobox/toolbox
+PREFIXE = "code-"
+ESPACES = {   # genre -> paquets installés dans le conteneur au premier démarrage
+    "python": ["python3", "python3-pip", "python3-virtualenv", "git"],
+    "web":    ["nodejs", "npm", "git"],
+    "c":      ["gcc", "gcc-c++", "make", "cmake", "gdb", "git"],
+    "rust":   ["rust", "cargo", "rustfmt", "clippy", "rust-analyzer", "git"],
+}
+CLAUDE_URL = "https://claude.ai/install.sh"                           # installation officielle (code.claude.com/docs/en/setup)
+OLLAMA_NOM = "tippos-ollama"; OLLAMA_PORT = 11434; OLLAMA_API = f"http://127.0.0.1:{OLLAMA_PORT}"
+OLLAMA_IMAGE = "docker.io/ollama/ollama:latest"; OLLAMA_IMAGE_AMD = "docker.io/ollama/ollama:rocm"
+# nom -> (usage, à télécharger en Mo, mémoire nécessaire en Mo : carte graphique ou, à défaut, mémoire vive disponible)
+MODELES = {
+    "llama3.2:3b":       ("general", 2000, 3500),
+    "qwen2.5-coder:7b":  ("code",    4700, 6500),
+    "qwen2.5-coder:14b": ("code",    9000, 12000),
+    "gpt-oss:20b":       ("general", 14000, 15500),
+}
+RESEAU = re.compile(r"resolve|connect|network|dns|timed? ?out|unreachable|Temporary failure|dial tcp|no route|offline|internet|lookup", re.I)
+NOM_MODELE = re.compile(r"^[a-z0-9][a-z0-9._-]*(:[a-z0-9._-]+)?$")
+PROJETS = ("Projets", "Projects", "プロジェクト")
+REGLAGE_VSCODE = '{\n  "terminal.integrated.defaultProfile.linux": "bash",\n  "terminal.integrated.profiles.linux": {\n    "bash": {\n      "path": "/usr/bin/flatpak-spawn",\n      "args": ["--host", "--env=TERM=xterm-256color", "bash"],\n      "overrideName": true\n    }\n  }\n}\n'
+
+def home(*p): return os.path.join(os.path.expanduser("~"), *p)
+def xdg(var, defaut): return os.environ.get(var) or home(*defaut)
+CACHE = lambda: os.path.join(xdg("XDG_CACHE_HOME", (".cache",)), "tippos-atelier")
+
+# ---------- analyse (testée par iso/tests/test_atelier.py) ----------
+def analyser_distrobox(texte):
+    """Sortie de `distrobox list --no-color` -> [{nom, etat, image}] ; etat = actif | arrete."""
+    res = []
+    for l in texte.splitlines():
+        c = [x.strip() for x in l.split("|")]
+        if len(c) < 4 or c[0].upper() == "ID" or not c[1]: continue
+        res.append({"nom": c[1], "etat": "actif" if c[2].lower().startswith("up") else "arrete", "image": c[3]})
+    return res
+
+def genre_espace(nom):
+    g = nom[len(PREFIXE):] if nom.startswith(PREFIXE) else ""
+    return g if g in ESPACES else ""
+
+def analyser_podman(texte, nom=OLLAMA_NOM):
+    """Sortie de `podman ps -a --format {{.Names}}|{{.State}}` -> None (absent), 'actif' ou 'arrete'."""
+    for l in texte.splitlines():
+        n, _, e = l.partition("|")
+        if n.strip() == nom: return "actif" if e.strip().lower() == "running" else "arrete"
+    return None
+
+def analyser_nvidia(texte):
+    """Sortie de `nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits` -> (nom, Mo) de la plus grande carte, ou None."""
+    best = None
+    for l in texte.splitlines():
+        m = re.match(r"^(.+?),\s*(\d+)\s*$", l.strip())
+        if m and (best is None or int(m.group(2)) > best[1]): best = (m.group(1).strip(), int(m.group(2)))
+    return best
+
+def analyser_sysfs(cartes):
+    """[(vendeur, octets de mémoire vidéo, nom)] lus dans /sys/class/drm -> la meilleure carte {type, nom, vram_mo} ou None."""
+    best = None
+    for v, octets, nom in cartes:
+        t = {"0x1002": "amd", "0x10de": "nvidia", "0x8086": "autre"}.get(v.strip().lower())
+        mo = octets // 2**20
+        if t is None or (t == "autre" and mo < 1024): continue
+        if best is None or mo > best["vram_mo"]: best = {"type": t, "nom": nom, "vram_mo": mo}
+    return best
+
+def analyser_meminfo(texte):
+    m = re.search(r"^MemTotal:\s*(\d+)\s*kB", texte, re.M)
+    return int(m.group(1)) // 1024 if m else 0
+
+def proposer_modeles(ram_mo, gpu):
+    """Au plus trois modèles qui tiennent dans la mémoire (carte graphique si elle a de quoi, sinon 60 % de la mémoire vive)."""
+    avec_gpu = bool(gpu) and gpu.get("vram_mo", 0) >= 4096 and gpu.get("type") in ("nvidia", "amd")
+    dispo = gpu["vram_mo"] if avec_gpu else int(ram_mo * 0.6)
+    ok = [(n, v) for n, v in MODELES.items() if v[2] <= dispo]
+    ok.sort(key=lambda x: x[1][2], reverse=True)
+    res = [{"nom": n, "usage": v[0], "telecharger_mo": v[1], "memoire_mo": v[2], "rapide": avec_gpu} for n, v in ok[:3]]
+    return list(reversed(res))
+
+def args_ollama(gpu, volume="tippos-ollama"):
+    """(image, arguments de `podman create`) : NVIDIA par CDI, AMD par ROCm, sinon Vulkan par /dev/dri."""
+    t = (gpu or {}).get("type")
+    a = ["--name", OLLAMA_NOM, "-p", f"127.0.0.1:{OLLAMA_PORT}:{OLLAMA_PORT}", "-v", f"{volume}:/root/.ollama", "--security-opt", "label=disable"]
+    if t == "nvidia": return OLLAMA_IMAGE, a + ["--device", "nvidia.com/gpu=all"]
+    if t == "amd": return OLLAMA_IMAGE_AMD, a + ["--device", "/dev/kfd", "--device", "/dev/dri", "--group-add", "keep-groups"]
+    if t == "autre": return OLLAMA_IMAGE, a + ["--device", "/dev/dri", "--group-add", "keep-groups"]
+    return OLLAMA_IMAGE, a
+
+class SuiviPull:
+    """Lignes JSON de /api/pull -> pourcentage global (plusieurs couches se suivent)."""
+    def __init__(s): s.total = {}; s.fait = {}
+    def ligne(s, l):
+        try: j = json.loads(l)
+        except ValueError: return -1
+        if "error" in j: return -2
+        d = j.get("digest")
+        if d and j.get("total"): s.total[d] = j["total"]; s.fait[d] = j.get("completed", 0)
+        if j.get("status") == "success": return 100
+        t = sum(s.total.values())
+        return min(99, sum(s.fait.values()) * 100 // t) if t else -1
+
+def progression(ligne):
+    m = re.findall(r"(\d{1,3})%", ligne)
+    if m: return min(100, int(m[-1]))
+    m = re.search(r"(?<![\w/.])(\d{1,2})/(\d{1,2})(?![\w/.])", ligne)      # « 2/4 », mais pas « x86_64/26.08 »
+    if m and int(m.group(2)) > 0: return max(0, min(99, (int(m.group(1)) - 1) * 100 // int(m.group(2))))
+    return -1
+
+def dossier_projets(existe=os.path.isdir, base=None, langue=None):
+    """Le dossier des projets : celui qui existe déjà, sinon son nom selon la langue (Projets, Projects, プロジェクト)."""
+    base = base or home(); langue = (langue or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").lower()
+    for n in PROJETS:
+        if existe(os.path.join(base, n)): return os.path.join(base, n)
+    return os.path.join(base, PROJETS[0] if langue.startswith("fr") else PROJETS[2] if langue.startswith("ja") else PROJETS[1])
+
+# ---------- système ----------
+def lancer(cmd, **kw):
+    kw.setdefault("timeout", 60)
+    try: return subprocess.run(cmd, capture_output=True, text=True, **kw)
+    except (OSError, subprocess.SubprocessError) as e: return subprocess.CompletedProcess(cmd, 127, "", str(e))
+def detacher(cmd, cwd=None):
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd=cwd or home())
+def flatpak_installe(app): return lancer(["flatpak", "info", app], timeout=30).returncode == 0
+def projets():
+    d = dossier_projets()
+    try: os.makedirs(d, exist_ok=True)
+    except OSError: return home()
+    return d
+def terminal(cmd): detacher(["konsole", "--workdir", projets(), "-e"] + cmd)
+def claude_bin(): return home(".local", "bin", "claude")
+def claude_installe(): return os.access(claude_bin(), os.X_OK)
+
+def octets():
+    n = 0
+    try:
+        for i in os.listdir("/sys/class/net"):
+            if os.path.exists(f"/sys/class/net/{i}/device"):
+                try: n += int(open(f"/sys/class/net/{i}/statistics/rx_bytes").read())
+                except (OSError, ValueError): pass
+    except OSError: pass
+    return n
+DEPART = octets()
+def portee():
+    try: return "--system" if os.getuid() == 0 or grp.getgrnam("wheel").gr_gid in os.getgroups() else "--user"
+    except KeyError: return "--user"
+def ecrire_avancement(phase, pct):
+    os.makedirs(CACHE(), exist_ok=True); f = os.path.join(CACHE(), "avancement.json")
+    with open(f + ".tmp", "w") as o: json.dump({"phase": phase, "pct": pct, "depart": DEPART}, o)
+    os.replace(f + ".tmp", f)
+def lire_avancement():
+    try: a = json.load(open(os.path.join(CACHE(), "avancement.json"))); return {"phase": a["phase"], "pct": a["pct"], "mo": max(0, octets() - a.get("depart", DEPART)) // 10**6}
+    except (OSError, ValueError, KeyError): return {"phase": "", "pct": -1, "mo": 0}
+
+def suivre(cmd, phase, **kw):
+    """Lance une commande, écrit l'avancement au fil de l'eau ; renvoie (code, sortie)."""
+    try: p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **kw)
+    except OSError as e: return 127, str(e)
+    tout = ""
+    for l in p.stdout:
+        tout += l; q = progression(l)
+        if q >= 0: ecrire_avancement(phase, q)
+    return p.wait(), tout
+def code_de(c, s): return 0 if c == 0 else 7 if c == 127 else 5 if RESEAU.search(s) else 1
+
+# ---------- machine ----------
+def machine():
+    ram = 0
+    try: ram = analyser_meminfo(open("/proc/meminfo").read())
+    except OSError: pass
+    gpu = None
+    n = analyser_nvidia(lancer(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"], timeout=15).stdout) if shutil.which("nvidia-smi") else None
+    if n: gpu = {"type": "nvidia", "nom": n[0], "vram_mo": n[1]}
+    else:
+        cartes = []
+        try:
+            for c in sorted(os.listdir("/sys/class/drm")):
+                if not re.fullmatch(r"card\d+", c): continue
+                d = f"/sys/class/drm/{c}/device"
+                try:
+                    v = open(d + "/vendor").read(); o = int(open(d + "/mem_info_vram_total").read()) if os.path.exists(d + "/mem_info_vram_total") else 0
+                    cartes.append((v, o, "Carte graphique"))
+                except (OSError, ValueError): pass
+        except OSError: pass
+        gpu = analyser_sysfs(cartes)
+    return {"ram_mo": ram, "gpu": gpu, "modeles": proposer_modeles(ram, gpu)}
+
+# ---------- état ----------
+def espaces():
+    r = lancer(["distrobox", "list", "--no-color"], timeout=30) if shutil.which("distrobox") else None
+    return [dict(e, genre=genre_espace(e["nom"]), a_nous=bool(genre_espace(e["nom"]))) for e in analyser_distrobox(r.stdout)] if r and r.returncode == 0 else []
+
+def api(chemin, corps=None, methode=None, timeout=5):
+    req = urllib.request.Request(OLLAMA_API + chemin, data=json.dumps(corps).encode() if corps is not None else None, method=methode, headers={"Content-Type": "application/json"})
+    return urllib.request.urlopen(req, timeout=timeout)
+
+def ollama():
+    e = None
+    if shutil.which("podman"): e = analyser_podman(lancer(["podman", "ps", "-a", "--format", "{{.Names}}|{{.State}}"], timeout=30).stdout)
+    modeles = []
+    if e == "actif":
+        try:
+            for m in json.load(api("/api/tags"))["models"]: modeles.append({"nom": m["name"], "mo": int(m.get("size", 0)) // 10**6})
+        except (OSError, ValueError, KeyError): pass
+    return {"installe": e is not None, "actif": e == "actif", "modeles": modeles}
+
+def etat():
+    return {"outils": {k: flatpak_installe(v) for k, v in OUTILS.items()}, "espaces": espaces(), "claude": claude_installe(), "ollama": ollama(),
+            "distrobox": bool(shutil.which("distrobox")), "podman": bool(shutil.which("podman")), "projets": dossier_projets()}
+
+# ---------- actions ----------
+def installer_flatpak(app):
+    ecrire_avancement("prepare", -1)
+    if "flathub" not in lancer(["flatpak", portee(), "remotes", "--columns=name"]).stdout.split():
+        c, s = suivre(["flatpak", portee(), "remote-add", "--if-not-exists", "flathub", FLATHUB if os.path.exists(FLATHUB) else FLATHUB_URL], "prepare")
+        if c: return code_de(c, s)
+    ecrire_avancement("installe", -1)
+    c, s = suivre(["flatpak", portee(), "install", "-y", "--noninteractive", "flathub", app], "installe")
+    return code_de(c, s)
+
+def reglage_vscode():
+    """Le terminal de VS Code (dans sa bulle) devient celui de TippOS, d'où l'on entre dans ses espaces de code. Jamais écrasé s'il existe."""
+    f = home(".var", "app", OUTILS["vscode"], "config", "Code", "User", "settings.json")
+    if os.path.exists(f): return
+    try: os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "w").write(REGLAGE_VSCODE)
+    except OSError: pass
+
+def installer(o):
+    c = installer_flatpak(OUTILS[o])
+    if c == 0 and o == "vscode": reglage_vscode()
+    return c
+
+def ouvrir(o):
+    detacher(["flatpak", "run", OUTILS[o]] + ([projets()] if o != "gittyup" else []), cwd=projets()); return 0
+
+def espace_creer(g):
+    if not (shutil.which("distrobox") and shutil.which("podman")): return 7
+    nom = PREFIXE + g
+    if any(e["nom"] == nom for e in espaces()): return 0
+    ecrire_avancement("telecharge", -1)
+    c, s = suivre(["distrobox", "create", "--yes", "--name", nom, "--image", IMAGE_ESPACE, "--pull", "--additional-packages", " ".join(ESPACES[g])], "telecharge")
+    if c: return code_de(c, s)
+    ecrire_avancement("installe", -1)        # premier démarrage : distrobox y installe les paquets
+    c, s = suivre(["distrobox", "enter", nom, "--", "true"], "installe")
+    if c:
+        lancer(["distrobox", "rm", "--force", "--yes", nom], timeout=120)
+        return code_de(c, s)
+    return 0
+
+def espace_nom(n): return n if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,60}", n or "") and any(e["nom"] == n for e in espaces()) else None
+
+def espace_supprimer(n):
+    n = espace_nom(n)
+    if not n or not genre_espace(n): return 1          # seulement nos espaces ; ~ n'est jamais touché
+    return 0 if lancer(["distrobox", "rm", "--force", "--yes", n], timeout=180).returncode == 0 else 1
+
+def claude_installer():
+    ecrire_avancement("telecharge", -1)
+    os.makedirs(CACHE(), exist_ok=True); dest = os.path.join(CACHE(), "claude-install.sh")
+    try:
+        with urllib.request.urlopen(CLAUDE_URL, timeout=30) as r:
+            u = urlparse(r.geturl())
+            if u.scheme != "https" or (u.hostname or "") not in ("claude.ai", "www.claude.ai"): return 1
+            donnees = r.read(2_000_000)
+        if not donnees.startswith(b"#!"): return 1
+        open(dest, "wb").write(donnees)
+    except (urllib.error.URLError, OSError): return 5
+    ecrire_avancement("installe", -1)
+    c, s = suivre(["bash", dest], "installe", cwd=home())          # c'est la commande officielle : curl -fsSL https://claude.ai/install.sh | bash
+    return 0 if c == 0 and claude_installe() else code_de(c or 1, s)
+
+def ollama_attendre(n=40):
+    for _ in range(n):
+        try: api("/api/version", timeout=2); return True
+        except OSError: time.sleep(1)
+    return False
+
+def ollama_installer():
+    if not shutil.which("podman"): return 7
+    image, a = args_ollama(machine()["gpu"])
+    ecrire_avancement("telecharge", -1)
+    c, s = suivre(["podman", "pull", image], "telecharge")
+    if c: return code_de(c, s)
+    if analyser_podman(lancer(["podman", "ps", "-a", "--format", "{{.Names}}|{{.State}}"]).stdout) is None:
+        r = lancer(["podman", "create"] + a + [image], timeout=120)
+        if r.returncode: return 1
+    return ollama_demarrer()
+
+def ollama_demarrer():
+    if lancer(["podman", "start", OLLAMA_NOM], timeout=120).returncode: return 1
+    return 0 if ollama_attendre() else 1
+def ollama_arreter(): return 0 if lancer(["podman", "stop", "-t", "10", OLLAMA_NOM], timeout=60).returncode == 0 else 1
+
+def ollama_modele(n):
+    if n not in MODELES: return 1
+    if not ollama_attendre(3) and ollama_demarrer(): return 1
+    ecrire_avancement("telecharge", 0); suivi = SuiviPull()
+    try:
+        with api("/api/pull", {"model": n, "stream": True}, timeout=60) as r:
+            for l in r:
+                q = suivi.ligne(l.decode("utf-8", "replace"))
+                if q == -2: return 5 if RESEAU.search(l.decode("utf-8", "replace")) else 1
+                if q >= 0: ecrire_avancement("telecharge", q)
+                if q == 100: return 0
+    except urllib.error.URLError: return 1
+    except OSError: return 5
+    return 1
+
+def ollama_oublier(n):
+    if not NOM_MODELE.match(n or ""): return 1
+    try: api("/api/delete", {"model": n}, "DELETE", timeout=30); return 0
+    except OSError: return 1
+
+def main(argv):
+    a = argv[1:]
+    if a == ["etat"]: print(json.dumps(etat()))
+    elif a == ["machine"]: print(json.dumps(machine()))
+    elif a == ["avancement"]: print(json.dumps(lire_avancement()))
+    elif a == ["projets"]: detacher(["xdg-open", projets()]); print(json.dumps({"dossier": dossier_projets()}))
+    elif len(a) == 2 and a[0] == "installer" and a[1] in OUTILS: sys.exit(installer(a[1]))
+    elif len(a) == 2 and a[0] == "ouvrir" and a[1] in OUTILS: sys.exit(ouvrir(a[1]))
+    elif len(a) == 3 and a[:2] == ["espace", "creer"] and a[2] in ESPACES: sys.exit(espace_creer(a[2]))
+    elif len(a) == 3 and a[:2] == ["espace", "terminal"] and espace_nom(a[2]): terminal(["distrobox", "enter", a[2]])
+    elif len(a) == 3 and a[:2] == ["espace", "supprimer"]: sys.exit(espace_supprimer(a[2]))
+    elif a == ["claude", "installer"]: sys.exit(claude_installer())
+    elif a == ["claude", "ouvrir"] and claude_installe(): terminal([claude_bin()])
+    elif a == ["ollama", "installer"]: sys.exit(ollama_installer())
+    elif a == ["ollama", "demarrer"]: sys.exit(ollama_demarrer())
+    elif a == ["ollama", "arreter"]: sys.exit(ollama_arreter())
+    elif len(a) == 3 and a[:2] == ["ollama", "modele"]: sys.exit(ollama_modele(a[2]))
+    elif len(a) == 3 and a[:2] == ["ollama", "oublier"]: sys.exit(ollama_oublier(a[2]))
+    elif len(a) == 3 and a[:2] == ["ollama", "discuter"] and NOM_MODELE.match(a[2]): terminal(["podman", "exec", "-it", OLLAMA_NOM, "ollama", "run", a[2]])
+    else: sys.exit(__doc__)
+if __name__ == "__main__": main(sys.argv)
