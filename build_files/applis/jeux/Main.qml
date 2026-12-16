@@ -9,7 +9,7 @@ ApplicationWindow {
     width: 700; height: 960; minimumWidth: 560; minimumHeight: 560
     title: t("Games", "Jeux", "ゲーム")
     SystemPalette { id: systeme }
-    readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window })
+    readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
     color: Qt.alpha(systeme.window, .72)
     font.family: "Inter"; font.pixelSize: 14
 
@@ -92,12 +92,12 @@ ApplicationWindow {
         pal: f.pal
         Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1
         implicitHeight: col.implicitHeight + 36
-        border.color: ici ? "#3ddc97" : Qt.alpha(f.pal.texte, .10)
+        border.color: ici ? f.pal.ok : Qt.alpha(f.pal.texte, .10)
         ColumnLayout { id: col; anchors { fill: parent; margins: 18 } spacing: 8
             Text { text: c.nom; color: f.pal.texte; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true; elide: Text.ElideRight }
             Doux { text: c.detail; font.pixelSize: 13 }
             Text { Layout.fillWidth: true; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.Wrap
-                color: c.msg === "reseau" || c.msg === "erreur" ? "#ff6b6b" : c.ici || c.msg === "lance" ? "#3ddc97" : Qt.alpha(f.pal.texte, .62)
+                color: c.msg === "reseau" || c.msg === "erreur" ? f.pal.alerte : c.ici || c.msg === "lance" ? f.pal.ok : Qt.alpha(f.pal.texte, .62)
                 text: c.actif ? (f.phase === "telecharge" ? f.t("Downloading…", "Téléchargement…", "ダウンロード中…") : f.phase === "installe" ? f.t("Installing…", "Installation…", "インストール中…") : f.t("Getting ready…", "Préparation…", "準備中…"))
                     : c.msg === "reseau" ? f.t("No Internet connection. Check your network and try again.", "Pas d'Internet. Vérifie ta connexion et réessaie.", "インターネットに接続できません。接続を確認してもう一度お試しください。")
                     : c.msg === "erreur" ? f.t("That didn't work. Try again in a moment.", "Ça n'a pas marché. Réessaie dans un instant.", "うまくいきませんでした。しばらくしてからもう一度お試しください。")
@@ -147,12 +147,12 @@ ApplicationWindow {
                 ColumnLayout { id: perf; anchors { fill: parent; margins: 18 } spacing: 8
                     RowLayout { Layout.fillWidth: true; spacing: 12
                         Text { text: f.t("See performance in games", "Voir les performances", "パフォーマンスを表示"); color: f.pal.texte; font.pixelSize: 16; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Switch { checked: f.mesures; onToggled: f.regler(checked) }
+                        Interrupteur { pal: f.pal; checked: f.mesures; onToggled: f.regler(checked) }
                     }
                     Doux { text: f.t("Shows frames per second, temperature and load on top of your game. Works in Steam, Heroic and Battle.net games that use Vulkan, which is most of them. Restart the store to apply it.",
                         "Affiche les images par seconde, la température et la charge par-dessus ton jeu. Ça marche dans les jeux de Steam, Heroic et Battle.net qui utilisent Vulkan, donc presque tous. Relance la boutique pour que ça s'applique.",
                         "ゲーム画面の上にフレームレート、温度、負荷を表示します。Vulkan を使うほとんどのゲームで、Steam・Heroic・Battle.net に対応します。反映するにはストアを再起動してください。") }
-                    Text { visible: f.mesuresMessage === "reseau" || f.mesuresMessage === "partiel"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#ff6b6b"; font.weight: Font.DemiBold
+                    Text { visible: f.mesuresMessage === "reseau" || f.mesuresMessage === "partiel"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: f.pal.alerte; font.weight: Font.DemiBold
                         text: f.mesuresMessage === "reseau" ? f.t("No Internet: it will not work in Heroic and Battle.net until you are online. Switch it on again then.", "Pas d'Internet : ça ne marchera pas dans Heroic et Battle.net tant que tu n'es pas connecté. Réactive-le à ce moment-là.", "インターネットに接続できないため、Heroic と Battle.net ではまだ使えません。接続後にもう一度オンにしてください。")
                             : f.t("It could not be set up everywhere. It works in Steam; try again in a moment for the others.", "Ça n'a pas pu être réglé partout. Ça marche dans Steam ; réessaie dans un instant pour les autres.", "すべてには設定できませんでした。Steam では使えます。他はしばらくしてからもう一度お試しください。") }
                 }
