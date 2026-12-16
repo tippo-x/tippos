@@ -9,7 +9,25 @@
 TippOS runs on its own, with no Windows alongside and no online account. It builds on [Bazzite](https://github.com/ublue-os/bazzite), a Linux made with gaming in mind.
 
 > [!NOTE]
-> The project is young and has mostly been tested in virtual machines. See [where it stands](#where-the-project-stands) before you install it.
+> The project is young, made by one person with the help of an AI, and has mostly been tested in virtual machines. See [where it stands](#where-the-project-stands) before you install it.
+
+## New in versions 1.3 and 1.4
+
+Apps made for TippOS: they open from the menu and speak English, French and Japanese. They have mostly been tried in a virtual machine.
+
+<p align="center"><img src="site/images/recherche.webp" width="48%" alt="The TippOS menu during a search: the word “sound” brings up the Sound setting, apps and actions"> <img src="site/images/aide.webp" width="48%" alt="The Help app: five things to try, a search bar and three tabs"></p>
+
+- **Menu search.** Press `Win` and type: apps, settings, files, but also a calculation, a unit conversion, the time, actions (shut down, restart, dark mode) and, failing that, a web search. Everything works from the keyboard, and actions can be found in Japanese too.
+- **Games.** The Games app brings Steam, Epic Games, GOG and Battle.net together: you click Install. It also shows in-game performance (frames per second, temperature, load) and your controllers.
+- **Comfort.** Text and pointer size, colors for color blindness, reduced animations, an easier-to-read font, a magnifier, a screen reader. Every change applies right away.
+- **Offline help** (`Win+F1`). Five things to try, how-tos and every shortcut.
+- **Copy text from the screen** (`Win+Shift+T`). Draw a box: the text it reads goes to the clipboard (French, English, Japanese). Reading is not perfect, so check it.
+- **TippOS versions.** One click on “Go back to this one”, a confirmation, and the previous version starts at the next restart. Your files stay where they are.
+- **Control center** (`Win+A`): network, Bluetooth, dark mode, brightness, sound, and a Performance button.
+- **Four new wallpapers**: Embers, Ink and Paper, Graphite, Lagoon.
+- **An installer that resumes**: if the Internet drops during the download, it waits and carries on without losing what has already been received.
+
+<p align="center"><img src="site/images/confort.webp" width="32%" alt="The Comfort window: text size, pointer and colors for color blindness"> <img src="site/images/versions.webp" width="32%" alt="The TippOS versions app with the “Go back to this one” button"> <img src="site/images/installateur-coupure.webp" width="32%" alt="The installer after an Internet cut: “Connection lost. Installation resumes as soon as it is back.”"></p>
 
 ## What you get
 
@@ -24,15 +42,15 @@ TippOS runs on its own, with no Windows alongside and no online account. It buil
 | | |
 |---|---|
 | Steam | already installed |
-| Battle.net | through Faugus, already installed |
-| Epic, GOG | through Heroic, one tick in the welcome assistant |
+| Battle.net | through Faugus and Blizzard's installer, from the Games app |
+| Epic, GOG | through Heroic, installed with one click from the Games app |
 | `.exe`, `.msi` | with a double-click |
 
-Some programs refuse to open, and some online games block Linux because of their anti-cheat system.
+Some programs refuse to open, and some online games block Linux because of their anti-cheat system, so check your game first.
 
 **Sign in your way.** Password, PIN or straight to the desktop, under “Sign-in options”. The PIN only opens your session. If you go straight to the desktop, anyone who turns on the PC gets in.
 
-**Updates you don't have to think about.** They download in the background, and any update without the TippOS signature is refused. They become active after a restart. The previous version stays on the disk: to go back, press `Esc` or `Shift` right as the PC starts, then pick it.
+**Updates you don't have to think about.** They download in the background, and any update without the TippOS signature is refused. They become active after a restart. The previous version stays on the disk: to go back, open “TippOS versions”, or press `Esc` or `Shift` right as the PC starts, then pick it.
 
 **Few things to start with.** Seven apps: Chrome, pictures, PDF, calculator, video, Windows programs, AppImage files. The first time Chrome opens, Google asks you to accept its terms. The rest, Firefox included, is in the store.
 
