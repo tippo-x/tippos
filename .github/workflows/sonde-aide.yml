@@ -1,0 +1,22 @@
+name: sonde-aide
+on:
+  push: { branches: ['aide'], paths: ['.github/workflows/sonde-aide.yml'] }
+permissions: { contents: read }
+jobs:
+  s:
+    runs-on: ubuntu-26.04
+    steps:
+      - run: |
+          cat > /tmp/s.sh <<'EOS'
+          echo "### COMMANDES"; for c in tippos-versions tippos-bienvenue tippos-clavier tippos-aide systemsettings kcmshell6 kscreen-doctor spectacle konsole kate kwrite code distrobox podman flatpak steam lutris faugus-launcher gearlever filelight plasma-systemmonitor discover nmcli nm-connection-editor kdeconnect-app ptyxis toolbox bootc rpm-ostree ujust kcalc okular gwenview xdg-open wl-copy plasma-apply-wallpaperimage plasma-apply-lookandfeel kdialog qdbus6 busctl systemctl krfb kinfocenter ark; do printf "%s=" $c; command -v $c || echo ABSENT; done
+          echo "### KGLOBALACCEL"; ls /usr/share/kglobalaccel; grep -H -E "^(Name=|X-KDE-Shortcuts|_k_friendly|Exec=)" /usr/share/kglobalaccel/*.desktop | head -80
+          echo "### APPLICATIONS"; ls /usr/share/applications | tr '\n' ' '
+          echo; echo "### KCM"; ls /usr/share/applications | grep -i kcm | tr '\n' ' '; ls /usr/lib64/qt6/plugins/plasma/kcms/systemsettings /usr/lib64/qt6/plugins/plasma/kcms/systemsettings_qwidgets 2>&1 | tr '\n' ' '
+          echo; echo "### SHORTCUT DESKTOPS"; grep -rH "X-KDE-Shortcuts" /usr/share/applications | head -40
+          echo "### SPECTACLE"; grep -E "^(\[Desktop Action|Name=|Exec=)" /usr/share/applications/org.kde.spectacle.desktop | head -40
+          echo "### FLATPAK"; ls /usr/share/flatpak /var/lib/flatpak 2>&1 | head; flatpak list 2>&1 | head -20
+          echo "### TIPPOS"; ls /usr/bin | grep -i tippos; ls /usr/libexec/tippos; cat /usr/share/applications/org.tippos.versions.desktop 2>&1 | head -3
+          echo "### KWIN"; ls /usr/share/kwin/effects | tr '\n' ' '; ls /usr/share/kwin/scripts 2>/dev/null | tr '\n' ' '
+          echo; echo "### KONSOLE"; ls /usr/share/applications | grep -i -E "konsole|terminal|ptyxis|code|kate|distrobox|bazaar|store|discover"
+          EOS
+          sudo docker run --rm -v /tmp/s.sh:/s.sh ghcr.io/tippo-x/tippos-amd:latest bash /s.sh > sonde.txt 2>&1; cat sonde.txt
