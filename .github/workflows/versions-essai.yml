@@ -1,0 +1,16 @@
+name: versions-essai
+on: { push: { branches: [versions] } }
+jobs:
+  essai:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Compiler et ouvrir chaque état dans l'image
+        run: |
+          mkdir -p captures
+          # Même préparation que composants.sh (outils et en-têtes), puis seulement le bloc Versions
+          { echo "set -uo pipefail"; sed -n '/^mkdir -p \/out/,/^DEVEL=/p' build_files/composants.sh; sed -n '/^# Versions de TippOS/,/^find \/out/p' build_files/composants.sh | grep -v '^find /out'; } > build_files/essai.sh
+          sudo docker run --rm -v "$PWD/build_files:/ctx" -v "$PWD/captures:/captures" -e CAPTURES=/captures ghcr.io/tippo-x/tippos-amd:latest bash /ctx/essai.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: captures, path: captures }
