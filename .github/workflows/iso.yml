@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['iso/**', 'system_files/usr/libexec/tippos/**', '.github/workflows/iso.yml']
+    paths: ['iso/**', '.github/workflows/iso.yml']
   pull_request:
     paths: ['iso/**', 'system_files/usr/libexec/tippos/**', '.github/workflows/iso.yml']
 
