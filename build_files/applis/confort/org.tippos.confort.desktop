@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=TippOS comfort
+Name[fr]=Confort de TippOS
+Name[ja]=TippOS のかんたん設定（見やすさ・使いやすさ）
+Comment=Make the screen easier to see, read and hear: text size, cursor, colors, magnifier
+Comment[fr]=Voir, lire et entendre mieux : taille du texte, curseur, couleurs, loupe
+Comment[ja]=見やすく、読みやすく、聞きやすく：文字の大きさ、カーソル、色、拡大鏡
+Exec=tippos-confort
+Icon=preferences-desktop-accessibility
+Categories=Qt;KDE;Settings;Accessibility;
+Keywords=accessibility;accessibilité;comfort;confort;text size;taille du texte;cursor;curseur;colorblind;daltonien;dyslexia;dyslexie;magnifier;loupe;screen reader;lecteur d'écran;orca;アクセシビリティ;文字サイズ;拡大;色覚;
+StartupNotify=false
