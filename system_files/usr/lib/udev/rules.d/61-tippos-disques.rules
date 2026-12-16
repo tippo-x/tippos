@@ -1,0 +1,2 @@
+# Les partitions de TippOS lui-même ne sont pas des disques à ouvrir : ne pas les montrer dans Fichiers
+SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="tippos_tippos|tippos-demarrage", ENV{UDISKS_IGNORE}="1"

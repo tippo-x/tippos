@@ -76,8 +76,11 @@ def noter(disposition, variante, langues):
 
 def preparer():
     """Avant KWin et Fcitx : sans profil, Fcitx démarre avec un clavier américain et l'impose à toute la session."""
-    if os.path.exists(ETAT): return
-    d = deviner(); disposition, variante = d["disposition"], d["variante"]; moteurs = [MOTEURS[x] for x in d["langues"]]
+    try: e = json.load(open(ETAT))
+    except (OSError, ValueError): e = None
+    # Compte créé par TippOS 1.0 ou 1.1 : le choix est noté, mais Fcitx n'a jamais reçu son profil et impose un clavier américain. On le répare.
+    if e and (not e.get("langues") or os.path.exists(f"{CONF}/fcitx5/profile")): return
+    d = e or deviner(); disposition, variante = d["disposition"], d.get("variante", ""); moteurs = [MOTEURS[x] for x in d["langues"] if x in MOTEURS]
     for c, v in (("LayoutList", disposition), ("VariantList", variante), ("DisplayNames", ""), ("Model", "jp106" if disposition == "jp" else "pc105"), ("Use", "true"), ("ResetOldOptions", "true")):
         ecrire_ini("kxkbrc", ["Layout"], c, v, notifier=False)
     if moteurs:
