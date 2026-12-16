@@ -4,6 +4,10 @@ on:
   pull_request:
     branches:
       - main
+    paths-ignore:                 # vitrine : rien de tout cela n'entre dans l'image
+      - '**/README*.md'
+      - 'site/**'
+      - '.github/workflows/pages.yml'
   schedule:
     - cron: '05 10 * * *'  # 10:05am UTC everyday
   push:
@@ -11,7 +15,9 @@ on:
       - main
       - installateur              # version d'essai : publiée et signée sous l'étiquette « essai », jamais « latest »
     paths-ignore:
-      - '**/README.md'
+      - '**/README*.md'
+      - 'site/**'
+      - '.github/workflows/pages.yml'
       - 'iso/**'
       - 'essais/**'
       - '.github/workflows/essais.yml'
