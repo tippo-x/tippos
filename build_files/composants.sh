@@ -19,12 +19,16 @@ DNF="dnf5 -y --setopt=install_weak_deps=False --setopt=keepcache=False"
 
 alerte() { echo "::warning title=TippOS::$*"; echo "!! $*" >> /out/alertes.txt; }
 
-# Outils et en-têtes. Les mises à jour faites ici ne touchent que l'étape de compilation, pas l'image finale.
-$DNF install git cmake ninja-build gcc-c++ extra-cmake-modules gettext \
-  qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qttools-devel \
-  kf6-{kconfig,kconfigwidgets,kcoreaddons,kcmutils,kcolorscheme,kguiaddons,ki18n,kiconthemes,kwindowsystem,frameworkintegration,kirigami,kio,kglobalaccel,knotifications,kcrash,kservice,kpackage,kdbusaddons,kirigami-addons}-devel \
-  plasma-workspace-devel plasma-activities-devel plasma-activities-stats-devel libksysguard-devel kf6-{kxmlgui,kwidgetsaddons,ksvg,kitemmodels,kidletime,knotifyconfig,kbookmarks,kparts,ktextwidgets}-devel pam-devel kdecoration-devel kwayland-devel wayland-devel libepoxy-devel libdrm-devel vulkan-headers libplasma-devel \
-  || alerte "Installation des outils de compilation incomplète"
+# Outils et en-têtes, aux versions EXACTES de l'image. Les dépôts de Fedora avancent plus vite que Bazzite : compilé contre un Qt plus récent,
+# un composant ne se chargerait pas dans l'image. « updates-archive » garde les versions précédentes.
+QT=$(rpm -q --qf '%{VERSION}' qt6-qtbase); KF=$(rpm -q --qf '%{VERSION}' kf6-kcoreaddons)
+exacts() { local v=$1 n; shift; for n in "$@"; do echo "$n-devel-$v"; done; }      # nom → nom-devel-version
+$DNF install git cmake ninja-build gcc-c++ extra-cmake-modules gettext pam-devel kwayland-devel wayland-devel libepoxy-devel libdrm-devel vulkan-headers \
+  $(exacts "$QT" qt6-qtbase qt6-qtbase-private qt6-qtdeclarative qt6-qttools) \
+  $(exacts "$KF" kf6-{kconfig,kconfigwidgets,kcoreaddons,kcmutils,kcolorscheme,kguiaddons,ki18n,kiconthemes,kwindowsystem,frameworkintegration,kirigami,kio,kglobalaccel,knotifications,kcrash,kservice,kpackage,kdbusaddons,kxmlgui,kwidgetsaddons,ksvg,kitemmodels,kidletime,knotifyconfig,kbookmarks,kparts,ktextwidgets}) \
+  $(exacts "$PLASMA" kdecoration libplasma plasma-workspace plasma-activities plasma-activities-stats libksysguard) kf6-kirigami-addons-devel \
+  || alerte "Installation des outils de compilation incomplète (Qt $QT, KDE Frameworks $KF, Plasma $PLASMA)"
+[ "$(rpm -q --qf '%{VERSION}' qt6-qtbase)" = "$QT" ] || alerte "Qt a changé pendant la compilation : $QT → $(rpm -q --qf '%{VERSION}' qt6-qtbase)"
 
 # kwin-devel doit avoir la même version que le KWin de l'image (l'effet est refusé sinon).
 $DNF install "kwin-devel-$KWIN" || $DNF install --allowerasing "kwin-devel-$KWIN*" || {
