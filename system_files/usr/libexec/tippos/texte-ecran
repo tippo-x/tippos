@@ -28,9 +28,9 @@ def lancer(png, langue, psm):
         c = l.split("\t", 11)
         if len(c) < 12 or c[0] != "5" or not c[11].strip() or float(c[10]) < 0: continue
         cle = (c[2], c[3], c[4])
-        if ligne is not None and cle[:2] != ligne: mots.append("\n")
+        if ligne is not None and (cle[:2] != ligne[:2] or (cle != ligne and langue != "jpn_vert")): mots.append("\n")   # en vertical, une bulle de manga tient sur plusieurs colonnes : on les recolle
         elif mots: mots.append(" ")
-        ligne = cle[:2]; mots.append((c[11], float(c[10])))
+        ligne = cle; mots.append((c[11], float(c[10])))
     texte = "".join(m if isinstance(m, str) else m[0] for m in mots)
     score = sum(len(m[0]) * m[1] for m in mots if not isinstance(m, str))   # caractères lus, pondérés par la confiance
     return nettoyer(texte), score
@@ -58,7 +58,9 @@ def principal():
     d = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
     fd, image = tempfile.mkstemp(prefix="texte-ecran-", suffix=".png", dir=d); os.close(fd)
     try:
-        subprocess.run(["spectacle", "-b", "-n", "-r", "-o", image], capture_output=True, timeout=300)
+        # Réglage à part de Spectacle : relâcher la souris suffit, sans cliquer « Accepter » (les captures d'écran normales ne changent pas)
+        env = {**os.environ, "XDG_CONFIG_DIRS": "/usr/share/tippos/texte-ecran:" + (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg")}
+        subprocess.run(["spectacle", "-b", "-n", "-r", "-o", image], capture_output=True, timeout=300, env=env)
         if not os.path.getsize(image): return                         # zone annulée : rien à dire
         try: texte = lire(image)
         except FileNotFoundError: return notifier(t[3], t[4])

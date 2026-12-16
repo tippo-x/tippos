@@ -34,6 +34,7 @@ def principal():
     for nom, img, attendu, mini in CAS:
         p = f"{d}/c.png"; img.save(p); lu = te.lire(p); r = taux(lu, attendu)
         print(f"{'OK ' if r >= mini else 'ECHEC'} {r:5.0%} (min {mini:.0%})  {nom} : {lu!r}"); r >= mini or echecs.append(nom)
+    i = f"{d}/c.png"; CAS[1][1].save(i); assert te.lire(i).count("\n") == 1, "les retours à la ligne doivent rester"
     # nettoyage des espaces entre caractères japonais, sans toucher aux mots latins
     assert te.nettoyer("日 本 語 を hello 世 界\n\n\nok  ") == "日本語を hello 世界\nok", te.nettoyer("日 本 語 を hello 世 界")
     # chaîne complète avec de faux spectacle / wl-copy / notify-send : copie, annulation silencieuse, aucune image qui traîne
