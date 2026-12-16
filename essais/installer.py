@@ -131,7 +131,8 @@ def nouveautes():
         if vu != DISPOSITION[o.clavier]: raise Echec(f"la session est en {vu}, l'installateur en {DISPOSITION[o.clavier]}")
     with etape("Dock et loupe", vital=False):
         vm.sh("pkill tippos-bienvenu"); vm.souris(300, 500); time.sleep(3); vm.capture("dock"); avant = vm.pixels()
-        vm.souris(ICONE[0] - 60, ICONE[1]); time.sleep(.2); vm.souris(ICONE[0] - 20, ICONE[1]); time.sleep(.2); vm.souris(*ICONE); time.sleep(1.5); vm.capture("dock-loupe")          # comme une main : la souris arrive en glissant; l = vm.largeur_changee(avant, *DOCK); vm.souris(300, 500)
+        # Comme une main : la souris arrive en glissant, elle ne saute pas sur l'icône
+        vm.souris(ICONE[0] - 60, ICONE[1]); time.sleep(.2); vm.souris(ICONE[0] - 20, ICONE[1]); time.sleep(.2); vm.souris(*ICONE); time.sleep(1.5); vm.capture("dock-loupe"); l = vm.largeur_changee(avant, *DOCK); vm.souris(300, 500)
         if l < 150: raise Echec(f"la souris ne change que {l} pixels de large dans le Dock : pas de loupe")          # une simple surbrillance touche une seule icône
     regle = False
     with etape("Choix d'un code PIN", vital=False):
