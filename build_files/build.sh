@@ -59,7 +59,7 @@ rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org
 # Un composant compilé pour d'autres bibliothèques que celles de cette image ne se chargerait pas : il est écarté, bruyamment.
 for c in glass darkly dock connexion bienvenue; do
   [ -d "/composants/$c" ] || continue
-  M=$(find "/composants/$c" -type f \( -name '*.so*' -o -path '*/bin/*' \) -exec ldd {} \; 2>&1 | grep -E 'not found|no version information' | sort -u | head -5)
+  M=$(find "/composants/$c" -type f \( -name '*.so*' -o -path '*/bin/*' \) -exec ldd {} \; 2>&1 | grep -E 'not found|no version information' | sort -u | head -5 || true)
   [ -z "$M" ] && continue
   echo "::warning title=TippOS::$c incompatible avec cette image, écarté : $(tr '\n' ' ' <<< "$M")"; ECARTES="${ECARTES:-} $c"
   [ "$c" = bienvenue ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }

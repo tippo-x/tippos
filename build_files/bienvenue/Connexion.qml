@@ -70,7 +70,7 @@ Item {
                 AbstractButton {
                     id: carte
                     required property var modelData
-                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0; implicitHeight: 112; enabled: !c.occupe
+                    Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0; implicitHeight: 92; enabled: !c.occupe
                     onClicked: c.choisir(modelData.c)
                     background: Carte { pal: c.f.pal; color: Qt.alpha(c.f.pal.texte, carte.hovered ? .10 : .06); border { width: c.choix === carte.modelData.c ? 3 : 1; color: c.choix === carte.modelData.c ? c.f.pal.accent : Qt.alpha(c.f.pal.texte, .12) } }
                     contentItem: Column {
