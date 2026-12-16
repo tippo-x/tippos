@@ -12,8 +12,8 @@ jobs:
       - name: Espaces de code (distrobox dans podman dans docker)
         continue-on-error: true
         run: |
-          sudo docker run --rm --privileged --security-opt seccomp=unconfined -e HOME=/root -e STORAGE_DRIVER=vfs -v "$PWD/system_files/usr/libexec/tippos:/s:ro" ghcr.io/tippo-x/tippos-amd:latest bash -c '
-            mkdir -p /etc/containers; printf "[containers]\ncgroups=\"disabled\"\nlog_driver=\"k8s-file\"\n[engine]\ncgroup_manager=\"cgroupfs\"\nevents_logger=\"file\"\n" > /etc/containers/containers.conf;
+          sudo docker run --rm --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --security-opt seccomp=unconfined -e HOME=/root -e STORAGE_DRIVER=vfs -v "$PWD/system_files/usr/libexec/tippos:/s:ro" ghcr.io/tippo-x/tippos-amd:latest bash -c '
+            mkdir -p /etc/containers; printf "[engine]\ncgroup_manager=\"cgroupfs\"\nevents_logger=\"file\"\n[containers]\nlog_driver=\"k8s-file\"\n" > /etc/containers/containers.conf;
             export PATH=$PATH:/usr/bin
             for g in python web c rust; do
               echo "=== creer $g"; s=$(date +%s); timeout 900 /usr/bin/python3 -I /s/atelier espace creer $g; echo "code=$? en $(( $(date +%s) - s )) s"; cat /root/.cache/tippos-atelier/derniere-erreur.txt 2>&1 | tail -15
@@ -27,15 +27,3 @@ jobs:
             du -sh /root/.local/share/containers 2>/dev/null
             echo "=== supprimer"; /usr/bin/python3 -I /s/atelier espace supprimer code-rust; echo "code=$?"; distrobox list --no-color
             ls -d /root; echo "dossier perso intact: $?"'
-      - name: Ollama (podman dans docker, sans carte graphique)
-        continue-on-error: true
-        run: |
-          sudo docker run --rm --privileged --security-opt seccomp=unconfined -e HOME=/root -e STORAGE_DRIVER=vfs -v "$PWD/system_files/usr/libexec/tippos:/s:ro" ghcr.io/tippo-x/tippos-amd:latest bash -c '
-            mkdir -p /etc/containers; printf "[containers]\ncgroups=\"disabled\"\nlog_driver=\"k8s-file\"\n[engine]\ncgroup_manager=\"cgroupfs\"\nevents_logger=\"file\"\n" > /etc/containers/containers.conf;
-            /usr/bin/python3 -I /s/atelier machine
-            echo "=== installer"; s=$(date +%s); timeout 1200 /usr/bin/python3 -I /s/atelier ollama installer; echo "code=$? en $(( $(date +%s) - s )) s"; cat /root/.cache/tippos-atelier/derniere-erreur.txt 2>&1 | tail -15; podman ps -a; podman logs tippos-ollama 2>&1 | tail -5
-            /usr/bin/python3 -I /s/atelier etat | head -c 600; echo
-            echo "=== modele"; timeout 900 /usr/bin/python3 -I /s/atelier ollama modele llama3.2:3b; echo "code=$?"
-            /usr/bin/python3 -I /s/atelier etat | head -c 600; echo
-            podman exec tippos-ollama ollama run llama3.2:3b "Dis bonjour en un mot." 2>&1 | tail -3
-            /usr/bin/python3 -I /s/atelier ollama arreter; echo "arret=$?"; /usr/bin/python3 -I /s/atelier etat | head -c 400'

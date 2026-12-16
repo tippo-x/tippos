@@ -177,11 +177,11 @@ ApplicationWindow {
             Etiquette { text: f.t("Editors and tools", "Éditeurs et outils", "エディターとツール") }
             GridLayout { uniformCellHeights: true; columns: f.width > 640 ? 2 : 1; columnSpacing: 14; rowSpacing: 14; Layout.fillWidth: true
                 Outil { nom: "Visual Studio Code"; detail: f.t("The most widely used code editor, with thousands of extensions.", "L'éditeur de code le plus répandu, avec des milliers d'extensions.", "最も広く使われているコードエディター。拡張機能が豊富です。")
-                    note: f.t("A few hundred MB. Its built-in terminal is set to TippOS's own, so you can step into your code spaces.", "Quelques centaines de Mo. Son terminal intégré est réglé sur celui de TippOS : tu peux entrer dans tes espaces de code.", "数百MB。内蔵ターミナルは TippOS のものに設定され、コードスペースに入れます。"); oid: "vscode" }
+                    note: f.t("Under 300 MB. Its built-in terminal is set to TippOS's own, so you can step into your code spaces.", "Moins de 300 Mo. Son terminal intégré est réglé sur celui de TippOS : tu peux entrer dans tes espaces de code.", "300MB未満。内蔵ターミナルは TippOS のものに設定され、コードスペースに入れます。"); oid: "vscode" }
                 Outil { nom: "Zed"; detail: f.t("A very fast, light editor with built-in AI help.", "Un éditeur très rapide et léger, avec de l'aide IA intégrée.", "とても速くて軽いエディター。AIアシスト付き。")
-                    note: f.t("A few hundred MB. It works straight from TippOS, so your code spaces work as they are.", "Quelques centaines de Mo. Il travaille directement depuis TippOS : tes espaces de code fonctionnent tels quels.", "数百MB。TippOS から直接動くので、コードスペースもそのまま使えます。"); oid: "zed" }
+                    note: f.t("About 100 MB. It works straight from TippOS, so your code spaces work as they are.", "Environ 100 Mo. Il travaille directement depuis TippOS : tes espaces de code fonctionnent tels quels.", "約100MB。TippOS から直接動くので、コードスペースもそのまま使えます。"); oid: "zed" }
                 Outil { nom: "Gittyup"; detail: f.t("Follow the history of your project as a graph and save your changes, with no commands to learn.", "Suis l'historique de ton projet en graphique et enregistre tes changements, sans commande à apprendre.", "プロジェクトの履歴をグラフで追い、変更を保存できます。コマンドは不要です。")
-                    note: f.t("A free Git app made with Qt, so it looks at home here. Small download.", "Une appli Git libre faite avec Qt, donc bien intégrée ici. Petit téléchargement.", "Qt 製の無料の Git アプリ。TippOS になじみます。ダウンロードは小さめ。"); oid: "gittyup" }
+                    note: f.t("A free Git app made with Qt, so it looks at home here. About 40 MB.", "Une appli Git libre faite avec Qt, donc bien intégrée ici. Environ 40 Mo (plus un composant KDE s'il manque).", "Qt 製の無料の Git アプリ。TippOS になじみます。約40MB（KDEコンポーネントが無ければ追加）。"); oid: "gittyup" }
             }
 
             Etiquette { text: f.t("Code spaces", "Espaces de code", "コードスペース") }
@@ -234,8 +234,8 @@ ApplicationWindow {
                     bon: f.ollama.actif
                     statut: f.ollama.actif ? f.t("Running", "Allumée", "実行中") : f.ollama.installe ? f.t("Installed, switched off", "Installée, éteinte", "インストール済み（停止中）") : f.txtPas
                     detail: f.t("Chat with an AI model that runs on your own machine: nothing leaves it and no account is needed.", "Discute avec un modèle d'IA qui tourne sur ta machine : rien n'en sort et aucun compte n'est nécessaire.", "あなたのPC上で動くAIモデルと会話できます。データは外に出ず、アカウントも不要です。")
-                    note: f.ollama.installe ? "" : f.machine.gpu && f.machine.gpu.type === "amd" ? f.t("About 8 GB to download first (it includes the support for your AMD graphics card), then each model.", "Environ 8 Go à télécharger d'abord (avec la prise en charge de ta carte graphique AMD), puis chaque modèle.", "最初に約8GBをダウンロードします（AMDグラフィックスへの対応を含む）。そのあと各モデルをダウンロードします。")
-                        : f.t("About 4 GB to download first, then each model.", "Environ 4 Go à télécharger d'abord, puis chaque modèle.", "最初に約4GBをダウンロードします。そのあと各モデルをダウンロードします。")
+                    note: f.ollama.installe ? "" : f.machine.gpu && f.machine.gpu.type === "amd" ? f.t("About 1.5 GB to download first (it includes the support for your AMD graphics card), then each model.", "Environ 1,5 Go à télécharger d'abord (avec la prise en charge de ta carte graphique AMD), puis chaque modèle.", "最初に約1.5GBをダウンロードします（AMDグラフィックスへの対応を含む）。そのあと各モデルをダウンロードします。")
+                        : f.t("About 3.5 GB to download first, then each model.", "Environ 3,5 Go à télécharger d'abord, puis chaque modèle.", "最初に約3.5GBをダウンロードします。そのあと各モデルをダウンロードします。")
                     Action { principal: !f.ollama.installe || !f.ollama.actif; libre: f.prets; text: ol.actif ? f.txtAttendre : !f.ollama.installe ? f.txtInstaller : f.ollama.actif ? f.t("Switch off", "Éteindre", "停止") : f.t("Switch on", "Allumer", "起動")
                         onClicked: !f.ollama.installe ? f.op("ollama", ["ollama", "installer"]) : f.op("ollama", ["ollama", f.ollama.actif ? "arreter" : "demarrer"]) }
                 }
