@@ -18,10 +18,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Explorer
         run: |
-          rpm -q kwin plasma-desktop qt6-qtbase
-          ls /usr/lib64/qt6/qml/org/kde/kwin/ /usr/lib64/qt6/qml/org/kde/kwin/* | head -40
-          ls /usr/share/kwin/scripts/ /usr/share/kwin/effects | head -60
-          which kwin_wayland spectacle qml6 qmlscene kwin_wayland_wrapper wayland-info weston-terminal kcalc konsole dolphin xterm foot python3 qdbus6 dbus-run-session xdg-desktop-portal 2>&1 | head -20
-          cat /usr/share/kwin/scripts/*/metadata.json | grep -E 'Id|X-Plasma-API|Package' | head -40
-          strings /usr/lib64/qt6/qml/org/kde/kwin/libkwin*plugin.so 2>/dev/null | grep -iE 'SceneEffect|WindowThumbnail|ShortcutHandler' | head
-          cat /usr/lib64/qt6/qml/org/kde/kwin/plugins.qmltypes 2>/dev/null | grep -E 'name: "|exports' | head -60
+          cat /usr/share/kwin/scripts/desktopchangeosd/contents/ui/main.qml
+          which dbus-send gdbus busctl kglobalacceld; ls /usr/libexec | grep -i kglobal
+          mkdir -p /usr/share/kwin/scripts/sonde/contents/ui
+          cat > /usr/share/kwin/scripts/sonde/metadata.json <<'J'
+          {"KPackageStructure":"KWin/Script","KPlugin":{"Id":"sonde","Name":"sonde","Version":"1"},"X-Plasma-API":"declarativescript","X-Plasma-MainScript":"ui/main.qml"}
+          J
+          cat > /usr/share/kwin/scripts/sonde/contents/ui/main.qml <<'Q'
+          import QtQuick
+          import org.kde.kwin as KWin
+          Item {
+            Timer { interval: 6000; running: true; onTriggered: {
+              console.warn("SONDE workspace keys:");
+              var o = KWin.Workspace; var ks=[]; for (var k in o) ks.push(k); console.warn("SONDE WS " + ks.join(","));
+              var op = KWin.Options; ks=[]; for (var k in op) ks.push(k); console.warn("SONDE OPT " + ks.join(","));
+              var ws = KWin.Workspace.windowList(); console.warn("SONDE n windows " + ws.length);
+              if (ws.length>0) { ks=[]; for (var k in ws[0]) ks.push(k); console.warn("SONDE WIN " + ks.join(",")); }
+              var sc = KWin.Workspace.screens; console.warn("SONDE screens " + sc.length + " " + sc[0].geometry);
+              try { var tm = KWin.Workspace.tilingForScreen(sc[0]); console.warn("SONDE tm " + tm + " root " + tm.rootTile); ks=[]; for (var k in tm.rootTile) ks.push(k); console.warn("SONDE TILE "+ks.join(",")); } catch(e) { console.warn("SONDE tile err " + e); }
+              console.warn("SONDE area " + KWin.Workspace.clientArea(KWin.Workspace.MaximizeArea, sc[0], KWin.Workspace.currentDesktop));
+            } }
+          }
+          Q
+          mkdir -p /root/.config; printf '[Plugins]\nsondeEnabled=true\n' > /root/.config/kwinrc
+          export XDG_RUNTIME_DIR=/tmp/xdg; mkdir -p $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR
+          export QT_LOGGING_RULES="kwin_scripting*=true;js*=true;qml*=true" 
+          dbus-run-session -- sh -c '
+            kwin_wayland --virtual --no-lockscreen --width 1920 --height 1080 --socket essai > /tmp/kwin.log 2>&1 &
+            sleep 4
+            export WAYLAND_DISPLAY=essai QT_QPA_PLATFORM=wayland
+            konsole >/tmp/k.log 2>&1 &
+            sleep 8
+            grep -E "SONDE|qml|Error|error" /tmp/kwin.log | head -40; tail -5 /tmp/kwin.log
+            kill %1' || true
