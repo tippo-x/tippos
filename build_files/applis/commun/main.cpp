@@ -1,6 +1,5 @@
-// Versions de TippOS : une petite fenêtre QML, et des commandes exécutées sans bloquer l'interface.
+// Socle commun des applis TippOS : une petite fenêtre QML (Main.qml de l'appli), et des commandes exécutées sans bloquer l'interface.
 #include <QApplication>
-#include <QIcon>
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -32,9 +31,8 @@ Q_SIGNALS:
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
-    QApplication::setApplicationName(QStringLiteral("tippos-versions"));
-    QApplication::setDesktopFileName(QStringLiteral("org.tippos.versions"));
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("system-software-update")));
+    QApplication::setApplicationName(QStringLiteral("tippos-" TIPPOS_NOM));
+    QApplication::setDesktopFileName(QStringLiteral("org.tippos." TIPPOS_NOM));
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     QQuickWindow::setDefaultAlphaBuffer(true);
     Systeme systeme;
