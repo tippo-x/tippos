@@ -45,6 +45,9 @@ ApplicationWindow {
         Systeme.verre(f);
         if (demo) { cas(demo); if (arg("--capture")) minuteur.start(); } else { lire(); Systeme.executer("machine", [outil, "machine"]); }
     }
+    // En démonstration, la fenêtre se place sur la partie que le cas montre
+    Timer { running: f.demo !== ""; interval: 500; onTriggered: { const e = ["espaces", "confirmer", "installation", "reseau"].indexOf(f.demo) >= 0 ? etiEspaces : ["ia", "petite", "erreur"].indexOf(f.demo) >= 0 ? etiIA : null;
+        if (e) defil.contentItem.contentY = Math.max(0, e.mapToItem(defil.contentItem.contentItem, 0, 0).y - 10); } }
     Timer { id: minuteur; interval: 1200; onTriggered: { Systeme.capturer(f, f.arg("--capture")); Qt.quit(); } }
     Timer { interval: 5000; repeat: true; running: !f.demo; onTriggered: f.lire() }
     Timer { id: suivi; interval: 1000; repeat: true; onTriggered: Systeme.executer("avancement", [f.outil, "avancement"]) }
@@ -162,6 +165,7 @@ ApplicationWindow {
     }
 
     ScrollView {
+        id: defil
         anchors.fill: parent; contentWidth: availableWidth; clip: true
         ColumnLayout {
             width: f.width - 64; x: 32; spacing: 14
@@ -184,7 +188,7 @@ ApplicationWindow {
                     note: f.t("A free Git app made with Qt, so it looks at home here. About 40 MB.", "Une appli Git libre faite avec Qt, donc bien intégrée ici. Environ 40 Mo (plus un composant KDE s'il manque).", "Qt 製の無料の Git アプリ。TippOS になじみます。約40MB（KDEコンポーネントが無ければ追加）。"); oid: "gittyup" }
             }
 
-            Etiquette { text: f.t("Code spaces", "Espaces de code", "コードスペース") }
+            Etiquette { id: etiEspaces; text: f.t("Code spaces", "Espaces de code", "コードスペース") }
             Doux { text: f.t("A code space is a ready-made box with the tools for one language, kept apart from the system. Create one, open a terminal in it, and start.", "Un espace de code est une boîte prête à l'emploi avec les outils d'un langage, séparée du système. Crée-en un, ouvre un terminal dedans, et c'est parti.", "コードスペースは、ひとつの言語に必要なツールがそろった、システムから切り離された箱です。作って、ターミナルを開けばすぐ始められます。") }
             Doux { visible: !f.prets; color: f.pal.alerte; font.weight: Font.DemiBold; text: f.t("Code spaces are not available on this computer.", "Les espaces de code ne sont pas disponibles sur cet ordinateur.", "このコンピューターではコードスペースを利用できません。") }
             GridLayout { uniformCellHeights: true; columns: f.width > 640 ? 2 : 1; columnSpacing: 14; rowSpacing: 14; Layout.fillWidth: true
@@ -221,7 +225,7 @@ ApplicationWindow {
                 }
             }
 
-            Etiquette { text: f.t("AI", "IA", "AI") }
+            Etiquette { id: etiIA; text: f.t("AI", "IA", "AI") }
             GridLayout { uniformCellHeights: true; columns: f.width > 640 ? 2 : 1; columnSpacing: 14; rowSpacing: 14; Layout.fillWidth: true
                 Fiche { id: cl; cle: "claude"; nom: "Claude Code"; bon: f.claude; statut: f.claude ? f.txtInstalle : f.txtPas
                     detail: f.t("An AI coding assistant that works in your terminal, in your project folder.", "Un assistant de code IA qui travaille dans ton terminal, dans le dossier de ton projet.", "ターミナルで、プロジェクトのフォルダーの中で働くAIコーディングアシスタント。")
