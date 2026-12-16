@@ -180,7 +180,13 @@ def suivre(cmd, phase, **kw):
         tout += l; q = progression(l)
         if q >= 0: ecrire_avancement(phase, q)
     return p.wait(), tout
-def code_de(c, s): return 0 if c == 0 else 7 if c == 127 else 5 if RESEAU.search(s) else 1
+def noter(s):
+    """Garde la dernière erreur brute dans le cache (jamais montrée telle quelle) : de quoi comprendre un échec."""
+    try: os.makedirs(CACHE(), exist_ok=True); open(os.path.join(CACHE(), "derniere-erreur.txt"), "w").write(s[-4000:])
+    except OSError: pass
+def code_de(c, s):
+    if c: noter(s)
+    return 0 if c == 0 else 7 if c == 127 else 5 if RESEAU.search(s) else 1
 
 # ---------- machine ----------
 def machine():
@@ -302,12 +308,13 @@ def ollama_installer():
     if c: return code_de(c, s)
     if analyser_podman(lancer(["podman", "ps", "-a", "--format", "{{.Names}}|{{.State}}"]).stdout) is None:
         r = lancer(["podman", "create"] + a + [image], timeout=120)
-        if r.returncode: return 1
+        if r.returncode: return code_de(r.returncode, r.stdout + r.stderr)
     return ollama_demarrer()
 
 def ollama_demarrer():
-    if lancer(["podman", "start", OLLAMA_NOM], timeout=120).returncode: return 1
-    return 0 if ollama_attendre() else 1
+    r = lancer(["podman", "start", OLLAMA_NOM], timeout=120)
+    if r.returncode: return code_de(r.returncode, r.stdout + r.stderr)
+    return 0 if ollama_attendre(90) else code_de(1, "L'IA n'a pas répondu à temps")
 def ollama_arreter(): return 0 if lancer(["podman", "stop", "-t", "10", OLLAMA_NOM], timeout=60).returncode == 0 else 1
 
 def ollama_modele(n):

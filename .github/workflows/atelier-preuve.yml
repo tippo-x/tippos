@@ -48,14 +48,14 @@ jobs:
         run: |
           sudo docker run --rm ghcr.io/tippo-x/tippos-amd:latest bash -c '
             flatpak remote-add --if-not-exists flathub /etc/flatpak/remotes.d/flathub.flatpakrepo 2>&1 || flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-            for a in com.visualstudio.code dev.zed.Zed com.github.Murmele.Gittyup; do echo "== $a"; flatpak remote-info --system flathub $a 2>&1 | grep -i "ID\|Download\|Installed\|Runtime\|Sdk\|Version"; flatpak remote-info --system --show-permissions flathub $a 2>&1 | grep -i "talk\|filesystem\|shared\|sockets" ; done'
+            for a in com.visualstudio.code dev.zed.Zed com.github.Murmele.Gittyup; do echo "== $a"; flatpak remote-info --system flathub $a 2>&1 | grep -i "ID\|Download\|Installed\|Runtime\|Sdk\|Version"; flatpak remote-info --system --show-permissions flathub $a 2>&1 | head -20; done; true'
       - name: Espaces de code (distrobox dans podman dans docker)
         continue-on-error: true
         run: |
           sudo docker run --rm --privileged --security-opt seccomp=unconfined -e HOME=/root -e STORAGE_DRIVER=vfs -v "$PWD/system_files/usr/libexec/tippos:/s:ro" ghcr.io/tippo-x/tippos-amd:latest bash -c '
             export PATH=$PATH:/usr/bin
             for g in python web c rust; do
-              echo "=== creer $g"; s=$(date +%s); timeout 900 /usr/bin/python3 -I /s/atelier espace creer $g; echo "code=$? en $(( $(date +%s) - s )) s"
+              echo "=== creer $g"; s=$(date +%s); timeout 900 /usr/bin/python3 -I /s/atelier espace creer $g; echo "code=$? en $(( $(date +%s) - s )) s"; cat /root/.cache/tippos-atelier/derniere-erreur.txt 2>&1 | tail -15
             done
             /usr/bin/python3 -I /s/atelier etat
             distrobox enter code-python -- python3 --version
@@ -71,7 +71,7 @@ jobs:
         run: |
           sudo docker run --rm --privileged --security-opt seccomp=unconfined -e HOME=/root -e STORAGE_DRIVER=vfs -v "$PWD/system_files/usr/libexec/tippos:/s:ro" ghcr.io/tippo-x/tippos-amd:latest bash -c '
             /usr/bin/python3 -I /s/atelier machine
-            echo "=== installer"; s=$(date +%s); timeout 1200 /usr/bin/python3 -I /s/atelier ollama installer; echo "code=$? en $(( $(date +%s) - s )) s"
+            echo "=== installer"; s=$(date +%s); timeout 1200 /usr/bin/python3 -I /s/atelier ollama installer; echo "code=$? en $(( $(date +%s) - s )) s"; cat /root/.cache/tippos-atelier/derniere-erreur.txt 2>&1 | tail -15; podman ps -a; podman logs tippos-ollama 2>&1 | tail -5
             /usr/bin/python3 -I /s/atelier etat | head -c 600; echo
             echo "=== modele"; timeout 900 /usr/bin/python3 -I /s/atelier ollama modele llama3.2:3b; echo "code=$?"; cat /root/.cache/tippos-atelier/avancement.json
             /usr/bin/python3 -I /s/atelier etat | head -c 600; echo
