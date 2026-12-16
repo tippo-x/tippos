@@ -69,7 +69,7 @@ _T = {
  "redemarrer": ("Redémarrer", "Restart", "再起動", "다시 시작", "Reiniciar", "Neu starten"),
  "erreur": ("L'installation s'est arrêtée", "The installation stopped", "インストールが停止しました", "설치가 중단되었습니다", "La instalación se detuvo", "Die Installation wurde abgebrochen"),
  "erreur_s": ("C'est souvent une coupure de la connexion Internet. Seul le disque choisi a été modifié. Tu peux réessayer.", "This is often caused by a dropped Internet connection. Only the disk you chose was changed. You can try again.", "多くの場合、インターネット接続の切断が原因です。変更されたのは選んだディスクだけです。もう一度お試しください。", "대부분 인터넷 연결이 끊겨서 발생합니다. 선택한 디스크만 변경되었습니다. 다시 시도할 수 있습니다.", "Suele deberse a un corte de Internet. Solo se ha modificado el disco elegido. Puedes volver a intentarlo.", "Meist liegt es an einer unterbrochenen Internetverbindung. Nur das gewählte Laufwerk wurde verändert. Du kannst es erneut versuchen."),
- "reessayer": ("Réessayer", "Try again", "再試行", "다시 시도", "Reintentar", "Erneut versuchen"),
+ "reessayer": ("Redémarrer et réessayer", "Restart and try again", "再起動してやり直す", "재시작하고 다시 시도", "Reiniciar y reintentar", "Neu starten und erneut versuchen"),
  "details": ("Détails techniques", "Technical details", "技術的な詳細", "기술 세부 정보", "Detalles técnicos", "Technische Details"),
  "eteindre": ("Éteindre", "Shut down", "シャットダウン", "종료", "Apagar", "Ausschalten"),
  "a1": ("Win + E ouvre tes fichiers.", "Win + E opens your files.", "Win + E でファイルを開けます。", "Win + E로 파일을 엽니다.", "Win + E abre tus archivos.", "Win + E öffnet deine Dateien."),
