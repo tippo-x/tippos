@@ -22,9 +22,9 @@ n=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript
 busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s regard-$m >/dev/null; rm -f $f"""
 PREPARER = f"""systemctl stop uupd.timer tippos-maj-notif.timer 2>/dev/null
 mkdir -p /var/tmp/regard /etc/plasmalogin.conf.d /etc/tippos; chmod 755 /var/tmp/regard
-useradd -m -G wheel -c 'Compte essai' {COMPTE} && head -c 24 /dev/urandom | base64 | sed 's/^/{COMPTE}:/' | chpasswd
-echo fr:oss > /etc/tippos/clavier; ln -sf ../usr/share/zoneinfo/Europe/Paris /etc/localtime; echo LANG=fr_FR.UTF-8 > /etc/locale.conf
-printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.conf.d/60-regard.conf; restorecon -R /etc/plasmalogin.conf.d /etc/tippos /etc/locale.conf /etc/localtime; id {COMPTE}"""
+hostnamectl hostname tippos; useradd -m -G wheel -c 'Compte essai' {COMPTE} && head -c 24 /dev/urandom | base64 | sed 's/^/{COMPTE}:/' | chpasswd
+echo fr:oss > /etc/tippos/clavier; ln -sf ../usr/share/zoneinfo/Europe/Paris /etc/localtime; localectl set-locale LANG=fr_FR.UTF-8
+printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.conf.d/60-regard.conf; restorecon -R /etc/plasmalogin.conf.d /etc/tippos /etc/localtime; id {COMPTE}"""
 
 def poser(chemin, texte): vm.sh(f"echo {base64.b64encode(texte.encode()).decode()} | base64 -d > {chemin}; chmod 755 {chemin}")
 def dans_session(c, delai=30): return vm.sh(f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus WAYLAND_DISPLAY=wayland-0 {c}", delai)
@@ -118,9 +118,9 @@ def bulle(base, duree=3):
 def alt_tab(): appuyer("alt", True); vm.touche("tab")
 def lacher(): vm.touche("esc"); appuyer("alt", False)
 
-def visite(serie, dossier):
+def visite(serie, dossier):          # les touches sont données par leur place sur un clavier américain : le compte est en AZERTY, Win+A est donc « q »
     s = Regard(serie, dossier); s.bureau(); s.menu()
-    s.voir("controle", "Centre de contrôle", lambda: vm.touche("meta_l", "a"), fenetre=(250, 250))
+    s.voir("controle", "Centre de contrôle", lambda: vm.touche("meta_l", "q"), fenetre=(250, 250))
     s.voir("calendrier", "Calendrier", lambda: vm.clic(LARGEUR - 45, 17), fenetre=(250, 250))
     s.voir("notification", "Notification", lambda: lancer("notify-send -a TippOS -i tippos -t 9000 -h boolean:transient:true 'Tout est prêt' 'Ton bureau est à jour. Rien à faire de ton côté.'"), fenetre=(200, 50), fermer=lambda: attendre(lambda: not set(fenetres()) - set(s.vide), 20, "la notification reste", 1))
     s.voir("volume", "Volume", lambda: vm.touche("volumeup"), image=lambda: bulle(s.base), change=.001)
@@ -132,16 +132,19 @@ def visite(serie, dossier):
         ouvert = calme(); alt_tab(); attendre(lambda: ecart(ouvert, ecran()) > .01, 10, "Alt+Tab ne montre rien", .2)
     s.voir("alt-tab", "Alt+Tab", deux, fermer=lacher)
     def verrou(): vm.touche("meta_l", "l"); attendre(verrouillee, 20, "pas de verrouillage", .5)
+    def saisie(): verrou(); a = calme(); vm.clic(960, 700); attendre(lambda: ecart(a, ecran()) > .002, 15, "le champ du mot de passe ne vient pas", .2)
     def ouvrir(): vm.sh("loginctl unlock-sessions"); attendre(lambda: not verrouillee(), 20, "la session reste verrouillée", .5); time.sleep(1)
     s.voir("verrouillage", "Verrouillage", verrou, fermer=ouvrir, change=.01)
-    s.voir("quitter", "Écran pour quitter", lambda: dans_session("busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptLogout"), fermer=lambda: vm.touche("esc"), change=.05)
+    s.voir("verrouillage-saisie", "Verrouillage, mot de passe", saisie, fermer=ouvrir, change=.01)
+    s.voir("quitter", "Écran pour quitter", lambda: dans_session("busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptAll"), fermer=lambda: vm.touche("esc"), change=.05)
 
 # ─── Déroulement ───
-def bureau_pret(delai=240):
-    """Session ouverte, barre et Dock posés, écran d'attente parti."""
+def bureau_pret(langue, delai=240):
+    """Session ouverte dans la bonne langue, barre et Dock posés, écran d'attente parti."""
     attendre(etat_session, delai, "ouverture de la session", 2)
     attendre(lambda: int(re.sub(r"\D", "", dans_session("timeout 5 qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panels().length)'", 10) or "") or 0) >= 2, delai, "barre et Dock", 2)
     attendre(lambda: not vm.sh("pgrep -x ksplashqml", 10), delai, "fin de l'écran d'attente", 1)
+    if f"LANG={langue}" not in (l := vm.sh("tr '\\0' '\\n' < /proc/$(pgrep -x plasmashell | head -1)/environ | grep ^LANG", 10) or ""): raise Echec(f"la session devait être en {langue} : {l}")
 def apparence(a):
     dans_session(f"systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence {a}", 60); time.sleep(3); calme(30)
 def note(titre, commande, delai=60):
@@ -150,12 +153,16 @@ def note(titre, commande, delai=60):
 def tout():
     vm.demarrer([(o.disque, "Disque")], ram="10G"); attendre(lambda: vm.sh("echo oui", 5) == "oui", 240, "démarrage du système")
     attendre(lambda: vm.sh("systemctl is-active plasmalogin", 5) == "active", 240, "écran de connexion"); print(vm.sh(PREPARER, 60), flush=True)
-    poser("/var/tmp/regard/fenetres.js", FENETRES_JS); poser("/var/tmp/regard/fenetres.sh", FENETRES_SH); vm.sh("systemctl restart plasmalogin", 60); bureau_pret()
+    poser("/var/tmp/regard/fenetres.js", FENETRES_JS); poser("/var/tmp/regard/fenetres.sh", FENETRES_SH); vm.sh("systemctl restart plasmalogin", 60); bureau_pret("fr_FR")
     print(f"   bureau prêt après {time.monotonic() - debut:.0f} s", flush=True)
-    s = Regard("Premier démarrage", "accueil"); s.base = np.zeros((HAUTEUR, LARGEUR, 3), np.uint8)
+    s = Regard("Premier démarrage", "accueil"); s.base = np.zeros((HAUTEUR, LARGEUR, 3), np.uint8); s.vide = {i: w for i, w in fenetres().items() if w[0] == "plasmashell"}
     s.voir("bienvenue", "Bienvenue", lambda: attendre(lambda: vm.sh("pgrep -f bin/tippos-bienvenue", 5), 90, "l'assistant ne s'ouvre pas", 1), fenetre=(500, 400, "bienvenue"), delai=40, fermer=lambda: vm.sh("pkill -f tippos-bienvenue; sleep 2"))
+    # Les applis de base s'installent toutes seules au premier démarrage : sans attendre, le menu changerait d'une capture à l'autre
+    try: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), min(420, max(1, o.fin - time.time() - 600)), "applis de base", 3)
+    except Echec as e: constats.append(f"{e} : le menu et le Dock peuvent être incomplets")
+    print(f"   applis de base prêtes après {time.monotonic() - debut:.0f} s", flush=True)
     apparence("sombre"); visite("Français, sombre", "sombre"); apparence("clair"); visite("Français, clair", "clair")
-    apparence("sombre"); vm.sh(f"echo LANG=ja_JP.UTF-8 > /etc/locale.conf; loginctl terminate-user {COMPTE}", 60); attendre(lambda: not etat_session(), 60, "fermeture de la session"); vm.sh("systemctl restart plasmalogin", 60); bureau_pret(); calme(30)
+    apparence("sombre"); vm.sh(f"localectl set-locale LANG=ja_JP.UTF-8; loginctl terminate-user {COMPTE}", 60); attendre(lambda: not etat_session(), 60, "fermeture de la session"); vm.sh("systemctl restart plasmalogin", 60); bureau_pret("ja_JP"); calme(30)
     s = Regard("Japonais, sombre", "japonais"); s.bureau(); s.menu(); s.reglages()
 
 try: tout()
@@ -167,13 +174,13 @@ try:
         open(f"{o.sortie}/systeme.txt", "a").write("═══ KWin ═══\n" + r + "\n"); rendu = re.search(r"OpenGL renderer string: (.*)", r)
         effets = [e for e in ("glass", "blur", "magiclamp", "tippos_fenetres") if "true" in (dans_session(f"busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s {e}", 10) or "")]
         constats.append(f"rendu : {rendu[1] if rendu else 'sans OpenGL'} ; effets chargés : {', '.join(effets) or 'aucun'}")
-        note("Programmes plantés", "coredumpctl --no-pager --no-legend list"); note("Erreurs du bureau", f"journalctl -b --no-pager -o short-monotonic _UID=$(id -u {COMPTE}) -p warning | grep -v REGARD | tail -n 200"); note("Applis installées", "flatpak list --app; systemctl status tippos-applis --no-pager | head -20; df -h /var; free -m")
+        note("Programmes plantés", "coredumpctl --no-pager --no-legend list"); note("Erreurs du bureau", f"journalctl -b --no-pager -o short-monotonic _UID=$(id -u {COMPTE}) -p warning | grep -v REGARD | tail -n 200"); note("Applis installées", "flatpak list --app; grep -rh browser /etc/xdg/mimeapps.list /usr/share/applications/*mimeapps.list; runuser -u essai -- env HOME=/home/essai XDG_CURRENT_DESKTOP=KDE xdg-settings get default-web-browser; systemctl status tippos-applis --no-pager | head -20; df -h /var; free -m")
         vm.capture("dernier-ecran") if not vues or constats and "interrompue" in constats[0] else None
 except Echec as e: constats.append(str(e))
 finally:
     if not vm.eteinte(): vm.p.kill()
 
-PREVUES = 1 + 2 * 14 + 3; bonnes = sum(bool(v[2]) for v in vues); complet = bonnes == PREVUES
+PREVUES = 1 + 2 * 15 + 3; bonnes = sum(bool(v[2]) for v in vues); complet = bonnes == PREVUES
 titre = f"{o.image} : {bonnes} captures sur {PREVUES}" + ("" if complet else ", À REGARDER")
 if vues: planche(o.sortie, vues, titre, f"{o.sortie}/planche.jpg")
 l = [f"## {titre}", "", "| Série | Écran | Résultat |", "|---|---|---|"] + [f"| {s} | {n} | {'réussie' if f else f'**manquée** : {r}'} |" for s, n, f, r in vues if not f]
