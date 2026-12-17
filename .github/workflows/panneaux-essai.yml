@@ -1,0 +1,18 @@
+name: Panneaux (temporaire)
+on: { push: { branches: [ui-panneaux] } }
+permissions: { contents: read }
+concurrency: { group: panneaux, cancel-in-progress: true }
+jobs:
+  voir:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          sudo docker run --rm ghcr.io/tippo-x/tippos-amd:essai bash -c '
+            rpm -q plasma-workspace plasma-nm plasma-pa bluedevil powerdevil kwin kdeplasma-addons plasma-desktop qt6-qtbase
+            ls /usr/lib64/qt6/plugins/plasma/applets | tr "\n" " "; echo
+            for a in systemtray networkmanagement volume bluetooth clipboard battery brightness; do echo "== $a"; ls -R /usr/share/plasma/plasmoids/org.kde.plasma.$a 2>/dev/null | head -60; done
+            ls /usr/share/kwin /usr/share/kwin/tabbox /usr/share/kwin-wayland /usr/share/kwin-wayland/tabbox 2>/dev/null
+            rpm -ql kwin kwin-common kdeplasma-addons | grep -i "tabbox\|windowswitch" | head -60
+            which cage plasmawindowed kwin_wayland grim spectacle qml-qt6 dbus-run-session Xvfb weston
+            cat /etc/xdg/kdeglobals | head -60'
