@@ -73,7 +73,11 @@ def fond():
     p = f"{os.path.dirname(C)}/plasma-org.kde.plasma.desktop-appletsrc"
     try: t = open(p, encoding="utf-8").read()
     except OSError: return
-    def voir(m): return m[0] if not m[2].startswith("/") or os.path.lexists(urllib.parse.unquote(m[2])) else f"{m[1]}/usr/share/wallpapers/TippOS/"
+    # Un autre disque ou un partage réseau n'est souvent pas encore monté ici : on garde le choix de la personne, sans même regarder (un partage muet bloquerait l'ouverture)
+    ailleurs = ("/run/", "/var/run/", "/media/", "/mnt/", "/var/mnt/", "/net/")
+    def voir(m):
+        f = urllib.parse.unquote(m[2])
+        return m[0] if not f.startswith("/") or f.startswith(ailleurs) or os.path.lexists(f) or os.path.lexists(m[2]) else f"{m[1]}/usr/share/wallpapers/TippOS/"
     n = re.sub(r"(?m)^(Image=(?:file://)?)(.*)$", voir, t)
     if n != t: open(p + ".tmp", "w", encoding="utf-8").write(n); os.replace(p + ".tmp", p)
 try: fond()
