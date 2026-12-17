@@ -1,56 +1,142 @@
-window { background: #0a1233; color: #f2f3f7; font-family: "Google Sans Flex", Inter, "Noto Sans CJK JP", sans-serif; font-size: 16px; font-weight: 500; }
-.titre { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; }
-.bienvenue { font-size: 58px; font-weight: 700; letter-spacing: -1.2px; }
-.sous { color: alpha(white, .72); font-size: 16px; }
-.petit { color: alpha(white, .62); font-size: 14px; }
-.fort { font-weight: 600; }
-.alerte { color: #ffc46b; }
-.bon { color: #57e3a6; }
-button { background: alpha(white, .10); color: #f2f3f7; border: 1px solid alpha(white, .14); border-radius: 999px; padding: 10px 24px; min-height: 24px; box-shadow: none; text-shadow: none; font-weight: 500; transition: background 140ms, border-color 140ms, opacity 140ms; outline: none; }
-button:hover { background: alpha(white, .18); }
-button:active { background: alpha(white, .24); }
-button:focus-visible { box-shadow: 0 0 0 3px alpha(#6f97ff, .85); }
-button:disabled { opacity: .42; }
-button.principal { background: #4f7cff; border-color: alpha(white, .30); color: white; font-weight: 600; }
-button.principal:hover { background: #6a90ff; }
-button.lien { background: transparent; border-color: transparent; color: alpha(white, .78); }
-button.lien:hover { background: alpha(white, .10); color: white; }
-button.langue { background: transparent; border: none; border-radius: 24px; padding: 0; font-size: 21px; font-weight: 600; }
-button.langue:hover { background: alpha(white, .12); }
-button.langue:focus-visible { box-shadow: 0 0 0 3px alpha(#8fb0ff, .95); }
-button.puce { border-radius: 16px; padding: 12px 18px; font-weight: 600; }
-button.puce.choisie { background: alpha(#4f7cff, .42); border-color: #7a9cff; }
-button.carte { border-radius: 20px; padding: 16px 20px; background: alpha(white, .07); border: 1px solid alpha(white, .11); font-weight: 400; }
-button.carte:hover { background: alpha(white, .12); }
-button.carte.choisie { background: alpha(#4f7cff, .30); border: 1px solid #7a9cff; box-shadow: inset 0 0 0 1px #7a9cff; }
-.etiquette { border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; background: alpha(white, .12); }
-.etiquette.vide { background: alpha(#57e3a6, .20); color: #7df0bd; }
-.etiquette.windows { background: alpha(#ffb44a, .22); color: #ffcd85; }
-.encart { border-radius: 18px; padding: 16px 20px; background: alpha(white, .07); border: 1px solid alpha(white, .10); }
-.encart.danger { background: alpha(#ffb44a, .14); border-color: alpha(#ffb44a, .40); }
-.encart.reussi { background: alpha(#57e3a6, .13); border-color: alpha(#57e3a6, .42); }
-.numero { border-radius: 99px; min-width: 34px; min-height: 34px; background: #4f7cff; color: white; font-weight: 700; }
-.touche { border-radius: 11px; background: alpha(white, .12); border: 1px solid alpha(white, .16); min-height: 44px; font-weight: 700; }
-.touche.cible { background: #4f7cff; color: white; animation: appel 1.5s ease-in-out infinite alternate; }
-.touche.vue { background: #3ddc97; color: #06281a; animation: none; }
-@keyframes appel { from { background: alpha(#4f7cff, .55); } to { background: #6f97ff; } }
-entry { background: alpha(white, .08); color: #f2f3f7; border: 1px solid alpha(white, .15); border-radius: 14px; padding: 4px 14px; min-height: 42px; box-shadow: none; outline: none; caret-color: white; }
-entry:focus-within { border-color: #7a9cff; box-shadow: inset 0 0 0 1px #7a9cff; }
-entry > text > placeholder { color: alpha(white, .58); opacity: 1; }
-entry > image { color: alpha(white, .70); opacity: 1; }
-checkbutton { font-weight: 600; }
-checkbutton check { background: alpha(white, .10); border: 1.5px solid alpha(white, .45); border-radius: 7px; min-width: 22px; min-height: 22px; margin-right: 12px; color: white; box-shadow: none; }
-checkbutton check:checked { background: #4f7cff; border-color: #7a9cff; }
-progressbar > trough { background: alpha(white, .13); border: none; border-radius: 99px; min-height: 12px; }
-progressbar > trough > progress { background: linear-gradient(to right, #37b6ff, #4f7cff, #9a5bff); border: none; border-radius: 99px; min-height: 12px; }
-.pourcent { font-size: 64px; font-weight: 700; letter-spacing: -2px; font-feature-settings: "tnum"; }
-.point { background: alpha(white, .26); border-radius: 99px; min-height: 8px; min-width: 8px; }
-.point.ici { background: #7a9cff; min-width: 26px; }
+/* Mesures en pixels pour un écran de 1080 lignes ; interface.py les agrandit sur les écrans plus fins. */
+window { background: #0a1233; color: white; font-family: "Google Sans Flex", "TippOS JP", "TippOS KR", Inter, "Noto Sans CJK JP", sans-serif; font-size: 14.5px; font-weight: 540; letter-spacing: -0.04px; font-variation-settings: "opsz" 18; }
+.titre { font-size: 27px; line-height: 32px; font-weight: 730; letter-spacing: -0.59px; }
+.sous { font-size: 14.5px; line-height: 18px; color: rgba(255,255,255,.60); }
+.sous.attention { color: #ffcd85; }
+.intitule { font-size: 14px; line-height: 18px; font-weight: 690; color: rgba(255,255,255,.62); }
+.intitule.champ { font-size: 13.5px; line-height: 17px; }
+.fort { font-size: 15.5px; line-height: 19px; font-weight: 660; letter-spacing: -0.08px; }
+.fort.valeur { line-height: 20px; }
+.petit { font-size: 13.5px; line-height: 17px; color: rgba(255,255,255,.58); }
+.note { font-size: 13px; line-height: 17px; color: rgba(255,255,255,.58); }
+.note.alerte, .alerte { color: #ffc46b; }
+.note.bon { color: #7fe0b0; }
+
+/* Verre : le flou et la teinte sont dessinés par interface.py */
+.verre { border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,20,.50), 0 3px 10px rgba(0,0,20,.28); }
+.verre.langue { box-shadow: 0 14px 40px rgba(0,0,20,.32); }
+.groupe { border-radius: 16px; background: rgba(255,255,255,.055); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.12); }
+.filet { min-height: 1px; background: rgba(255,255,255,.08); }
+.encart { border-radius: 16px; background: rgba(255,255,255,.055); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.12); transition: background 200ms, box-shadow 200ms; }
+.encart.reussi { background: rgba(90,214,150,.13); box-shadow: inset 0 0 0 1px rgba(110,224,168,.40); }
+.encart.danger { background: rgba(255,92,80,.17); box-shadow: inset 0 0 0 1.5px rgba(255,120,108,.62); }
+.encart.pose { padding: 20px; }
+.avertissement { font-size: 17px; line-height: 23px; font-weight: 690; letter-spacing: -0.17px; }
+.danger .avertissement { font-size: 19px; line-height: 25px; font-weight: 730; letter-spacing: -0.28px; }
+
+/* Accueil */
+.bienvenue { font-size: 64px; line-height: 76px; font-weight: 730; letter-spacing: -1.92px; text-shadow: 0 6px 40px rgba(0,0,30,.28); }
+.accueil { font-size: 18px; line-height: 24px; color: rgba(255,255,255,.72); }
+.logo { -gtk-icon-shadow: 0 14px 30px rgba(0,0,30,.40); }
+.grand { font-size: 34px; line-height: 42px; font-weight: 730; letter-spacing: -0.75px; }
+.suite { font-size: 16px; line-height: 22px; color: rgba(255,255,255,.66); }
+
+/* Étapes */
+.cote { background: rgba(255,255,255,.035); border-right: 1px solid rgba(255,255,255,.07); }
+.marque { font-size: 20px; font-weight: 730; letter-spacing: -0.4px; }
+.etape { min-height: 44px; border-radius: 12px; padding: 0 10px; font-weight: 640; color: rgba(255,255,255,.45); transition: background 200ms, color 200ms; }
+.etape .rond { min-width: 26px; min-height: 26px; border-radius: 13px; background: rgba(255,255,255,.09); font-size: 13px; font-weight: 690; }
+.etape.fait { color: rgba(255,255,255,.78); }
+.etape.fait .rond { background: rgba(90,214,150,.18); color: #7fe0b0; }
+.etape.ici { background: rgba(255,255,255,.10); color: white; }
+.etape.ici .rond { background: linear-gradient(to bottom, #6a8dff, #4f6dff); box-shadow: inset 0 1px rgba(255,255,255,.22); }
+
+/* Tuiles */
+.tuile { min-width: 40px; min-height: 40px; border-radius: 11px; box-shadow: inset 0 1px rgba(255,255,255,.35), 0 3px 10px rgba(0,0,20,.28); }
+.tuile.grande { min-width: 56px; min-height: 56px; border-radius: 15px; }
+.bleu { background: linear-gradient(to bottom, #7aa2ff, #4a66f0); }
+.violet { background: linear-gradient(to bottom, #b08cff, #7a4df0); }
+.gris { background: linear-gradient(to bottom, #9aa3bd, #5f6885); }
+.lagon { background: linear-gradient(to bottom, #63d8d0, #2596b8); }
+.orange { background: linear-gradient(to bottom, #ffb978, #f07a3c); }
+.rouge { background: linear-gradient(to bottom, #ff9080, #ec4a40); }
+.vert { background: linear-gradient(to bottom, #6fe0a8, #2fa873); }
+
+/* Boutons */
+button { background: rgba(255,255,255,.11); color: white; border: none; border-radius: 22px; padding: 0 24px; min-height: 44px; min-width: 24px; font-size: 15px; font-weight: 640; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.14); text-shadow: none; outline: none; transition: background 140ms, opacity 140ms; }
+button label { line-height: 20px; }
+button.langue label { line-height: 26px; }
+button.carte .fort { line-height: 19px; }
+button.carte .petit { line-height: 17px; }
+button:hover { background: rgba(255,255,255,.17); }
+button:active { background: rgba(255,255,255,.22); }
+button:focus-visible { box-shadow: 0 0 0 2.5px rgba(134,164,255,.95); }
+button:disabled { opacity: .38; }
+button.principal { background: linear-gradient(to bottom, #6a8dff, #4f6dff); box-shadow: inset 0 1px rgba(255,255,255,.22); min-width: 96px; }
+button.principal:hover { background: linear-gradient(to bottom, #7496ff, #5a79ff); }
+button.principal:active { background: linear-gradient(to bottom, #5c7ff5, #4360f0); }
+button.principal:focus-visible { box-shadow: inset 0 1px rgba(255,255,255,.22), 0 0 0 2.5px rgba(176,196,255,.95); }
+button.lien { background: transparent; box-shadow: none; color: rgba(255,255,255,.66); }
+button.lien:hover { background: rgba(255,255,255,.08); color: white; }
+button.lien:focus-visible { box-shadow: 0 0 0 2.5px rgba(134,164,255,.95); }
+button.haut { min-height: 46px; border-radius: 23px; }
+button.langue { background: transparent; box-shadow: none; border-radius: 20px; padding: 0; font-size: 18px; font-weight: 660; letter-spacing: -0.18px; }
+button.langue:hover { background: rgba(255,255,255,.10); }
+button.langue:active { background: rgba(255,255,255,.16); }
+button.langue:focus-visible { box-shadow: inset 0 0 0 2.5px rgba(176,196,255,.95); }
+button.puce { min-height: 43px; border-radius: 14px; padding: 0 12px; font-size: 14.5px; background: rgba(255,255,255,.075); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.12); }
+button.puce:hover { background: rgba(255,255,255,.13); }
+button.puce.choisie { background: rgba(92,124,255,.30); box-shadow: inset 0 0 0 1.5px #7a9cff; }
+button.puce:focus-visible { box-shadow: inset 0 0 0 2.5px #9db6ff; }
+button.carte { background: transparent; border-radius: 0; box-shadow: none; padding: 0 16px; }
+button.carte:hover { background: rgba(255,255,255,.05); }
+button.carte:active { background: rgba(255,255,255,.09); }
+button.carte:focus-visible { box-shadow: inset 0 0 0 2px #7a9cff; border-radius: 16px; }
+button.carte.choisie { background: rgba(92,124,255,.24); }
+.faible { color: rgba(255,255,255,.55); }
+.radio { min-width: 24px; min-height: 24px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.34); color: transparent; }
+.choisie .radio { background: linear-gradient(to bottom, #6a8dff, #4f6dff); box-shadow: inset 0 1px rgba(255,255,255,.22); color: white; }
+.etiquette { min-height: 26px; border-radius: 13px; padding: 0 12px; font-size: 13px; font-weight: 640; background: rgba(255,255,255,.11); }
+.etiquette.vide { background: rgba(90,214,150,.18); color: #8ce8bb; }
+.etiquette.windows { background: rgba(255,180,74,.20); color: #ffcd85; }
+
+/* Clavier */
+.touche { min-height: 44px; border-radius: 10px; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.12); font-size: 13px; font-weight: 640; color: rgba(255,255,255,.50); }
+.touche.cible { background: linear-gradient(to bottom, #6a8dff, #4f6dff); box-shadow: inset 0 1px rgba(255,255,255,.22); color: white; font-size: 15px; font-weight: 730; animation: appel 1.4s ease-in-out 12 alternate; }
+.touche.vue { background: linear-gradient(to bottom, #6fe0a8, #2fa873); animation: none; }
+@keyframes appel { from { box-shadow: inset 0 1px rgba(255,255,255,.22), 0 0 0 0 rgba(106,141,255,.45); } to { box-shadow: inset 0 1px rgba(255,255,255,.22), 0 0 0 7px rgba(106,141,255,.16); } }
+.numero { min-width: 34px; min-height: 34px; border-radius: 17px; background: linear-gradient(to bottom, #6a8dff, #4f6dff); box-shadow: inset 0 1px rgba(255,255,255,.22); font-size: 15px; font-weight: 730; }
+.consigne { font-size: 15px; line-height: 20px; font-weight: 590; }
+.vu { font-size: 14.5px; line-height: 18px; color: rgba(255,255,255,.72); }
+.reussi .vu { color: #9beac4; }
+
+/* Champs */
+entry { background: rgba(255,255,255,.075); color: white; border: none; border-radius: 23px; padding: 0 20px; min-height: 46px; font-size: 15.5px; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.16); outline: none; caret-color: white; transition: background 140ms; }
+entry:focus-within { background: rgba(255,255,255,.10); box-shadow: inset 0 0 0 1.5px #7a9cff; }
+entry > text > placeholder { color: rgba(255,255,255,.50); opacity: 1; }
+entry > text > selection { background: rgba(106,141,255,.55); color: white; }
+entry.password { padding-right: 50px; }
+entry.loupe { min-height: 44px; border-radius: 22px; padding-left: 45px; }
+entry > image { color: rgba(255,255,255,.70); opacity: 1; }
+button.oeil { background: transparent; box-shadow: none; min-width: 36px; min-height: 36px; border-radius: 18px; padding: 0; color: rgba(255,255,255,.70); }
+button.oeil:hover { background: rgba(255,255,255,.10); color: white; }
+button.oeil:focus-visible { box-shadow: 0 0 0 2px #7a9cff; }
+checkbutton { font-size: 15.5px; font-weight: 640; outline: none; padding: 0; min-height: 27px; }
+checkbutton check { background: rgba(255,255,255,.10); border: none; border-radius: 7px; min-width: 24px; min-height: 24px; margin: 0 8px 0 0; padding: 0; color: white; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); -gtk-icon-size: 16px; }
+checkbutton check:checked { background: linear-gradient(to bottom, #6a8dff, #4f6dff); box-shadow: inset 0 1px rgba(255,255,255,.22); }
+checkbutton:focus-visible check { box-shadow: 0 0 0 2.5px rgba(176,196,255,.95); }
+
+/* Installation */
+progressbar > trough { background: rgba(255,255,255,.12); border: none; border-radius: 5px; min-height: 10px; min-width: 10px; }
+progressbar > trough > progress { background: linear-gradient(to right, #37b6ff, #5b7cff, #9a5bff); border: none; border-radius: 5px; min-height: 10px; min-width: 10px; margin: 0; }
+.pourcent { font-size: 76px; line-height: 84px; font-weight: 730; letter-spacing: -3.04px; }
+.reste { font-size: 15px; line-height: 20px; color: rgba(255,255,255,.60); }
+.astuce { font-size: 14.5px; line-height: 19px; }
+
+/* Listes */
 list, listview, scrolledwindow { background: transparent; }
 scrollbar { background: transparent; border: none; }
-scrollbar slider { background: alpha(white, .30); border-radius: 99px; min-width: 6px; }
-dropdown > button { border-radius: 14px; padding: 4px 14px; }
-popover > contents { background: #20253a; color: #f2f3f7; border: 1px solid alpha(white, .14); border-radius: 16px; }
-popover listview > row { border-radius: 10px; padding: 6px 10px; }
-popover listview > row:hover, popover listview > row:selected { background: alpha(#4f7cff, .40); }
-textview, textview text { background: transparent; color: alpha(white, .75); font-family: monospace; font-size: 13px; }
+scrollbar slider { background: rgba(255,255,255,.30); border-radius: 99px; min-width: 6px; min-height: 40px; }
+dropdown > button { background: transparent; box-shadow: none; border-radius: 10px; padding: 6px 10px; margin: -6px -10px; min-height: 20px; font-size: 15.5px; font-weight: 660; letter-spacing: -0.08px; }
+dropdown > button:hover { background: rgba(255,255,255,.10); }
+dropdown > button:focus-visible { box-shadow: inset 0 0 0 2px #7a9cff; }
+dropdown arrow { color: rgba(255,255,255,.70); margin-left: 2px; -gtk-icon-size: 15px; }
+popover > contents { background: #23233c; color: white; border: none; border-radius: 16px; padding: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 14px 40px rgba(0,0,20,.45); }
+popover > arrow { background: transparent; border: none; }
+popover entry { min-height: 36px; border-radius: 18px; font-size: 14.5px; padding: 0 14px; }
+popover listview > row { border-radius: 10px; padding: 8px 12px; font-size: 14.5px; }
+popover listview > row:hover { background: rgba(255,255,255,.09); }
+popover listview > row:selected { background: rgba(92,124,255,.34); }
+expander-widget > box > title { min-height: 52px; font-weight: 640; }
+expander-widget > box > title > expander { margin-right: 10px; color: rgba(255,255,255,.70); }
+textview, textview text { background: transparent; color: rgba(255,255,255,.75); font-family: monospace; font-size: 13px; }
