@@ -27,9 +27,10 @@ souris 900 500
 $N -a Discover -i system-software-install -A ouvrir="Redémarrer maintenant" -A tard="Plus tard" "Installation terminée" "Douze applications ont été mises à jour : Blender, Krita, LibreOffice, Firefox, OBS Studio, Steam, VLC, GIMP et d'autres. Redémarre quand tu veux pour profiter de la nouvelle version du système ; rien n'est perdu entre-temps et tes fenêtres se rouvriront." & sleep 3; photo notif-longue
 $N -u critical -a "田中さん" -i dolphin "新しいメッセージ" "明日の打ち合わせは午後六時十五分からです。よろしくお願いします。" & sleep 3; photo notif-trois
 pkill notify-send; fermer
-gdbus call --session -d org.freedesktop.Notifications -o /org/freedesktop/Notifications -m org.freedesktop.Notifications.Notify "Messages" 0 "dolphin" "Camille" "Tu viens ce soir ?" "['inline-reply','Répondre','lu','Marquer comme lu']" "{'x-kde-reply-placeholder-text':<'Répondre à Camille…'>}" 0; sleep 2; photo reponse
+python3 /src/tests/essai-bulles/reponse.py & Q=$!; sleep 3; photo reponse
 [ $M = japonais ] && { spectacle -b -n -f -o $C/japonais-fin.png; kill %%; exit; }
-souris 1620 130 clic; sleep 1; photo reponse-champ; souris 900 500
+souris 1620 140 clic; sleep 1; photo reponse-champ; souris 900 500; kill $Q
+souris 1726 22 clic; sleep 2; photo zone-repliee; souris 300 800 clic; sleep 1
 fermer
 spectacle_osd() { ( timeout 25 spectacle -b -n -f -d 700 -o "$C/$M-$1.png" >/dev/null 2>&1 ) & P=$!; shift; for k in 1 2 3 4 5 6; do osd "$@"; sleep 1; done; wait $P; }
 spectacle_osd volume volumeChanged i 64

@@ -15,7 +15,6 @@ curl -fsSL "https://github.com/KDE/plasma-workspace/archive/refs/tags/v$V.tar.gz
   DESTDIR=/out/bulles cmake --install build --strip; find /out/bulles -type f ) > /captures/compilation.log 2>&1 && echo "== bulles compilées" || { echo "== bulles NON compilées"; grep -n "rror" /captures/compilation.log | head -30; tail -15 /captures/compilation.log; }
 [ -d /out/bulles ] && cp -a /out/bulles/. /
 # Glyphes あ ア A : tracés tirés de Noto Sans CJK JP (OFL), figés ensuite dans les icônes
-python3 tests/essai-bulles/glyphes.py system_files /captures/glyphes > /captures/glyphes.log 2>&1 || cat /captures/glyphes.log
 cp -a system_files/usr/share/. /usr/share/; cp -a system_files/etc/. /etc/
 mkdir -p /usr/share/fonts/gsf; curl -fsSL -o /usr/share/fonts/gsf/GoogleSansFlex.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/googlesansflex/GoogleSansFlex%5BROND,opsz,slnt,wdth,wght%5D.ttf"; fc-cache -f
 sed -i -E 's/=Inter,10,-1,5,400/=Google Sans Flex,10,-1,5,500/; s/=Inter,8,-1,5,400/=Google Sans Flex,9,-1,5,500/' /etc/xdg/kdeglobals
@@ -32,7 +31,7 @@ cd /tmp; X=$(find /usr/share/plasma-wayland-protocols -name fake-input.xml | hea
 gcc -I/tmp -o /usr/bin/souris /src/tests/essai-bulles/souris.c fi.c -lwayland-client -lm || echo "souris non compilée"
 useradd -m essai 2>/dev/null; chmod -R a+rw /dev/dri 2>/dev/null; ls -l /dev/dri; chmod 777 /captures
 mkdir -p /run/dbus /run/user/1500; dbus-daemon --system --fork 2>/dev/null; NetworkManager >/captures/nm.log 2>&1 ; U=$(id -u essai); mkdir -p /run/user/$U; chown essai /run/user/$U; chmod 700 /run/user/$U
-for mode in ${MODES:-sombre clair japonais}; do L=fr_FR.UTF-8; E=1; [ $mode = japonais ] && { L=ja_JP.UTF-8; E=1.5; }
+for mode in ${MODES:-sombre clair}; do L=fr_FR.UTF-8; E=1; [ $mode = japonais ] && { L=ja_JP.UTF-8; E=1.5; }
   runuser -u essai -- env HOME=/home/essai XDG_RUNTIME_DIR=/run/user/$U LANG=$L LC_ALL=$L MODE=$mode ECHELLE=$E timeout 400 dbus-run-session bash /src/tests/essai-bulles/bureau.sh > /captures/bureau-$mode.log 2>&1
   pkill -u essai; sleep 2; rm -rf /home/essai/.config /home/essai/.local /home/essai/.cache
 done

@@ -248,28 +248,11 @@ Item {
         readonly property string secours: typeof recue === "string" ? recue : ""
         readonly property string appli: bulle.modelInterface.applicationIconSource || ""
         Kirigami.Icon {
-            id: principale
             anchors.fill: parent
-            visible: valid
             roundToIconSize: false
             animated: false
-            source: icones.image ? icones.recue : (icones.appli || icones.secours)
-            fallback: icones.secours
-        }
-        Rectangle {                  // appli sans icône : une cloche, jamais un trou
-            anchors.fill: parent
-            visible: !principale.valid
-            radius: width * .25
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#6a8dff" }
-                GradientStop { position: 1; color: "#4f6dff" }
-            }
-            Components.TipposGlyphe {
-                anchors.centerIn: parent
-                width: Math.round(22 * bulle.e); height: width
-                couleur: "#ffffff"
-                trace: "M6.2 10a5.8 5.8 0 0111.6 0c0 4.8 1.9 6.3 1.9 6.300H4.300S6.200 14.800 6.200 10zM10 19.800a2.200 2.200 0 004 0"
-            }
+            source: icones.image ? icones.recue : (icones.appli || icones.secours || "tippos-notification")
+            fallback: "tippos-notification"          // appli sans icône : une cloche, jamais un trou
         }
         Kirigami.Icon {
             visible: icones.image && icones.appli !== "" && valid
