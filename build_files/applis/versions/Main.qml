@@ -5,7 +5,7 @@ import QtQuick.Controls.Basic
 ApplicationWindow {
     id: f
     visible: true
-    width: 660; height: 400; minimumWidth: 520; minimumHeight: 360
+    width: 660; height: 400; minimumWidth: 540; minimumHeight: 400
     title: t("TippOS versions", "Versions de TippOS", "TippOS のバージョン")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
@@ -89,7 +89,7 @@ ApplicationWindow {
     Defilement {
         anchors.fill: parent; pal: f.pal
         EnTete { width: parent.width; pal: f.pal; icone: "tippos"; titre: f.title
-            phrase: f.t("TippOS updates itself. You can always go back.", "TippOS se met à jour tout seul. Tu peux toujours revenir en arrière.", "TippOS は自動で更新されます。いつでも前に戻せます。") }
+            phrase: f.t("TippOS updates itself. You can always go back.", "TippOS se met à jour tout seul. Tu peux toujours revenir en arrière.", "自動で更新されます。いつでも前に戻せます。") }
 
         Intertitre { pal: f.pal; text: f.prochaine && !f.occupe ? f.t("At the next restart", "Au prochain redémarrage", "次回の再起動時") : f.t("Update", "Mise à jour", "アップデート") }
         Groupe { pal: f.pal; width: parent.width
@@ -115,16 +115,17 @@ ApplicationWindow {
                     : f.message === "ajour" ? f.t("You're up to date", "Tu es à jour", "最新の状態です")
                     : pause ? f.t("Paused until %1", "En pause jusqu'au %1", "%1まで停止中").arg(fin)
                     : f.t("Look for an update", "Chercher une mise à jour", "更新を確認")
-                valeur: cherche ? f.t("A few minutes", "Quelques minutes", "数分かかります") : ""
                 detail: f.occupe ? ""
                     : f.message === "reseau" ? f.t("Check your network and try again.", "Vérifie ta connexion et réessaie.", "接続を確認してもう一度お試しください。")
                     : f.message === "erreur" ? f.t("Nothing was changed. Try again in a moment.", "Rien n'a été modifié. Réessaie dans un instant.", "何も変更されていません。しばらくしてからもう一度お試しください。")
                     : f.message === "illisible" ? f.t("TippOS may not be installed in the usual way on this PC.", "TippOS n'est peut-être pas installé de la façon habituelle sur ce PC.", "TippOS が通常の方法でインストールされていない可能性があります。")
                     : f.message === "ajour" ? f.t("There is nothing new to install.", "Il n'y a rien de nouveau à installer.", "インストールする更新はありません。")
-                    : pause ? f.t("You went back a version. Search to resume now.", "Tu es revenu en arrière. Cherche pour reprendre maintenant.", "前のバージョンに戻したためです。確認するとすぐに再開します。")
+                    : pause ? f.t("You went back a version. Search to resume now.", "Tu es revenu en arrière. Cherche pour reprendre maintenant.", "確認すると、すぐに再開します。")
                     : f.t("No need to wait for the next automatic one.", "Sans attendre la prochaine mise à jour automatique.", "次の自動更新を待たずに確認できます。")
                 Accessible.role: Accessible.StaticText
                 dessous: Avancement { pal: f.pal; visible: f.occupe; occupe: true; width: parent.width; height: visible ? 6 : 0 }
+                Text { visible: f.occupe; height: 34; verticalAlignment: Text.AlignVCenter; color: Qt.alpha(f.pal.texte, .6); font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
+                    text: recherche.cherche ? f.t("A few minutes", "Quelques minutes", "数分かかります") : "" }
                 Bouton { pal: f.pal; visible: !f.occupe; principal: !f.prochaine && f.message !== "ajour"
                     text: !f.e || f.souci ? f.t("Try again", "Réessayer", "再試行") : f.t("Search", "Chercher", "確認")
                     Accessible.name: f.e ? f.t("Check for updates", "Chercher une mise à jour", "更新を確認") : text
@@ -146,7 +147,7 @@ ApplicationWindow {
 
     Dialogue { pal: f.pal; ouvert: f.confirmer; glyphe: "retour"; teinte: "violet"
         titre: f.t("Go back to the previous version?", "Revenir à la version d'avant ?", "前のバージョンに戻しますか？")
-        texte: f.t("%1 will start at the next restart.\nYour files stay exactly where they are.", "%1 démarrera au prochain redémarrage.\nTes fichiers ne bougent pas.", "次回の再起動で %1 に戻ります。\nファイルはそのまま残ります。").arg(f.nom(f.e ? f.e.avant : null))
+        texte: f.t("%1 will start at the next restart.\nYour files stay exactly where they are.", "%1 démarrera au prochain redémarrage.\nTes fichiers ne bougent pas.", "再起動後は %1 です。\nファイルはそのまま残ります。").arg(f.nom(f.e ? f.e.avant : null))
         oui: f.t("Go back", "Revenir", "戻す"); non: f.t("Cancel", "Annuler", "キャンセル")
         onAccepte: f.revenir(); onAnnule: f.confirmer = false }
 }

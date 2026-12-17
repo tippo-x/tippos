@@ -6,7 +6,7 @@ import QtQuick.Controls.impl
 ApplicationWindow {
     id: f
     visible: true
-    width: 760; height: 800; minimumWidth: 560; minimumHeight: 560
+    width: 760; height: 800; minimumWidth: 620; minimumHeight: 560
     title: t("My PC", "Mon PC", "このPC")
     SystemPalette { id: systeme }
     readonly property bool sombre: systeme.window.hslLightness < .5
@@ -163,7 +163,7 @@ ApplicationWindow {
 
     // En une ligne dans la liste, quand il n'y a rien à faire ; la phrase entière est au survol et dans le rapport
     readonly property var courts: ({
-        "gpu.bon": ["The right one (%1)", "Le bon (%1)", "適切です (%1)"], "gpu.virtuel": ["Simulated by the virtual machine", "Simulé par la machine virtuelle", "仮想マシンによるエミュレート"],
+        "gpu.bon": ["Right for your card (%1)", "Adapté à ta carte (%1)", "カードに適しています (%1)"], "gpu.virtuel": ["Simulated by the virtual machine", "Simulé par la machine virtuelle", "仮想マシンによるエミュレート"],
         "gpu.reserve": ["Set aside for a virtual machine", "Carte réservée à une machine virtuelle", "仮想マシン用に確保"], "gpu.autre": ["Unknown driver (%1)", "Pilote inconnu (%1)", "不明なドライバー (%1)"], "gpu.aucune_carte": ["Graphics card not found", "Carte graphique introuvable", "グラフィックカードが見つかりません"],
         "3d.bonne": ["Active on the graphics card", "Active sur la carte graphique", "グラフィックカードで動作中"], "3d.vm": ["Simulated by the virtual machine", "Simulée par la machine virtuelle", "仮想マシンによるエミュレート"], "3d.sans_outil": ["Can't be checked here", "Vérification impossible ici", "確認できません"],
         "son.bon": ["Ready", "Prêt", "準備完了"], "son.service": ["Doesn't answer right now", "Ne répond pas pour l'instant", "現在応答がありません"],
@@ -237,20 +237,20 @@ ApplicationWindow {
     // Pendant la première lecture, la liste a déjà sa forme : rien ne saute à l'arrivée des réponses
     readonly property var autres: controles.length > 0 ? triees.filter(c => c.etat !== "probleme" && c.etat !== "regarder") : charge ? Object.keys(titres).map(id => ct(id, "", "")) : []
     readonly property string bilan: verdict === "attente" ? (charge ? t("Taking a look…", "Je regarde…", "確認しています…") : t("I couldn't check this PC.", "Je n'ai pas pu vérifier ce PC.", "このPCを確認できませんでした。"))
-        : verdict === "ok" ? (nInconnu ? t("Everything looks fine, %1 I can't check.", "Tout va bien, %1 que je ne peux pas vérifier.", "すべて順調です（確認できない項目 %1 件）。").arg(nInconnu) : t("Everything looks fine.", "Tout va bien.", "すべて順調です。"))
+        : verdict === "ok" ? (nInconnu ? t(nInconnu > 1 ? "Everything looks fine. %1 things can't be checked." : "Everything looks fine. %1 thing can't be checked.", nInconnu > 1 ? "Tout va bien. %1 points impossibles à vérifier." : "Tout va bien. %1 point impossible à vérifier.", "すべて順調です（確認できない項目 %1 件）。").arg(nInconnu) : t("Everything looks fine.", "Tout va bien.", "すべて順調です。"))
         : verdict === "regarder" ? t("Mostly fine, %1 to look at.", "Presque tout va bien, %1 à regarder.", "ほぼ順調です（要確認 %1 件）。").arg(nRegarder)
-        : [t("%1 to fix", "%1 à régler", "問題 %1 件").arg(nProbleme), nRegarder ? t("%1 to look at", "%1 à regarder", "要確認 %1 件").arg(nRegarder) : ""].filter(x => x).join(t(", ", ", ", "、")) + t(".", ".", "")
+        : [t(nProbleme > 1 ? "%1 things to fix" : "%1 thing to fix", nProbleme > 1 ? "%1 points à régler" : "%1 point à régler", "問題 %1 件").arg(nProbleme), nRegarder ? t("%1 to look at", "%1 à regarder", "要確認 %1 件").arg(nRegarder) : ""].filter(x => x).join(t(", ", ", ", "、")) + t(".", ".", "")
     function taille(go) { return go >= 1000 ? (go / 1000).toFixed(go % 1000 ? 1 : 0).replace(".", t(".", ",", ".")) + t(" TB", " To", " TB") : go + t(" GB", " Go", " GB"); }
     readonly property var machine: {          // les lignes de « ta machine » : dessin, teinte, titre, détail, valeur
         const r = resume, L = [];
-        if (!r) return charge ? [["puce", "nuit", t("Processor", "Processeur", "プロセッサー")], ["memoire", "gris", t("Memory", "Mémoire", "メモリ")], ["carte", "violet", t("Graphics card", "Carte graphique", "グラフィックカード")], ["ecran", "bleu", t("Screen", "Écran", "画面")], ["disque", "orange", t("Disk", "Disque", "ディスク")], ["etoile", "bleu", "TippOS"]].map(x => x.concat(["…", ""])) : [];
+        if (!r) return charge ? [["puce", "nuit", t("Processor", "Processeur", "プロセッサー")], ["memoire", "gris", t("Memory", "Mémoire", "メモリ")], ["carte", "violet", t("Graphics card", "Carte graphique", "グラフィックカード")], ["ecran", "bleu", t("Screen", "Écran", "画面")], ["disque", "orange", t("Disk", "Disque", "ディスク")], ["", "bleu", "TippOS"]].map(x => x.concat(["…", ""])) : [];
         L.push(["puce", "nuit", t("Processor", "Processeur", "プロセッサー"), t("%1 cores, %2 threads", "%1 cœurs, %2 threads", "%1 コア、%2 スレッド").replace("%1", r.cpu.coeurs).replace("%2", r.cpu.threads), r.cpu.nom]);
-        L.push(["memoire", "gris", t("Memory", "Mémoire", "メモリ"), t("RAM", "Mémoire vive", "RAM"), taille(r.memoire_go)]);
+        L.push(["memoire", "gris", t("Memory", "Mémoire", "メモリ"), t("For the apps you open", "Pour les applis ouvertes", "開いているアプリ用"), taille(r.memoire_go)]);
         for (const g of r.gpus) L.push(["carte", "violet", t("Graphics card", "Carte graphique", "グラフィックカード"), g.pilote ? t("Driver: ", "Pilote : ", "ドライバー: ") + g.pilote : t("No driver", "Aucun pilote", "ドライバーなし"), g.nom || "?"]);
         if (r.ecrans.length) for (const e of r.ecrans) L.push(["ecran", "bleu", t("Screen", "Écran", "画面"), e.hz + " Hz", e.resolution]);
         else L.push(["ecran", "bleu", t("Screen", "Écran", "画面"), t("Not detected", "Non détecté", "検出できません"), ""]);
         for (const d of r.disques) L.push(["disque", "orange", t("Disk", "Disque", "ディスク"), d.nom, taille(d.go)]);
-        L.push(["etoile", "bleu", "TippOS", t("Linux kernel ", "Noyau Linux ", "Linux カーネル ") + r.noyau + (r.virtuel ? t(", virtual machine", ", machine virtuelle", "、仮想マシン") : ""), r.tippos]);
+        L.push(["", "bleu", "TippOS", t("Linux kernel ", "Noyau Linux ", "Linux カーネル ") + r.noyau + (r.virtuel ? t(", virtual machine", ", machine virtuelle", "、仮想マシン") : ""), r.tippos]);
         return L;
     }
 
@@ -377,7 +377,7 @@ ApplicationWindow {
             Intertitre { pal: f.pal; visible: f.aRegarder.length > 0 && f.machine.length > 0; text: f.t("Your machine", "Ta machine", "あなたのPC") }
             Groupe { pal: f.pal; width: parent.width; visible: f.machine.length > 0
                 Repeater { model: f.machine
-                    Ligne { pal: f.pal; glyphe: modelData[0]; teinte: modelData[1]; titre: modelData[2]; detail: modelData[3]; valeur: modelData[4]; info: modelData[4].length > 30 ? modelData[4] : "" } } }
+                    Ligne { pal: f.pal; icone: modelData[0] ? "" : "tippos"; glyphe: modelData[0]; teinte: modelData[1]; titre: modelData[2]; detail: modelData[3]; valeur: modelData[4]; info: modelData[4].length > 30 ? modelData[4] : "" } } }
             Intertitre { pal: f.pal; visible: f.autres.length > 0; text: f.t("Checks", "Vérifications", "チェック") }
             Groupe { pal: f.pal; width: parent.width; visible: f.autres.length > 0
                 Repeater { model: f.autres; Controle { c: modelData } } }
