@@ -53,11 +53,9 @@ serie() { P=$1
   mkdir -p /captures/conf-$P; (cd /var/home/tippo; cp -r --parents .var/app/*/config .config .local/state /captures/conf-$P/ 2>/dev/null)
 }
 interieur() { for a in gwenview okular kcalc haruna; do echo "===== $a"; x "flatpak run --command=sh org.kde.$a -c 'echo \$XDG_CONFIG_DIRS; echo \$XDG_DATA_DIRS; ls /run/host /run/host/etc/xdg /run/host/usr/share/tippos /etc/xdg /app/etc/xdg 2>&1 | head -70; ls /app/share/kxmlgui5 /app/share/config.kcfg /usr/lib/plugins/styles /usr/lib/*/plugins/styles 2>&1; fc-match sans; fc-match \"Google Sans Flex\"'"; done; }
-[ "$AVANT" = non ] || { session sombre; interieur > /captures/interieur.txt 2>&1; photo bureau; serie avant; }
-if [ -f /depot/build_files/applis-kde.sh ]; then
-  cp -r --no-preserve=mode,ownership /depot/system_files/etc/xdg/. /etc/xdg/; cp -r --no-preserve=mode,ownership /depot/system_files/usr/share/. /usr/share/
-  mkdir -p /ctx; cp -r /depot/build_files/. /ctx/; bash /ctx/applis-kde.sh; systemd-tmpfiles --create /usr/lib/tmpfiles.d/tippos-applis-kde.conf; ls -la /var/lib/flatpak/overrides
-  session sombre; interieur > /captures/interieur-apres.txt 2>&1; serie apres; x "plasma-apply-lookandfeel -a org.tippos.light; sleep 3; plasma-apply-lookandfeel --list"; cp -r /var/home/tippo/.config /captures/config-clair; for a in kcalc okular; do montrer clair-$a 8 "flatpak run org.kde.$a" $a; done; montrer clair-gwenview 8 "flatpak run org.kde.gwenview ~/Images/lac.png" gwenview; montrer clair-haruna 8 "flatpak run org.kde.haruna" haruna
-  [ "$CLAIR" = oui ] && { session clair; serie clair; }
-fi
-true
+poser() { cp -r --no-preserve=mode,ownership /depot/system_files/etc/xdg/. /etc/xdg/; cp -r --no-preserve=mode,ownership /depot/system_files/usr/share/. /usr/share/
+  mkdir -p /ctx; cp -r /depot/build_files/. /ctx/; bash /ctx/applis-kde.sh; systemd-tmpfiles --create /usr/lib/tmpfiles.d/tippos-applis-kde.conf; }
+action() { x 'for s in $(qdbus-qt6 | grep -E "org.kde.[a-z.]*('$1')"); do for o in $(qdbus-qt6 $s 2>/dev/null | grep MainWindow | head -1); do timeout 4 qdbus-qt6 $s $o org.kde.KMainWindow.activateAction '$2'; done; done'; sleep 2; }
+fenetres() { echo 'for (const w of workspace.windowList()) if (w.normalWindow||w.dialog) print("FEN", w.resourceClass, "|", w.caption, "| role", w.windowRole, "| tag", w.tag, "| dialog", w.dialog, w.transient, w.modal, "|", w.width, w.height);' > /tmp/f.js; chmod 644 /tmp/f.js
+  x 'n=$(qdbus-qt6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript /tmp/f.js f$RANDOM); qdbus-qt6 org.kde.KWin /Scripting/Script$n org.kde.kwin.Script.run'; sleep 1; echo "-- $1"; grep -a FEN /captures/kwin.txt | tail -${2:-2}; }
+. $D/suite.sh
