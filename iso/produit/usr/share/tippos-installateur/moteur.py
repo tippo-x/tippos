@@ -56,10 +56,11 @@ def taille_lisible(o, langue):
     return f"{o / 10**12:.1f}".rstrip("0").rstrip(".").replace(".", "," if langue in ("fr", "es", "de") else ".") + f" {u[0]}" if o >= 995 * 10**9 else f"{round(o / 10**9)} {u[1]}"
 
 # ───────────── Carte graphique → image ─────────────
-def variante(racine="/sys/bus/pci/devices", virtuelle=None):
-    """Même règle que /usr/libexec/tippos/variante dans TippOS."""
+def variante(racine="/sys/bus/pci/devices", virtuelle=None, verrou=None):
+    """Même règle que /usr/libexec/tippos/variante dans TippOS. `verrou` : Secure Boot activé."""
+    if verrou is None: verrou = secure_boot()
     if virtuelle is None: virtuelle = subprocess.run(["systemd-detect-virt", "-q"]).returncode == 0
-    v = "tippos-amd"
+    v = "tippos-amd-secureboot" if verrou else "tippos-amd"
     if virtuelle: return v
     for d in sorted(os.listdir(racine)) if os.path.isdir(racine) else []:
         l = lambda f: open(f"{racine}/{d}/{f}").read().strip()
@@ -213,7 +214,14 @@ while [ ! -e {TRAVAIL}/redemarrer ]; do sleep 1; done
 %end
 """
 
-def secure_boot(): return "enabled" in sortie("mokutil", "--sb-state")
+def secure_boot():
+    """Lu directement dans le micrologiciel : mokutil peut manquer dans l'environnement de l'installateur."""
+    try:
+        with open("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", "rb") as f: return f.read()[-1:] == b"\x01"
+    except OSError: return False
+def bloque_par_secure_boot(image):
+    """Seul le noyau de tippos-amd-secureboot, signé par Fedora, est accepté. Il n'existe pas pour les cartes NVIDIA."""
+    return image != "tippos-amd-secureboot" and secure_boot()
 def ouvrir_reglages():
     """Redémarre dans les réglages du PC (BIOS / UEFI). Si la carte mère ne sait pas le faire, redémarre simplement."""
     if subprocess.run(["systemctl", "--no-wall", "reboot", "--firmware-setup"]).returncode: sortie("systemctl", "--no-wall", "reboot")

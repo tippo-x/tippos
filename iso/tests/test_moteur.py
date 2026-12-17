@@ -37,8 +37,13 @@ with tempfile.TemporaryDirectory() as t:
     def carte(n, v, dev):
         os.makedirs(f"{t}/{n}", exist_ok=True)
         for f, x in (("class", "0x030000"), ("vendor", v), ("device", dev)): open(f"{t}/{n}/{f}", "w").write(x + "\n")
-    carte("a", "0x1002", "0x744c"); assert m.variante(t, False) == "tippos-amd"; carte("b", "0x10de", "0x1b80"); assert m.variante(t, False) == "tippos-nvidia-ancien"
-    carte("b", "0x10de", "0x2684"); assert m.variante(t, False) == "tippos"; assert m.variante(t, True) == "tippos-amd"
+    carte("a", "0x1002", "0x744c"); assert m.variante(t, False, False) == "tippos-amd" and m.variante(t, False, True) == "tippos-amd-secureboot"; carte("b", "0x10de", "0x1b80"); assert m.variante(t, False, False) == m.variante(t, False, True) == "tippos-nvidia-ancien"
+    carte("b", "0x10de", "0x2684"); assert m.variante(t, False, False) == m.variante(t, False, True) == "tippos"; assert m.variante(t, True, False) == "tippos-amd" and m.variante(t, True, True) == "tippos-amd-secureboot"
+# Secure Boot : seul le noyau des variantes NVIDIA est refusé, la page dédiée n'apparaît que pour elles. L'entrée de secours reste partout
+for actif in (True, False):
+    m.secure_boot = lambda: actif
+    assert [m.bloque_par_secure_boot(x) for x in ("tippos-amd-secureboot", "tippos", "tippos-nvidia-ancien")] == [False, actif, actif]
+assert all("set fallback=tippos-reglages" in m.recette({**c, "image": x}).splitlines() for x in ("tippos-amd", "tippos-amd-secureboot", "tippos", "tippos-nvidia-ancien"))
 # Avancement : Anaconda parle la langue de l'utilisateur, seul son journal technique reste en anglais
 with tempfile.TemporaryDirectory() as t:
     m.TRAVAIL, m.PAQUETS, octets = t, f"{t}/p.log", [1000]; m.recu = lambda: octets[0]; i = m.Installation(c, 4000); ecrire = lambda f, x: open(f"{t}/{f}", "w").write(x)

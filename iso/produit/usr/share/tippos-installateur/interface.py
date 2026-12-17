@@ -100,7 +100,7 @@ class Installateur(Gtk.ApplicationWindow):
         s.lg, s.nom_langue = lg, nom; s.c.update(locale=f"{locale}.UTF-8", disposition=disposition, variante=variante, seconde=seconde, fuseau=s.fuseau_vu or fuseau)
         vider(s.pages)
         for n in ("secure", "clavier", "internet", "disque", "compte", "resume", "cours", "fini", "erreur"): s.pages.add_named(getattr(s, f"page_{n}")(), n)
-        s.appliquer_clavier(); s.aller("secure" if moteur.secure_boot() else "clavier")
+        s.appliquer_clavier(); s.aller("secure" if moteur.bloque_par_secure_boot(s.c["image"]) else "clavier")
 
     # ─── Cadre commun ───
     def page(s, titre, sous, *corps):
