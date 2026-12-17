@@ -26,14 +26,10 @@ plasmashell >/tmp/shell.log 2>&1 & sleep 25
 photo depart; place 6; D=$(grep PLACE /tmp/kwin.log | awk '$(NF-2)>900 && $NF<120 {print $(NF-3), $(NF-2), $(NF-1), $NF}' | tail -1); set -- $D; echo "Dock : $D"
 XM=$(( ${1:-700} + 44 )); YM=$(( ${2:-1000} + ${4:-60} / 2 )); XC=${XC:-1736}
 if [ "$ETAT" = fondu ]; then
-  export QT_NO_SYNTHESIZED_BOLD=1
-  actifs() { busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects activeEffects; }
-  lent() { busctl --user call org.kde.KWin /org/kde/KWin/BlendChanges org.kde.KWin.BlendChanges start i $1; }
-  souris 1840 17 clic; sleep 2; souris 600 600 2>/dev/null; souris 1700 300; sleep 1; photo f-avant
-  lent 6000; echo "lent : $?"; sleep .2; actifs; plasma-apply-lookandfeel -a org.tippos.light >/dev/null 2>&1; for i in 1 2 3; do photo f-fige-$i; done; sleep 5; photo f-apres
-  for k in 1 2 3 4 5 6; do lent 300; plasma-apply-lookandfeel -a org.tippos.$([ $((k%2)) = 1 ] && echo dark || echo light) >/dev/null 2>&1; sleep .0$k; photo f-court-$k; sleep 2; done
-  time /usr/libexec/tippos/apparence clair; actifs; /usr/libexec/tippos/apparence sombre; actifs; photo f-script; sleep 3; photo f-fin
-  kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 0; /usr/libexec/tippos/apparence clair; actifs; sleep 2; photo f-sans-animation; exit; fi
+  ef() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects $1 s $2; }
+  serie() { for m in clair sombre clair sombre; do /usr/libexec/tippos/apparence $m >/dev/null 2>&1; for i in 1 2 3 4 5; do photo "$1-$m$((++n))-$i"; done; sleep 3; done; }
+  n=0; serie origine; ef unloadEffect glass; n=0; serie sansverre; ef loadEffect glass; ef unloadEffect blendchanges; n=0; serie sansfondu
+  grep -viE "PLACE" /tmp/kwin.log | sort | uniq -c | sort -rn | head -20; exit; fi
 tout sombre
 etat() { echo "== $1"; for k in "kdeglobals General ColorScheme" "kdeglobals Icons Theme" "plasmarc Theme name" "kdeglobals KDE LookAndFeelPackage" "kdeglobals KDE AutomaticLookAndFeel" "kdeglobals Colors:Window BackgroundNormal" "ksplashrc KSplash Theme"; do set -- $k; echo "$1/$2/$3 = $(kreadconfig6 --file $1 --group $2 --key $3)"; done; echo "gtk : $(gsettings get org.gnome.desktop.interface color-scheme 2>&1) $(gsettings get org.gnome.desktop.interface gtk-theme 2>&1)"; ls ~/.config ~/.config/kdedefaults | tr '\n' ' '; echo; }
 etat sombre; busctl --user introspect org.kde.KWin /org/kde/KWin/BlendChanges; busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects; busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects listOfEffects | tr " " "\n" | grep blend; date +%s.%N; /usr/libexec/tippos/apparence clair; echo "fin : $?"; date +%s.%N; for i in 1 2 3 4; do photo bascule-$i; date +%s.%N; done; sleep 2; etat clair

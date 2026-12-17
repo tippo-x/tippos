@@ -6,7 +6,7 @@ jobs:
   essai:
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { etat: [fondu, apres] } }
+    strategy: { fail-fast: false, matrix: { etat: [fondu] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: |
