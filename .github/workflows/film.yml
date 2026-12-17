@@ -7,14 +7,13 @@ on:
       image: { description: Image à filmer, default: "ghcr.io/tippo-x/tippos-amd:essai" }
       scenes: { description: "Scènes (début des noms, séparés par des virgules ; vide : toutes)", default: "" }
       facteur: { description: Ralenti, default: "8" }
-  push: { branches: [leger-mouvement-dock] }      # TEMPORAIRE
 permissions: { contents: read }
 concurrency: { group: "film-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   film:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
-    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", FILM_SCENES: "${{ inputs.scenes || 'notif-ferme,dock-,fen-lancer,ranger-pose' }}", FILM_FACTEUR: "${{ inputs.facteur || '8' }}", FILM_BLOCS: "fenetre" }
+    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", FILM_SCENES: "${{ inputs.scenes }}", FILM_FACTEUR: "${{ inputs.facteur || '8' }}" }
     steps:
       - run: |
           [[ $IMAGE =~ ^[a-z0-9][a-zA-Z0-9./:@_-]+$ ]] || { echo "Nom d'image invalide"; exit 1; }
@@ -23,7 +22,7 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Poser les changements de la branche sur l'image
         if: github.ref_name != github.event.repository.default_branch
-        run: sudo SURCOUCHE="Dock :" bash iso/tests/regard/surcouche.sh "$IMAGE" localhost/film:branche 5a7828e && echo IMAGE=localhost/film:branche >> "$GITHUB_ENV"
+        run: sudo bash iso/tests/regard/surcouche.sh "$IMAGE" localhost/film:branche "$(git merge-base HEAD origin/suite)" && echo IMAGE=localhost/film:branche >> "$GITHUB_ENV"
       - name: Préparer la machine virtuelle
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf python3-numpy python3-pil acpica-tools && sudo chmod 666 /dev/kvm
       - name: Écrire l'image sur un disque
