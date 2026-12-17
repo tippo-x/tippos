@@ -1,0 +1,23 @@
+#!/usr/bin/bash
+# Applis GTK : pose la feuille de style du compte, puis accorde le thème GTK 3 au mode clair ou sombre de KDE.
+# Lancé avant l'ouverture du bureau (preparer-session), puis par tippos-gtk.path quand KDE change de mode.
+C=${XDG_CONFIG_HOME:-$HOME/.config}; S=/usr/share/tippos/gtk
+for v in 3 4; do
+  d=$C/gtk-$v.0; mkdir -p "$d"
+  if [ ! -e "$d/tippos.css" ]; then                       # première fois : une feuille écrite par la personne est laissée telle quelle
+    grep -qsvE "^\s*$|@import 'colors.css';" "$d/gtk.css" || { r=$(cat "$d/gtk.css" 2>/dev/null); rm -f "$d/gtk.css"; printf "@import 'tippos.css';\n%s" "$r" > "$d/gtk.css"; }
+  fi
+  cmp -s "$S/gtk-$v.css" "$d/tippos.css" || install -m 0644 "$S/gtk-$v.css" "$d/tippos.css"
+done
+I=$C/gtk-3.0/settings.ini
+lire() { sed -n "s/^$1=//p" "$I" 2>/dev/null | head -1; }
+# Nom du thème : « Breeze » est le choix d'office de KDE, pas celui de la personne. Un autre thème choisi à la main est gardé.
+case "$(lire gtk-theme-name)" in
+  '') grep -qs '^\[Settings\]' "$I" && sed -i '0,/^\[Settings\]/s//[Settings]\ngtk-theme-name=adw-gtk3/' "$I" || printf '[Settings]\ngtk-theme-name=adw-gtk3\n' >> "$I" ;;
+  Breeze|Breeze-Dark|Adwaita|adw-gtk3-dark) sed -i 's/^gtk-theme-name=.*/gtk-theme-name=adw-gtk3/' "$I" ;;
+  adw-gtk3) ;;
+  *) exit 0 ;;
+esac
+# Le mode passe par le nom du thème, que GTK 3 relit en direct. La ligne de KDE, lue seulement à l'ouverture d'une appli, la bloquerait dans ce mode : on la retire une fois lue.
+case "$(lire gtk-application-prefer-dark-theme)" in '') exit 0 ;; false|0) t=adw-gtk3 ;; *) t=adw-gtk3-dark ;; esac
+gsettings set org.gnome.desktop.interface gtk-theme $t && sed -i '/^gtk-application-prefer-dark-theme=/d' "$I"

@@ -1,0 +1,13 @@
+module org.tippos.seance
+singleton Commun 1.0 Commun.qml
+Texte 1.0 Texte.qml
+Verre 1.0 Verre.qml
+Fond 1.0 Fond.qml
+Horloge 1.0 Horloge.qml
+Avatar 1.0 Avatar.qml
+Icone 1.0 Icone.qml
+BoutonRond 1.0 BoutonRond.qml
+Bouton 1.0 Bouton.qml
+Champ 1.0 Champ.qml
+Disposition 1.0 Disposition.qml
+Batterie 1.0 Batterie.qml

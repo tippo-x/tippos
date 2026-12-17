@@ -5,12 +5,13 @@ import QtQuick.Controls.impl
 
 ApplicationWindow {
     id: f
+    readonly property var fenetre: f
     visible: true
-    width: 700; height: 840; minimumWidth: 560; minimumHeight: 560
+    width: 760; height: 800; minimumWidth: 560; minimumHeight: 560
     title: t("Backup", "Sauvegarde", "バックアップ")
     SystemPalette { id: systeme }
-    readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
-    color: Qt.alpha(systeme.window, .72)
+    readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f", attention: systeme.window.hslLightness < .5 ? "#ffb454" : "#955400", neutre: systeme.window.hslLightness < .5 ? "#8fadff" : "#3b5be0" })
+    color: Qt.alpha(systeme.window, .80)
     font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
@@ -38,8 +39,17 @@ ApplicationWindow {
     property var entrees: []
     property string rmessage: ""
     property string rcopie: ""
+    property bool lecture: false                  // dossier en train d'être lu
+    property var vus: ({})                        // premières réponses reçues : rien ne s'affiche avant, pour ne pas annoncer « aucune sauvegarde » à tort
+    readonly property bool pret: demo !== "" || (!!vus.etat && !!vus.disques && !!vus.liste)
+    property bool lent: false
+    Timer { interval: 400; running: !f.pret; onTriggered: f.lent = true }
+    property bool toutes: false                   // toutes les sauvegardes, ou seulement les plus récentes
 
     function lire() { if (demo) return; Systeme.executer("etat", [outil, "etat"]); Systeme.executer("disques", [outil, "disques"]); Systeme.executer("liste", [outil, "liste"]); }
+    // Relu toutes les 4 secondes : une liste inchangée n'est pas redessinée, le clavier et les bulles restent en place
+    property bool rafraichir: false
+    function garder(nom, v) { if (rafraichir || JSON.stringify(f[nom]) !== JSON.stringify(v)) f[nom] = v; }
     function sauver() { message = ""; en_cours = true; pct = -1; Systeme.executer("sauvegarder", [outil, "sauvegarder"].concat(choisi !== "" ? ["--disque", choisi] : [])); suivi.start(); }
     property bool arret: false           // le disque finit ce qu'il écrivait : cela peut prendre quelques secondes
     onEn_coursChanged: arret = false
@@ -49,12 +59,19 @@ ApplicationWindow {
     function ajouter(p) { if (p.trim() !== "" && !demo) Systeme.executer("perso", [outil, "perso", "ajouter", p.trim()]); }
     function retirer(p) { if (!demo) Systeme.executer("perso", [outil, "perso", "retirer", p]); }
     function ouvrir(id) { Systeme.executer("ouvrir", [outil, "ouvrir", id]); }
-    function parcourir(id, rel) { rid = id; rchemin = rel; rmessage = ""; if (!demo) Systeme.executer("parcourir", [outil, "parcourir", id, rel]); }
+    function parcourir(id, rel) { rid = id; rchemin = rel; rmessage = ""; lecture = !demo; if (!demo) Systeme.executer("parcourir", [outil, "parcourir", id, rel]); }
     function restaurer(rel) { rmessage = "attente"; Systeme.executer("restaurer", [outil, "restaurer", rid, rel]); }
     function web(u) { Qt.openUrlExternally(u); }
     function joindre(a, b) { return a === "" ? b : a + "/" + b; }
     function parent(p) { const i = p.lastIndexOf("/"); return i < 0 ? "" : p.substring(0, i); }
-    function dateTexte(iso) { return new Date(iso).toLocaleString(Qt.locale(), Locale.ShortFormat); }
+    function jourTexte(iso) {
+        const d = new Date(iso), an = d.getFullYear() !== new Date().getFullYear();
+        const s = l === 2 ? d.toLocaleDateString(Qt.locale(), (an ? "yyyy年" : "") + "M月d日（ddd）") : l === 1 ? d.toLocaleDateString(Qt.locale(), "dddd d MMMM" + (an ? " yyyy" : ""))
+            : d.toLocaleDateString(Qt.locale("en_US"), "dddd, MMMM d" + (an ? ", yyyy" : ""));
+        return s.charAt(0).toUpperCase() + s.slice(1) + t(" at ", " à ", " ") + d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat);
+    }
+    function leJour(iso) { const s = jourTexte(iso); return "le " + s.charAt(0).toLowerCase() + s.slice(1); }
+    function format(x) { return ({ exfat: "exFAT", vfat: "FAT", ntfs: "NTFS", ntfs3: "NTFS", fuseblk: "NTFS", btrfs: "Btrfs" })[x] ?? x; }
     function taille(o) {
         if (o < 0) return "";
         if (o >= 1e12) return Number(o / 1e12 >= 10 ? Math.round(o / 1e12) : (o / 1e12).toFixed(1)).toLocaleString(Qt.locale(), "f", o / 1e12 >= 10 || o / 1e12 % 1 < .05 ? 0 : 1) + t(" TB", " To", " TB");
@@ -67,6 +84,30 @@ ApplicationWindow {
         if (j <= 0) return t("Today", "Aujourd'hui", "今日");
         if (j === 1) return t("Yesterday", "Hier", "昨日");
         return t("%1 days ago", "Il y a %1 jours", "%1日前").arg(j);
+    }
+    function dernierTexte() { const j = ilYA(dernier.jours); return t("Last backup: ", "Dernière sauvegarde : ", "前回のバックアップ：") + (l === 2 ? j : j.charAt(0).toLowerCase() + j.slice(1)); }
+    // Tout l'écran tient dans cette phrase : ce qui se passe, ou ce qui manque
+    readonly property var etat: {
+        const bon = t("Your last good backup is untouched.", "Ta dernière bonne sauvegarde n'a pas bougé.", "前回の正常なバックアップはそのままです。") + (l === 2 ? "" : " ");
+        const serre = disqueChoisi === null || disqueChoisi.libre < disqueChoisi.total * .05;
+        const m = message !== "" ? message : dernier.statut === "plein" ? (serre ? "plein" : "erreur") : dernier.statut === "erreur" ? "erreur" : "";
+        const jamais = dernier.jours === null || dernier.jours === undefined;
+        if (en_cours) return { g: "", c: pal.neutre, titre: pct >= 0 ? t("Copying… %1 %", "Copie en cours… %1 %", "コピー中… %1 %").arg(Math.round(pct)) : t("Getting ready…", "Préparation…", "準備中…"),
+            detail: t("Stop whenever you like: your last backup stays intact.", "Arrête quand tu veux : la dernière sauvegarde reste intacte.", "いつでも中断できます。前回のバックアップはそのままです。") };
+        if (m === "ok") return { g: "coche", c: pal.ok, titre: t("Everything is saved", "Tout est sauvegardé", "すべて保存されています"), detail: t("Done just now.", "C'est fait, à l'instant.", "たった今、完了しました。") };
+        if (m === "reserves") return { g: "alerte", c: pal.attention, titre: t("Saved, except %1 files", "Sauvegardé, sauf %1 fichiers", "%1 個を除いて保存しました").arg(nbReserves),
+            detail: t("They could not be read or copied. Everything else is saved.", "Ils n'ont pas pu être lus ou copiés. Tout le reste est sauvegardé.", "読み取りまたはコピーできませんでした。それ以外はすべて保存されています。") };
+        if (m === "plein") return { g: "alerte", c: pal.alerte, titre: t("The disk is full", "Le disque est plein", "ディスクがいっぱいです"),
+            detail: bon + t("Free some space or use a bigger disk.", "Libère de la place ou prends un disque plus grand.", "空きを作るか、大きなディスクを使ってください。") };
+        if (m === "debranche") return { g: "alerte", c: pal.alerte, titre: t("The disk is unplugged", "Le disque est débranché", "ディスクが外されています"),
+            detail: t("Plug it back in: the backup picks up where it stopped. ", "Rebranche-le : la sauvegarde reprendra où elle s'était arrêtée. ", "もう一度接続すると、中断したところから再開します。") + bon };
+        if (m === "arretee") return { g: "horloge", c: pal.attention, titre: t("Backup stopped", "Sauvegarde arrêtée", "バックアップを中断しました"), detail: bon + t("The next one picks up from here.", "La prochaine reprendra d'ici.", "次回はここから再開します。") };
+        if (m === "occupe") return { g: "horloge", c: pal.neutre, titre: t("A backup is already running", "Une sauvegarde est déjà en cours", "すでにバックアップを実行中です"), detail: t("Try again in a moment.", "Réessaie dans un instant.", "しばらくしてからもう一度お試しください。") };
+        if (m === "erreur") return { g: "alerte", c: pal.alerte, titre: t("The backup didn't work", "La sauvegarde n'a pas marché", "バックアップできませんでした"), detail: bon + t("Try again in a moment.", "Réessaie dans un instant.", "しばらくしてからもう一度お試しください。") };
+        if (jamais) return { g: "disque", c: pal.neutre, titre: t("No backup yet", "Pas encore de sauvegarde", "まだバックアップがありません"),
+            detail: choisi === "" ? t("Plug in an external disk to start.", "Branche un disque externe pour commencer.", "外付けディスクを接続して始めましょう。") : t("Your disk is ready. The first backup takes the longest.", "Ton disque est prêt. La première est la plus longue.", "ディスクの準備ができました。最初の1回がいちばん時間がかかります。") };
+        if (ancienne) return { g: "alerte", c: pal.attention, titre: t("It has been a while", "Ça fait un moment", "しばらく経ちました"), detail: dernierTexte() + t(". ", ". ", "。") + (choisi === "" ? t("Plug in your backup disk.", "Branche ton disque de sauvegarde.", "バックアップ用ディスクを接続してください。") : "") };
+        return { g: "coche", c: pal.ok, titre: t("All is well", "Tout va bien", "問題ありません"), detail: dernierTexte() + (dernier.reserves > 0 ? t(", except %1 files", ", sauf %1 fichiers", "（%1 個を除く）").arg(dernier.reserves) : "") + (choisi === "" ? t(" · disk not plugged in", " · disque non branché", "・ディスク未接続") : "") };
     }
     readonly property var disqueChoisi: { for (const d of disques) if (d.montage === choisi) return d; return null; }
     readonly property bool ancienne: dernier.jours !== null && dernier.jours !== undefined && dernier.jours >= 14
@@ -90,11 +131,12 @@ ApplicationWindow {
                        { id: "2026-12-15_090000", date: "2026-12-15T09:00:00", octets: 83e9, fichiers: 211800, reserves: 0, ouvrable: false },
                        { id: "2026-12-09_090000", date: "2026-12-09T09:00:00", octets: 80e9, fichiers: 208000, reserves: 0, ouvrable: false },
                        { id: "2026-11-30_090000", date: "2026-11-30T09:00:00", octets: 76e9, fichiers: 199000, reserves: 0, ouvrable: false }];
+        toutes = false;
         if (c === "aucun") { disques = []; choisi = ""; dernier = { jours: 3, statut: "ok", reserves: 0 }; }
         else if (c === "premiere") { dernier = { jours: null, statut: "", reserves: 0 }; sauvegardes = []; mode = ""; disques = [un, deux]; }
         else if (c === "progression") { en_cours = true; pct = 42; }
         else if (c === "ancienne") { disques = []; choisi = ""; dernier = { jours: 21, statut: "ok", reserves: 0 }; }
-        else if (c === "plein") { message = "plein"; dernier = { jours: 2, statut: "plein", reserves: 0 }; }
+        else if (c === "plein") { message = "plein"; disques = [Object.assign({}, un, { libre: 1.2e9 }), deux, trois]; dernier = { jours: 2, statut: "plein", reserves: 0 }; }
         else if (c === "debranche") { message = "debranche"; disques = [deux]; choisi = ""; }
         else if (c === "reserves") { message = "reserves"; nbReserves = 3; dernier = { jours: 0, statut: "ok", reserves: 3 }; }
         else if (c === "restaurer") {
@@ -107,14 +149,15 @@ ApplicationWindow {
         target: Systeme
         function onFini(id, code, sortie) {
             if (id === "monter") { f.lire(); return; }
+            Qt.callLater(() => { if (!f.pret && !f.vus[id]) { const x = Object.assign({}, f.vus); x[id] = true; f.vus = x; } });
             if (id === "etat") {
-                try { const e = JSON.parse(sortie); f.dernier = e.dernier; f.auto = e.auto; f.groupes = e.groupes; f.perso = e.perso; f.mode = e.disque ? e.disque.mode : "";
+                try { const e = JSON.parse(sortie); f.garder("dernier", e.dernier); f.auto = e.auto; f.garder("groupes", e.groupes); f.garder("perso", e.perso); f.rafraichir = false; f.mode = e.disque ? e.disque.mode : "";
                     if (e.disque && f.choisi === "") f.choisi = e.disque.montage; } catch (x) {}
             } else if (id === "disques") {
-                try { f.disques = JSON.parse(sortie); let ok = false; for (const d of f.disques) if (d.montage === f.choisi) ok = true;
+                try { f.garder("disques", JSON.parse(sortie)); let ok = false; for (const d of f.disques) if (d.montage === f.choisi) ok = true;
                     if (!ok) f.choisi = ""; if (f.choisi === "") { for (const d of f.disques) if (d.utilisable) { f.choisi = d.montage; break; } } } catch (x) {}
             } else if (id === "liste") {
-                try { f.sauvegardes = JSON.parse(sortie).reverse(); } catch (x) {}
+                try { f.garder("sauvegardes", JSON.parse(sortie).reverse()); } catch (x) {}
             } else if (id === "avancement") {
                 try { const a = JSON.parse(sortie); f.pct = a.pct; } catch (x) {}
             } else if (id === "sauvegarder") {
@@ -124,9 +167,11 @@ ApplicationWindow {
                 f.message = code === 0 ? (f.nbReserves > 0 ? "reserves" : "ok") : code === 3 ? "debranche" : code === 4 ? "plein" : code === 5 ? "arretee" : code === 6 ? "occupe" : "erreur";
                 f.lire();
             } else if (id === "reglage" || id === "perso") {
+                f.rafraichir = true;
                 f.lire();
             } else if (id === "parcourir") {
                 try { f.entrees = JSON.parse(sortie); } catch (x) { f.entrees = []; }
+                f.lecture = false;
             } else if (id === "restaurer") {
                 try { const r = JSON.parse(sortie); if (r.chemin) { f.rmessage = "ok"; f.rcopie = r.chemin.substring(r.chemin.lastIndexOf("/") + 1); f.rdossier = r.chemin.substring(0, r.chemin.lastIndexOf("/")); } else f.rmessage = "erreur"; } catch (x) { f.rmessage = "erreur"; }
             }
@@ -134,21 +179,6 @@ ApplicationWindow {
     }
     property string rdossier: ""
 
-    component Etiquette: Text { color: Qt.alpha(f.pal.texte, .62); font.pixelSize: 12; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: .6 }
-    component Doux: Text { color: Qt.alpha(f.pal.texte, .72); wrapMode: Text.Wrap; Layout.fillWidth: true }
-    component Barre: Item {
-        property bool indeterminate: false
-        property real value: 0
-        implicitHeight: 6
-        clip: true
-        Rectangle { anchors.fill: parent; radius: 3; color: Qt.alpha(f.pal.texte, .12) }
-        property real va: 0
-        SequentialAnimation on va { running: parent.indeterminate; loops: Animation.Infinite
-            NumberAnimation { from: 0; to: 1; duration: 1100 } NumberAnimation { to: 0; duration: 1100 } }
-        Rectangle { radius: 3; color: f.pal.accent; height: parent.height
-            width: parent.indeterminate ? parent.width * .3 : parent.width * parent.value
-            x: parent.indeterminate ? parent.va * parent.width * .7 : 0 }
-    }
     function libelleGroupe(id) {
         return id === "caches" ? t("App caches", "Caches des applis", "アプリのキャッシュ")
              : id === "corbeille" ? t("Trash", "Corbeille", "ごみ箱")
@@ -162,181 +192,114 @@ ApplicationWindow {
              : t("Big and easy to download again.", "Gros, et faciles à retélécharger.", "サイズが大きく、再ダウンロードできます。");
     }
 
-    ScrollView {
-        anchors.fill: parent; contentWidth: availableWidth; clip: true
-        ColumnLayout {
-            width: f.width - 64; x: 32; spacing: 14
-            Item { Layout.preferredHeight: 18 }
-            RowLayout { spacing: 14; Layout.fillWidth: true
-                IconImage { name: "tippos-sauvegarde"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
-                Text { text: f.title; color: f.pal.texte; font.pixelSize: 28; font.weight: Font.Bold; Layout.fillWidth: true }
-            }
-            Doux { text: f.t("Plug in an external disk and click once. You can then get back any file as it was. Nothing on the disk is erased or formatted.",
-                "Branche un disque externe et clique une fois. Tu pourras ensuite retrouver n'importe quel fichier d'avant. Rien n'est effacé ni formaté sur le disque.",
-                "外付けディスクを接続して1回クリックするだけ。以前のファイルをいつでも取り戻せます。ディスクの中身が消えたり初期化されたりすることはありません。") }
+    function dessinGroupe(id) { return id === "caches" ? "memoire" : id === "corbeille" ? "corbeille" : id === "jeux" ? "manette" : "puce"; }
 
-            // ---- disque ----
-            Etiquette { text: f.t("Backup disk", "Disque de sauvegarde", "バックアップ用ディスク") }
-            Carte { pal: f.pal; Layout.fillWidth: true; implicitHeight: dk.implicitHeight + 36
-                ColumnLayout { id: dk; anchors { fill: parent; margins: 18 } spacing: 10
-                    Doux { visible: f.disques.length === 0
-                        text: f.message === "debranche" ? f.t("The disk was unplugged. Plug it back in and the backup will pick up where it stopped.", "Le disque a été débranché. Rebranche-le : la sauvegarde reprendra où elle s'était arrêtée.", "ディスクが外されました。もう一度接続すると、中断したところから再開します。")
-                            : f.t("No external disk found. Plug in a hard drive or a USB stick (only external disks are shown, never the one your system runs on).", "Aucun disque externe trouvé. Branche un disque dur ou une clé USB (seuls les disques externes sont proposés, jamais celui du système).", "外付けディスクが見つかりません。ハードディスクや USB メモリーを接続してください（システムのディスクは表示されません）。") }
-                    Repeater { model: f.disques
-                        delegate: Rectangle { id: ligne
-                            required property var modelData
-                            readonly property bool sel: f.choisi === modelData.montage
-                            Layout.fillWidth: true; implicitHeight: lc.implicitHeight + 24; radius: 14
-                            color: sel ? Qt.alpha(f.pal.accent, .14) : Qt.alpha(f.pal.texte, .05)
-                            border { width: sel ? 2 : 1; color: sel ? f.pal.accent : Qt.alpha(f.pal.texte, .10) }
-                            opacity: modelData.utilisable ? 1 : .6
-                            MouseArea { anchors.fill: parent; enabled: ligne.modelData.utilisable && !f.en_cours; onClicked: f.choisi = ligne.modelData.montage }
-                            ColumnLayout { id: lc; anchors { fill: parent; margins: 12 } spacing: 2
-                                Text { text: ligne.modelData.nom; color: f.pal.texte; font.pixelSize: 16; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
-                                Text { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 13
-                                    color: ligne.modelData.utilisable ? Qt.alpha(f.pal.texte, .72) : f.pal.alerte
-                                    text: ligne.modelData.raison === "plein" ? f.t("Almost full (%1 free).", "Presque plein (%1 libres).", "ほぼいっぱいです（空き %1）。").arg(f.taille(ligne.modelData.libre))
-                                        : ligne.modelData.raison === "lecture-seule" ? f.t("Read-only: nothing can be saved here.", "En lecture seule : on ne peut rien y enregistrer.", "読み取り専用のため、保存できません。")
-                                        : f.t("%1 free of %2 · %3", "%1 libres sur %2 · %3", "空き %1 / %2 · %3").arg(f.taille(ligne.modelData.libre)).arg(f.taille(ligne.modelData.total)).arg(ligne.modelData.format) }
-                            }
-                        }
-                    }
-                    Doux { visible: f.mode === "versions" && f.disqueChoisi !== null; font.pixelSize: 13
-                        text: f.t("This disk format (exFAT or FAT) cannot share files between dates. It keeps the latest copy, plus the older versions of files you changed or deleted.", "Ce format de disque (exFAT ou FAT) ne peut pas partager les fichiers entre les dates. Il garde la dernière copie, et à part les anciennes versions des fichiers que tu as changés ou supprimés.", "このディスクの形式（exFAT または FAT）では、日付ごとにファイルを共有できません。最新のコピーと、変更・削除したファイルの古い版を保存します。") }
+    Defilement {
+        anchors.fill: parent; pal: f.pal; visible: f.rid === ""
+        EnTete { width: parent.width; pal: f.pal; icone: "tippos-sauvegarde"; titre: f.title; phrase: f.t("Get back any file as it was.", "Retrouve n'importe quel fichier d'avant.", "以前のファイルをいつでも取り戻せます。") }
+        Attente { pal: f.pal; taille: 28; visible: f.lent && !f.pret; anchors.horizontalCenter: parent.horizontalCenter }
+        Column { width: parent.width; spacing: 10; opacity: f.pret ? 1 : 0; enabled: f.pret
+            Behavior on opacity { NumberAnimation { duration: 180 } }
+            Item { width: 1; height: 2 }
+
+            Groupe { pal: f.pal; width: parent.width
+                Etat { pal: f.pal; glyphe: f.etat.g; teinte: f.etat.c; titre: f.etat.titre; detail: f.etat.detail; attente: f.en_cours; pct: f.pct
+                    Bouton { pal: f.pal; visible: !f.en_cours; principal: true; enabled: f.choisi !== ""; text: f.t("Back up now", "Sauvegarder", "今すぐバックアップ"); onClicked: f.sauver() }
+                    Bouton { pal: f.pal; visible: f.en_cours; enabled: !f.arret; text: f.arret ? f.t("Stopping…", "Arrêt…", "中断しています…") : f.t("Stop", "Arrêter", "中断"); onClicked: f.arreter() }
                 }
+                Ligne { id: lauto; pal: f.pal; titre: f.t("Automatic backup", "Sauvegarde automatique", "自動バックアップ"); detail: f.t("Once a day, when the disk is plugged in", "Une fois par jour, quand le disque est branché", "ディスクを接続したとき、1日1回")
+                    info: f.t("It runs quietly in the background. You only get a message if something goes wrong, or if your last backup is more than 14 days old.", "Elle travaille discrètement en arrière-plan. Tu n'as un message que si quelque chose ne va pas, ou si ta dernière sauvegarde a plus de 14 jours.", "バックグラウンドで静かに実行されます。問題が起きたときや、前回のバックアップから14日以上経ったときだけお知らせします。")
+                    Interrupteur { pal: f.pal; checked: f.auto; onToggled: f.regler(checked); Accessible.name: lauto.titre } }
             }
 
-            // ---- sauvegarder ----
-            Etiquette { text: f.t("Back up", "Sauvegarder", "バックアップ") }
-            Carte { pal: f.pal; Layout.fillWidth: true; implicitHeight: sv.implicitHeight + 36
-                border.color: f.ancienne && !f.en_cours ? f.pal.alerte : Qt.alpha(f.pal.texte, .10)
-                ColumnLayout { id: sv; anchors { fill: parent; margins: 18 } spacing: 10
-                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 16; font.weight: Font.DemiBold; color: f.ancienne ? f.pal.alerte : f.pal.texte
-                        text: f.t("Last backup: ", "Dernière sauvegarde : ", "前回のバックアップ：") + f.ilYA(f.dernier.jours) }
-                    Doux { visible: f.ancienne && !f.en_cours; text: f.t("It has been a while. Plug in your backup disk.", "Ça fait un moment. Branche ton disque de sauvegarde.", "しばらく経ちました。バックアップ用ディスクを接続してください。") }
-                    Text { Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold; visible: !f.en_cours && f.message !== ""
-                        color: f.message === "ok" || f.message === "arretee" ? f.pal.ok : f.pal.alerte
-                        text: f.message === "ok" ? f.t("Done. All your files are saved.", "C'est fait. Tous tes fichiers sont sauvegardés.", "完了しました。すべてのファイルを保存しました。")
-                            : f.message === "reserves" ? f.t("Done, except %1 files that could not be read or copied. Everything else is saved.", "C'est fait, sauf %1 fichiers qui n'ont pas pu être lus ou copiés. Tout le reste est sauvegardé.", "完了しました。ただし %1 個のファイルは読み取りまたはコピーできませんでした。それ以外はすべて保存されています。").arg(f.nbReserves)
-                            : f.message === "plein" ? f.t("The disk is full. Your last good backup is untouched. Free some space or use a bigger disk.", "Le disque est plein. Ta dernière bonne sauvegarde n'a pas bougé. Libère de la place ou prends un disque plus grand.", "ディスクがいっぱいです。前回の正常なバックアップはそのままです。空きを作るか、大きなディスクを使ってください。")
-                            : f.message === "debranche" ? f.t("The disk is not there. Plug it in and try again. Your last good backup is untouched.", "Le disque n'est pas là. Branche-le et réessaie. Ta dernière bonne sauvegarde n'a pas bougé.", "ディスクが見つかりません。接続してもう一度お試しください。前回の正常なバックアップはそのままです。")
-                            : f.message === "arretee" ? f.t("Stopped. Your last good backup is untouched, and the next one picks up from here.", "Arrêtée. Ta dernière bonne sauvegarde n'a pas bougé, et la prochaine reprendra d'ici.", "中断しました。前回の正常なバックアップはそのままで、次回はここから再開します。")
-                            : f.message === "occupe" ? f.t("A backup is already running.", "Une sauvegarde est déjà en cours.", "すでにバックアップを実行中です。")
-                            : f.t("That didn't work. Your last good backup is untouched. Try again in a moment.", "Ça n'a pas marché. Ta dernière bonne sauvegarde n'a pas bougé. Réessaie dans un instant.", "うまくいきませんでした。前回の正常なバックアップはそのままです。しばらくしてからもう一度お試しください。") }
-                    ColumnLayout { visible: f.en_cours; Layout.fillWidth: true; spacing: 8
-                        Text { Layout.fillWidth: true; color: f.pal.texte; font.weight: Font.DemiBold
-                            text: f.pct >= 0 ? f.t("Copying… %1 %", "Copie en cours… %1 %", "コピー中… %1 %").arg(Math.round(f.pct)) : f.t("Getting ready…", "Préparation…", "準備中…") }
-                        Barre { Layout.fillWidth: true; indeterminate: f.pct < 0; value: Math.max(0, f.pct) / 100 }
-                        Doux { font.pixelSize: 13; text: f.t("You can stop at any time. Your last complete backup is never touched.", "Tu peux arrêter à tout moment. Ta dernière sauvegarde complète n'est jamais touchée.", "いつでも中断できます。前回の完全なバックアップには一切手を加えません。") }
-                    }
-                    RowLayout { spacing: 10
-                        Bouton { pal: f.pal; principal: true; enabled: f.choisi !== "" && !f.en_cours
-                            text: f.en_cours ? f.t("Backing up…", "Sauvegarde en cours…", "バックアップ中…") : f.t("Back up now", "Sauvegarder maintenant", "今すぐバックアップ"); onClicked: f.sauver() }
-                        Bouton { pal: f.pal; visible: f.en_cours; enabled: !f.arret; text: f.arret ? f.t("Stopping…", "Arrêt en cours…", "中断しています…") : f.t("Stop", "Arrêter", "中断"); onClicked: f.arreter() }
-                    }
-                    RowLayout { Layout.fillWidth: true; spacing: 12
-                        Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: f.pal.texte; font.weight: Font.DemiBold
-                            text: f.t("Back up by itself, once a day, when the disk is plugged in", "Sauvegarder toute seule, une fois par jour, quand le disque est branché", "ディスクを接続したとき、1日1回自動でバックアップ") }
-                        Interrupteur { pal: f.pal; checked: f.auto; onToggled: f.regler(checked) }
-                    }
-                    Doux { font.pixelSize: 13; text: f.t("It runs quietly in the background. You only get a message if something goes wrong, or if your last backup is more than 14 days old.", "Elle travaille discrètement en arrière-plan. Tu n'as un message que si quelque chose ne va pas, ou si ta dernière sauvegarde a plus de 14 jours.", "バックグラウンドで静かに実行されます。問題が起きたときや、前回のバックアップから14日以上経ったときだけお知らせします。") }
-                }
-            }
-
-            // ---- retrouver ----
-            Etiquette { text: f.t("Find your files", "Retrouver tes fichiers", "ファイルを探す") }
-            Carte { pal: f.pal; Layout.fillWidth: true; implicitHeight: re.implicitHeight + 36
-                ColumnLayout { id: re; anchors { fill: parent; margins: 18 } spacing: 8
-                    // liste des dates
-                    Doux { visible: f.rid === "" && f.sauvegardes.length === 0; text: f.t("No backup yet. The first one takes the longest.", "Pas encore de sauvegarde. La première est la plus longue.", "まだバックアップがありません。最初の1回がいちばん時間がかかります。") }
-                    Repeater { model: f.rid === "" ? f.sauvegardes : []
-                        delegate: RowLayout { id: sl
-                            required property var modelData
-                            Layout.fillWidth: true; spacing: 10
-                            ColumnLayout { Layout.fillWidth: true; spacing: 0
-                                Text { text: f.dateTexte(sl.modelData.date); color: f.pal.texte; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
-                                Text { visible: sl.modelData.octets >= 0; color: Qt.alpha(f.pal.texte, .62); font.pixelSize: 12
-                                    text: f.taille(sl.modelData.octets) + (sl.modelData.reserves > 0 ? " · " + f.t("%1 files not copied", "%1 fichiers non copiés", "%1 個は未コピー").arg(sl.modelData.reserves) : "") }
-                            }
-                            Bouton { pal: f.pal; visible: sl.modelData.ouvrable; text: f.t("Open", "Ouvrir", "開く"); onClicked: f.ouvrir(sl.modelData.id) }
-                            Bouton { pal: f.pal; text: f.t("Restore…", "Restaurer…", "復元…"); onClicked: { f.rdate = sl.modelData.date; f.parcourir(sl.modelData.id, ""); } }
-                        }
-                    }
-                    Doux { visible: f.rid === "" && f.sauvegardes.length > 0; font.pixelSize: 13
-                        text: f.t("“Open” shows that day in Files, read only. “Restore…” brings back a file or a folder: it is copied next to the original with the date in its name, and nothing is ever replaced.", "« Ouvrir » montre ce jour-là dans Fichiers, en lecture seule. « Restaurer… » te rend un fichier ou un dossier : il est copié à côté de l'original avec la date dans son nom, et rien n'est jamais remplacé.", "「開く」でその日の状態を「ファイル」で読み取り専用で表示します。「復元…」はファイルやフォルダーを取り戻します。元のファイルの横に日付付きの名前でコピーされ、上書きされることはありません。") }
-
-                    // parcourir une sauvegarde pour restaurer
-                    RowLayout { visible: f.rid !== ""; Layout.fillWidth: true; spacing: 10
-                        Bouton { pal: f.pal; text: f.rchemin === "" ? f.t("Back", "Retour", "戻る") : f.t("Up", "Dossier parent", "上の階層"); onClicked: { if (f.rchemin === "") { f.rid = ""; f.rmessage = ""; } else f.parcourir(f.rid, f.parent(f.rchemin)); } }
-                        Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: f.pal.texte; font.weight: Font.DemiBold
-                            text: f.dateTexte(f.rdate) + "  ›  " + f.t("Home", "Dossier personnel", "ホーム") + (f.rchemin !== "" ? " / " + f.rchemin.split("/").join(" / ") : "") }
-                    }
-                    Text { visible: f.rid !== "" && f.rmessage === "ok"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: f.pal.ok; font.weight: Font.DemiBold
-                        text: f.t("Restored next to the original as “%1”.", "Restauré à côté de l'original sous le nom « %1 ».", "元の場所の横に「%1」として復元しました。").arg(f.rcopie) }
-                    Bouton { pal: f.pal; visible: f.rid !== "" && f.rmessage === "ok" && f.rdossier !== ""; text: f.t("Show it", "Voir le fichier", "表示する"); onClicked: Systeme.detacher(["xdg-open", f.rdossier]) }
-                    Text { visible: f.rid !== "" && f.rmessage === "erreur"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: f.pal.alerte; font.weight: Font.DemiBold
-                        text: f.t("That didn't work. Nothing was changed.", "Ça n'a pas marché. Rien n'a été modifié.", "うまくいきませんでした。何も変更されていません。") }
-                    Doux { visible: f.rid !== "" && f.entrees.length === 0; text: f.t("This folder is empty.", "Ce dossier est vide.", "このフォルダーは空です。") }
-                    Repeater { model: f.rid !== "" ? f.entrees : []
-                        delegate: RowLayout { id: el
-                            required property var modelData
-                            Layout.fillWidth: true; spacing: 10
-                            Text { text: el.modelData.type === "dossier" ? "▸" : "·"; color: Qt.alpha(f.pal.texte, .62); Layout.preferredWidth: 14 }
-                            Text { text: el.modelData.nom; color: f.pal.texte; Layout.fillWidth: true; elide: Text.ElideMiddle
-                                font.weight: el.modelData.type === "dossier" ? Font.DemiBold : Font.Normal
-                                MouseArea { anchors.fill: parent; enabled: el.modelData.type === "dossier"; cursorShape: Qt.PointingHandCursor; onClicked: f.parcourir(f.rid, f.joindre(f.rchemin, el.modelData.nom)) } }
-                            Text { visible: el.modelData.type === "fichier"; text: f.taille(el.modelData.taille); color: Qt.alpha(f.pal.texte, .62); font.pixelSize: 12 }
-                            Bouton { pal: f.pal; text: f.t("Restore", "Restaurer", "復元"); onClicked: f.restaurer(f.joindre(f.rchemin, el.modelData.nom)) }
-                        }
+            Intertitre { pal: f.pal; text: f.t("Backup disk", "Disque de sauvegarde", "バックアップ用ディスク") }
+            Groupe { pal: f.pal; width: parent.width
+                Ligne { pal: f.pal; visible: f.disques.length === 0; glyphe: "usb"; teinte: "nuit"; titre: f.t("No disk plugged in", "Aucun disque branché", "ディスクが接続されていません")
+                    detail: f.t("Plug in a hard drive or a USB stick.", "Branche un disque dur ou une clé USB.", "ハードディスクか USB メモリーを接続してください。")
+                    info: f.t("Only external disks are shown, never the one your system runs on.", "Seuls les disques externes sont proposés, jamais celui du système.", "外付けディスクだけが表示されます。システムのディスクは表示されません。") }
+                Repeater { model: f.disques
+                    Ligne { id: ld
+                        required property var modelData
+                        readonly property bool sel: f.choisi === modelData.montage
+                        readonly property bool serre: modelData.raison === "plein" || modelData.libre < modelData.total * .05
+                        pal: f.pal; glyphe: "disque"; teinte: modelData.utilisable ? "orange" : "gris"; titre: modelData.nom; valeur: f.format(modelData.format)
+                        cliquable: modelData.utilisable && !f.en_cours; onClic: f.choisi = modelData.montage
+                        Accessible.role: Accessible.RadioButton; Accessible.checkable: true; Accessible.checked: sel
+                        couleurDetail: modelData.utilisable && !serre ? Qt.alpha(f.pal.texte, .62) : f.pal.alerte
+                        detail: modelData.raison === "plein" ? f.t("Full: only %1 left", "Plein : il ne reste que %1", "いっぱいです（残り %1）").arg(f.taille(modelData.libre))
+                            : modelData.raison === "lecture-seule" ? f.t("Read-only: nothing can be saved here", "En lecture seule : on ne peut rien y enregistrer", "読み取り専用のため、保存できません")
+                            : serre ? f.t("Almost full: only %1 left", "Presque plein : il ne reste que %1", "ほぼいっぱいです（残り %1）").arg(f.taille(modelData.libre))
+                            : f.t("%1 free of %2", "%1 libres sur %2", "空き %1 / %2").arg(f.taille(modelData.libre)).arg(f.taille(modelData.total))
+                        Rectangle { width: 24; height: 24; radius: 12; opacity: ld.modelData.utilisable ? 1 : 0; color: "transparent"; border { width: ld.sel ? 0 : 2; color: Qt.alpha(f.pal.texte, .34) }
+                            gradient: ld.sel ? bleu : null
+                            Gradient { id: bleu; GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } }
+                            IconImage { anchors.centerIn: parent; visible: ld.sel; width: 15; height: 15; source: "glyphes/coche.svg"; sourceSize: Qt.size(30, 30) } }
                     }
                 }
             }
+            Note { text: f.mode === "versions" && f.disqueChoisi !== null
+                ? f.t("Nothing on the disk is erased. In exFAT or FAT, it keeps the latest copy, plus the older versions of files you changed or deleted.", "Rien n'est effacé sur le disque. En exFAT ou FAT, il garde la dernière copie, et à part les anciennes versions des fichiers changés ou supprimés.", "ディスクの中身は消えません。exFAT や FAT では、最新のコピーと、変更・削除したファイルの古い版を保存します。")
+                : f.t("Nothing on the disk is erased or formatted.", "Rien n'est effacé ni formaté sur le disque.", "ディスクの中身が消えたり、初期化されたりすることはありません。") }
 
-            // ---- exclusions ----
-            Etiquette { text: f.t("Not copied", "Ce qui n'est pas copié", "コピーしないもの") }
-            Carte { pal: f.pal; Layout.fillWidth: true; implicitHeight: ex.implicitHeight + 36
-                ColumnLayout { id: ex; anchors { fill: parent; margins: 18 } spacing: 10
-                    Doux { text: f.t("To save room and time, these are left out. Switch on what you do not want copied.", "Pour gagner de la place et du temps, on laisse ça de côté. Active ce que tu ne veux pas copier.", "容量と時間を節約するため、次のものはコピーしません。コピーしたくないものをオンにしてください。") }
-                    Repeater { model: f.groupes
-                        delegate: RowLayout { id: gl
-                            required property var modelData
-                            Layout.fillWidth: true; spacing: 12
-                            ColumnLayout { Layout.fillWidth: true; spacing: 0
-                                Text { text: f.libelleGroupe(gl.modelData.id); color: f.pal.texte; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                Text { text: f.detailGroupe(gl.modelData.id); color: Qt.alpha(f.pal.texte, .62); font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                            }
-                            Interrupteur { pal: f.pal; checked: gl.modelData.actif; onToggled: f.groupe(gl.modelData.id, checked) }
-                        }
+            Intertitre { pal: f.pal; text: f.t("Find your files", "Retrouver tes fichiers", "ファイルを探す") }
+            Groupe { pal: f.pal; width: parent.width
+                Ligne { pal: f.pal; visible: f.sauvegardes.length === 0; glyphe: "horloge"; teinte: "nuit"; titre: f.t("Nothing to find yet", "Rien à retrouver pour l'instant", "まだ何もありません"); detail: f.t("Your backups will appear here, day by day.", "Tes sauvegardes apparaîtront ici, jour par jour.", "バックアップが日付ごとに表示されます。") }
+                Repeater { model: f.toutes || f.sauvegardes.length <= 5 ? f.sauvegardes : f.sauvegardes.slice(0, 4)
+                    Ligne { id: ls
+                        required property var modelData
+                        pal: f.pal; titre: f.jourTexte(modelData.date)
+                        detail: [modelData.octets >= 0 ? f.taille(modelData.octets) : "", modelData.reserves > 0 ? f.t("%1 files not copied", "%1 fichiers non copiés", "%1 個は未コピー").arg(modelData.reserves) : ""].filter(x => x).join(" · ")
+                        Bouton { pal: f.pal; visible: ls.modelData.ouvrable; text: f.t("Open", "Ouvrir", "開く"); Accessible.name: text + " " + ls.titre; onClicked: f.ouvrir(ls.modelData.id)
+                            ToolTip.visible: hovered; ToolTip.delay: 600; ToolTip.text: f.t("Shows that day in Files, read only", "Montre ce jour-là dans Fichiers, en lecture seule", "その日の状態を「ファイル」で表示します（読み取り専用）") }
+                        Bouton { pal: f.pal; text: f.t("Restore…", "Restaurer…", "復元…"); Accessible.name: text + " " + ls.titre; onClicked: { page.avant = this; f.rdate = ls.modelData.date; f.entrees = []; f.parcourir(ls.modelData.id, ""); } }
                     }
-                    Text { text: f.t("Other folders you leave out", "Autres dossiers que tu laisses de côté", "ほかにコピーしないフォルダー"); color: f.pal.texte; font.weight: Font.DemiBold; Layout.fillWidth: true; Layout.topMargin: 6; wrapMode: Text.Wrap }
-                    Repeater { model: f.perso
-                        delegate: RowLayout { id: pl
-                            required property var modelData
-                            Layout.fillWidth: true; spacing: 10
-                            Text { text: pl.modelData; color: f.pal.texte; Layout.fillWidth: true; elide: Text.ElideMiddle }
-                            Bouton { pal: f.pal; text: f.t("Remove", "Retirer", "削除"); onClicked: f.retirer(pl.modelData) }
-                        }
-                    }
-                    RowLayout { Layout.fillWidth: true; spacing: 10
-                        TextField { id: champ; Layout.fillWidth: true; implicitHeight: 42; color: f.pal.texte; selectByMouse: true; leftPadding: 16; rightPadding: 16
-                            placeholderText: f.t("Folder name, for example Videos/Holidays", "Nom du dossier, par exemple Vidéos/Vacances", "フォルダー名（例：ビデオ/休暇）"); placeholderTextColor: Qt.alpha(f.pal.texte, .45)
-                            background: Rectangle { radius: 21; color: Qt.alpha(f.pal.texte, .07); border { width: champ.activeFocus ? 2 : 1; color: champ.activeFocus ? Qt.alpha(f.pal.accent, .8) : Qt.alpha(f.pal.texte, .12) } }
-                            onAccepted: { f.ajouter(text); text = ""; } }
-                        Bouton { pal: f.pal; text: f.t("Add", "Ajouter", "追加"); onClicked: { f.ajouter(champ.text); champ.text = ""; } }
+                }
+                Ligne { pal: f.pal; visible: !f.toutes && f.sauvegardes.length > 5; cliquable: true; titre: f.t("Show all backups", "Voir toutes les sauvegardes", "すべてのバックアップを表示"); valeur: f.sauvegardes.length; onClic: f.toutes = true }
+            }
+            Note { visible: f.sauvegardes.length > 0; text: f.t("A restored file is put next to the original, with the date in its name. Nothing is ever replaced.", "Un fichier restauré se pose à côté de l'original, avec la date dans son nom. Rien n'est jamais remplacé.", "復元したファイルは、日付付きの名前で元のファイルの横に置かれます。上書きされることはありません。") }
+
+            Intertitre { pal: f.pal; text: f.t("Not copied", "Ce qui n'est pas copié", "コピーしないもの") }
+            Groupe { pal: f.pal; width: parent.width
+                Repeater { model: f.groupes
+                    Ligne { id: lg
+                        required property var modelData
+                        pal: f.pal; glyphe: f.dessinGroupe(modelData.id); teinte: ({ caches: "lagon", corbeille: "gris", jeux: "violet" })[modelData.id] ?? "nuit"
+                        titre: f.libelleGroupe(modelData.id); detail: f.detailGroupe(modelData.id)
+                        info: f.t("On: it is not copied, to save room and time.", "Activé : ce n'est pas copié, pour gagner de la place et du temps.", "オン：容量と時間を節約するため、コピーしません。")
+                        Interrupteur { pal: f.pal; checked: lg.modelData.actif; onToggled: f.groupe(lg.modelData.id, checked); Accessible.name: f.t("Do not copy: ", "Ne pas copier : ", "コピーしない：") + lg.titre }
                     }
                 }
             }
-
-            // ---- à savoir ----
-            Etiquette { text: f.t("Good to know", "À savoir", "知っておくこと") }
-            Carte { pal: f.pal; Layout.fillWidth: true; implicitHeight: sa.implicitHeight + 36
-                ColumnLayout { id: sa; anchors { fill: parent; margins: 18 } spacing: 10
-                    Doux { text: f.t("A disk that stays plugged in all the time does not protect you from theft or fire. Unplug it now and then and keep it somewhere else.", "Un disque branché en permanence ne te protège ni du vol ni du feu. Débranche-le de temps en temps et range-le ailleurs.", "常時接続したままのディスクは、盗難や火災からは守ってくれません。ときどき取り外して、別の場所に保管してください。") }
-                    Doux { text: f.t("The backup is not encrypted: anyone who holds the disk can read your files. Keep it in a safe place.", "La sauvegarde n'est pas chiffrée : quiconque a le disque peut lire tes fichiers. Garde-le en lieu sûr.", "バックアップは暗号化されていません。ディスクを手にした人は誰でもファイルを読めます。安全な場所に保管してください。") }
-                    Doux { text: f.t("When the disk gets full, only the oldest backups are removed, and always keeping the 3 latest, one per week and one per month.", "Quand le disque est plein, seules les plus anciennes sauvegardes sont retirées, en gardant toujours les 3 dernières, une par semaine et une par mois.", "ディスクがいっぱいになったときは、古いバックアップだけを削除します。最新の3つ、毎週1つ、毎月1つは必ず残します。") }
+            Intertitre { pal: f.pal; text: f.t("Other folders you leave out", "Autres dossiers laissés de côté", "ほかにコピーしないフォルダー") }
+            Groupe { pal: f.pal; width: parent.width
+                Repeater { model: f.perso
+                    Ligne { id: lp
+                        required property var modelData
+                        pal: f.pal; glyphe: "dossier"; teinte: "bleu"; titre: modelData
+                        Bouton { pal: f.pal; text: f.t("Remove", "Retirer", "削除"); Accessible.name: text + " " + lp.titre; onClicked: f.retirer(lp.modelData) }
+                    }
+                }
+                Item { readonly property bool estLigne: true; width: parent.width; height: 64
+                    Rectangle { visible: f.perso.length > 0; height: 1; color: Qt.alpha(f.pal.texte, .08); anchors { left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 } }
+                    TextField { id: champ; anchors { left: parent.left; right: plus.left; leftMargin: 16; rightMargin: 10; verticalCenter: parent.verticalCenter } height: 36; color: f.pal.texte; selectByMouse: true; leftPadding: 16; rightPadding: 16; verticalAlignment: TextInput.AlignVCenter
+                        font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } selectionColor: f.pal.accent; selectedTextColor: "white"
+                        placeholderText: f.t("Folder name, for example Videos/Holidays", "Nom du dossier, par exemple Vidéos/Vacances", "フォルダー名（例：ビデオ/休暇）"); placeholderTextColor: Qt.alpha(f.pal.texte, .55); Accessible.name: placeholderText
+                        background: Rectangle { radius: 18; color: Qt.alpha(f.pal.texte, .07); border { width: champ.activeFocus ? 2 : 1; color: champ.activeFocus ? Qt.alpha(f.pal.accent, .8) : Qt.alpha(f.pal.texte, .12) } }
+                        onAccepted: { f.ajouter(text); text = ""; } }
+                    Bouton { id: plus; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } pal: f.pal; text: f.t("Add", "Ajouter", "追加"); onClicked: { f.ajouter(champ.text); champ.text = ""; } }
                 }
             }
-            Item { Layout.preferredHeight: 18 }
+
+            Intertitre { pal: f.pal; text: f.t("Good to know", "À savoir", "知っておくこと") }
+            Groupe { pal: f.pal; width: parent.width
+                Ligne { pal: f.pal; glyphe: "maison"; teinte: "orange"; titre: f.t("Keep the disk somewhere else", "Range le disque ailleurs", "ディスクは別の場所に"); detail: f.t("Left plugged in all the time, it does not protect you from theft or fire.", "Branché en permanence, il ne te protège ni du vol ni du feu.", "常時接続したままでは、盗難や火災からは守ってくれません。") }
+                Ligne { pal: f.pal; glyphe: "cadenas"; teinte: "rose"; titre: f.t("The backup is not encrypted", "La sauvegarde n'est pas chiffrée", "バックアップは暗号化されていません"); detail: f.t("Anyone who holds the disk can read your files. Keep it in a safe place.", "Quiconque a le disque peut lire tes fichiers. Garde-le en lieu sûr.", "ディスクを手にした人は誰でもファイルを読めます。安全な場所に保管してください。") }
+                Ligne { pal: f.pal; glyphe: "horloge"; teinte: "lagon"; titre: f.t("Old backups make room", "Les plus vieilles font de la place", "古いものから空きを作ります"); detail: f.t("When the disk is full, only the oldest ones go. The 3 latest, one per week and one per month always stay.", "Disque plein : seules les plus anciennes partent. Les 3 dernières, une par semaine et une par mois restent toujours.", "いっぱいになると、古いものだけを削除します。最新の3つ、毎週1つ、毎月1つは必ず残します。") }
+            }
         }
     }
+
+    Parcourir { id: page; anchors.fill: parent; f: fenetre; visible: f.rid !== "" }
+
+    component Note: Text { x: 4; width: parent.width - 8; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, .64); font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
 }

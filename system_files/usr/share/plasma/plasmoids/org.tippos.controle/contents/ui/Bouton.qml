@@ -23,7 +23,7 @@ T.Button {
     background: Rectangle {
         radius: height / 2
         color: Qt.alpha(Kirigami.Theme.textColor, b.plein ? .09 : 0)
-        border { width: b.visualFocus ? 2 : 0; color: "#6a8dff" }
+        border { width: b.visualFocus ? 2 : 0; color: "#5676fb" }
         Rectangle { anchors.fill: parent; radius: height / 2; color: Kirigami.Theme.textColor; opacity: b.down ? .14 : b.hovered ? .08 : 0; Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } } }
     }
     contentItem: Item {

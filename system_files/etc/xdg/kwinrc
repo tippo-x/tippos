@@ -56,3 +56,6 @@ library=org.kde.darkly
 theme=Darkly
 BorderSize=None
 BorderSizeAuto=false
+
+[TabBox]
+LayoutName=org.tippos.alttab

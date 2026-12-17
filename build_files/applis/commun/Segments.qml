@@ -16,9 +16,9 @@ Rectangle {
     Rectangle {
         readonly property Item cible: cases.count > s.choix ? cases.itemAt(s.choix) : null
         x: 3 + (cible ? cible.x : 0); y: 3; width: cible ? cible.width : 0; height: 32; radius: 16
-        color: Qt.alpha(s.pal.texte, .15); border { width: 1; color: Qt.alpha(s.pal.texte, .08) }
-        Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-        Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        color: s.pal.texte.hslLightness > .5 ? Qt.alpha(s.pal.texte, .15) : Qt.alpha("white", .88); border { width: 1; color: Qt.alpha(s.pal.texte, .08) }
+        Behavior on x { enabled: Systeme.animations; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on width { enabled: Systeme.animations; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
     Row { id: rang; x: 3; y: 3
         Repeater { id: cases; model: s.modele

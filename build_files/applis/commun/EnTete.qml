@@ -13,7 +13,7 @@ RowLayout {
     IconImage { name: e.icone; visible: e.icone !== ""; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 56; Layout.preferredHeight: 56 }
     ColumnLayout { spacing: 3; Layout.fillWidth: true
         Text { text: e.titre; color: e.pal.texte; font { pixelSize: 27; weight: Font.Bold; letterSpacing: -.6; hintingPreference: Font.PreferNoHinting } Layout.fillWidth: true; elide: Text.ElideRight; Accessible.role: Accessible.Heading; Accessible.name: text }
-        Text { text: e.phrase; visible: text !== ""; color: Qt.alpha(e.pal.texte, .6); font { pixelSize: 15; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } Layout.fillWidth: true; wrapMode: Text.Wrap }
+        Text { text: e.phrase; visible: text !== ""; color: Qt.alpha(e.pal.texte, e.pal.texte.hslLightness > .5 ? .62 : .72); font { pixelSize: 15; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } Layout.fillWidth: true; wrapMode: Text.Wrap }
     }
     Row { id: droite; spacing: 10 }
 }

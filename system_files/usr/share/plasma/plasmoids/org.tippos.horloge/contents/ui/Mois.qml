@@ -40,20 +40,20 @@ Item {
                 active: cas.auj; anchors.fill: parent
                 sourceComponent: Item {
                     RectangularShadow { anchors.fill: parent; radius: 19; blur: 14; offset.y: 4; color: Qt.rgba(79 / 255, 109 / 255, 1, page.calendrier.sombre ? .55 : .38); cached: true }
-                    Rectangle { anchors.fill: parent; radius: 19; gradient: Gradient { GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } } }
+                    Rectangle { anchors.fill: parent; radius: 19; gradient: Gradient { GradientStop { position: 0; color: page.calendrier.sombre ? "#6a8dff" : "#5a7dfb" } GradientStop { position: 1; color: page.calendrier.sombre ? "#4f6dff" : "#3f5df0" } } }
                 }
             }
             Rectangle {
                 anchors.fill: parent; radius: 19; visible: opacity > 0
                 color: page.calendrier.encre
-                opacity: cas.choisi ? (page.calendrier.sombre ? .18 : .10) : !cas.auj && page.calendrier.cleSurvol === cas.cle && page.calendrier.rang === page.rang ? (page.calendrier.sombre ? .08 : .05) : 0
+                opacity: cas.choisi ? (page.calendrier.sombre ? .18 : .13) : !cas.auj && page.calendrier.cleSurvol === cas.cle && page.calendrier.rang === page.rang ? (page.calendrier.sombre ? .08 : .07) : 0
             }
             Texte {
                 anchors { centerIn: parent; verticalCenterOffset: 1 }
                 text: Number(cas.jour.getDate()).toLocaleString(page.calendrier.loc, "f", 0)
                 taille: 15.5; colonnes: true; font.weight: cas.auj || cas.choisi ? 700 : 600
                 color: cas.auj ? "#ffffff" : page.calendrier.encre
-                opacity: cas.auj || cas.choisi ? 1 : !cas.dedans ? (page.calendrier.sombre ? .24 : .28) : page.calendrier.repos(cas.jour) ? (page.calendrier.sombre ? .62 : .58) : 1
+                opacity: cas.auj || cas.choisi ? 1 : !cas.dedans ? (page.calendrier.sombre ? .24 : .32) : page.calendrier.repos(cas.jour) ? (page.calendrier.sombre ? .62 : .66) : 1
             }
             Rectangle {
                 visible: cas.marques.length > 0

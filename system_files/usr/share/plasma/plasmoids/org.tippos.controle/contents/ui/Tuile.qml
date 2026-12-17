@@ -14,6 +14,7 @@ Item {
     property bool absente: false         // matériel introuvable
     signal bascule()
     signal details()
+    readonly property bool clair: Kirigami.Theme.textColor.hslLightness < .5
     readonly property int cote: Math.round((ronde ? 56 : 42) * Math.min(1.25, legende.echelle))
     implicitWidth: 64
     implicitHeight: ronde ? cote + 8 + legende.implicitHeight : Math.max(58, textes.implicitHeight + 16)
@@ -21,7 +22,7 @@ Item {
     Rectangle {
         anchors.fill: parent; radius: 14; visible: !t.ronde
         color: Kirigami.Theme.textColor
-        opacity: zone.containsMouse ? .08 : 0
+        opacity: zone.containsMouse ? (t.clair ? .06 : .08) : 0
         Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
     }
     MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: t.compacte ? t.bascule() : t.details() }
@@ -36,7 +37,7 @@ Item {
         Rectangle {
             anchors.fill: parent; radius: width / 2
             color: Kirigami.Theme.textColor
-            opacity: rond.containsMouse || (t.compacte && zone.containsMouse) ? .20 : .12
+            opacity: rond.containsMouse || (t.compacte && zone.containsMouse) ? (t.clair ? .15 : .20) : t.clair ? .09 : .12
             Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         }
         Rectangle {
@@ -52,7 +53,7 @@ Item {
         activeFocusOnTab: true
         Keys.onSpacePressed: t.bascule()
         Keys.onReturnPressed: t.bascule()
-        Accessible.role: Accessible.CheckBox; Accessible.name: t.titre; Accessible.checked: t.actif; Accessible.onPressAction: t.bascule()
+        Accessible.role: Accessible.CheckBox; Accessible.name: t.titre; Accessible.description: t.detail; Accessible.focusable: true; Accessible.checkable: true; Accessible.checked: t.actif; Accessible.onPressAction: t.bascule()
     }
     Texte {
         id: legende
@@ -61,7 +62,7 @@ Item {
         text: t.titre.replace(/ (?=[^ ]*$)/, "\n")      // toujours deux lignes : les quatre noms restent alignés
         px: 13; font.weight: 600; lineHeight: .98
         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-        opacity: t.actif ? 1 : .78
+        opacity: t.actif ? 1 : t.clair ? .84 : .78
     }
     Column {
         id: textes
@@ -71,5 +72,5 @@ Item {
         Texte { width: parent.width; text: t.titre; px: 15; font.weight: 650; wrapMode: Text.Wrap }
         Texte { width: parent.width; visible: text.length > 0; text: t.detail; px: 13; second: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
     }
-    Icone { id: fleche; visible: !t.ronde && !t.compacte; nom: "chevron"; taille: 18; opacity: zone.containsMouse ? .8 : .35; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } }
+    Icone { id: fleche; visible: !t.ronde && !t.compacte; nom: "chevron"; taille: 18; opacity: zone.containsMouse ? .8 : t.clair ? .5 : .35; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } }
 }

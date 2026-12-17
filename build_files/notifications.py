@@ -301,7 +301,7 @@ Item {
                 opacity: fermer.opacity > 0 ? 0 : 1
                 text: bulle.quand || bulle.reste()      // un travail en cours : le temps qu'il reste
                 textFormat: Text.PlainText
-                color: bulle.critique ? Kirigami.Theme.neutralTextColor : Qt.alpha(bulle.encre, .5)
+                color: bulle.critique ? Kirigami.Theme.neutralTextColor : Qt.alpha(bulle.encre, bulle.encre.hslLightness > .5 ? .55 : .72)
                 font.family: bulle.police
                 font.pixelSize: Math.round(12.5 * bulle.e)
                 font.weight: 500
@@ -483,7 +483,7 @@ Item {
                     visible: champ.text === "" && champ.preeditText === ""
                     text: champ.placeholderText
                     textFormat: Text.PlainText
-                    color: Qt.alpha(bulle.encre, .5)
+                    color: Qt.alpha(bulle.encre, bulle.encre.hslLightness > .5 ? .55 : .72)
                     font: champ.font
                     elide: Text.ElideRight
                 }

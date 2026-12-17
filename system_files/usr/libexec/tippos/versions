@@ -5,7 +5,7 @@
   versions retour   bootc rollback : la version d'avant démarrera au prochain redémarrage. Les mises à jour automatiques du système s'arrêtent
                     ensuite PAUSE jours, sinon la nuit suivante réinstallerait la version qu'on vient de quitter ; `maj` les reprend tout de suite
   versions auto     mise à jour automatique de la nuit (uupd.service) : tout, ou tout sauf le système pendant cette pause"""
-import datetime, json, os, re, subprocess, sys
+import datetime, json, os, pwd, re, subprocess, sys
 BOOTC = "/usr/bin/bootc"; UUPD = ["/usr/bin/uupd", "--log-level=debug", "--json"]; MEMO = "/var/lib/tippos/retour-le"; PAUSE = 14
 RESEAU = re.compile(r"resolve|connect|network|dns|timed? ?out|unreachable|Temporary failure|dial tcp|no route", re.I)
 
@@ -44,6 +44,14 @@ def maj():
     if c == 0: reprendre()
     sys.exit(0 if c == 0 else 5 if RESEAU.search(tout) else 1)
 
+def comptes():
+    """Chaque compte défait, avec ses propres droits, ce que la version d'avant ne sait pas lire (horloge de la barre). Un échec n'empêche pas le retour."""
+    for p in pwd.getpwall():
+        if not 1000 <= p.pw_uid < 60000 or not os.path.isdir(p.pw_dir): continue
+        try: subprocess.run(["/usr/sbin/runuser", "-u", p.pw_name, "--", "/usr/libexec/tippos/preparer-session", "retour"], env={"HOME": p.pw_dir, "PATH": "/usr/bin:/usr/sbin", "LANG": "C.UTF-8"}, cwd="/",
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        except (OSError, subprocess.SubprocessError): pass
+
 def main(argv):
     c = argv[1] if len(argv) == 2 else ""
     if c == "etat": etat()
@@ -54,6 +62,7 @@ def main(argv):
         else:
             os.makedirs(os.path.dirname(MEMO), exist_ok=True)
             with open(MEMO, "w") as o: o.write(datetime.date.today().isoformat())
+            comptes()
     elif c == "auto": os.execv(UUPD[0], UUPD + (["--disable-module-system"] if pause() else []))
     else: sys.exit(__doc__)
 if __name__ == "__main__": main(sys.argv)

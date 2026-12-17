@@ -1,0 +1,9 @@
+[Toolbar style]
+ToolButtonStyle=TextBesideIcon
+
+[MainWindow]
+MenuBar=Disabled
+showInfoPanel=false
+
+[General]
+ShowSidebar=false

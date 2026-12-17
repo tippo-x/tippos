@@ -11,6 +11,16 @@ TippOS runs on its own, with no Windows alongside and no online account. It buil
 > [!NOTE]
 > The project is young, made by one person with the help of an AI, and has mostly been tested in virtual machines. See [where it stands](#where-the-project-stands) before you install it.
 
+## New in 1.6: the finish
+
+No new features. Every screen was redrawn, from startup to shutdown.
+
+- **One family of screens.** Installer, sign-in, lock screen, desktop, menus, Settings, Files, TippOS apps: same glass, same corners, same typeface, same buttons. Light mode gets the same care as dark.
+- **Consistent icons** for apps, settings, folders and menus.
+- **A smooth startup.** The logo stays on screen, then the complete desktop appears. Sign-in no longer waits for the Internet or for services you don't need.
+- **A calendar** in the top bar, with public holidays.
+- **Shorter, clearer text**, and settings you can reach from the keyboard.
+
 ## New in versions 1.3 to 1.5
 
 Apps made for TippOS: they open from the menu and speak English, French and Japanese. They have mostly been tried in a virtual machine.
