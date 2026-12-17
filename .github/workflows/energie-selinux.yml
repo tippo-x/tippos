@@ -1,0 +1,11 @@
+name: SELinux (temporaire)
+on: { push: { branches: [rust-energie], paths: [.github/workflows/energie-selinux.yml] } }
+permissions: { contents: read }
+jobs:
+  droits:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          sudo podman pull -q ghcr.io/tippo-x/tippos-amd:essai
+          sudo podman run --rm ghcr.io/tippo-x/tippos-amd:essai bash -c 'dnf -yq install setools-console >/dev/null 2>&1; P=$(ls /etc/selinux/targeted/policy/policy.* | tail -1); sesearch -A -s init_t -p mounton $P | grep -iE "sysctl|sysfs|proc_t|non_security|file_type|fs_type"; seinfo -a sysctl_type -x $P | head -60; for p in /proc/sys/vm /proc/sys/kernel /proc/sys/kernel/nmi_watchdog /proc/sys/net/core /proc/sys/net/core/somaxconn /proc/sys/vm/swappiness /proc/sys/net /sys/devices /sys/module /sys/firmware/acpi; do matchpathcon $p; done; seinfo --genfscon $P | grep -E "proc.*(/sys|/net)" | head -80'
