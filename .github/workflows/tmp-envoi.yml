@@ -1,0 +1,11 @@
+name: Envoi zstd (temporaire)
+on: {push: {branches: [leger-installation], paths: ['.github/workflows/tmp-envoi.yml']}}
+permissions: {contents: read}
+jobs:
+  envoi:
+    runs-on: ubuntu-26.04
+    steps:
+      - run: |
+          podman --version; podman pull -q quay.io/fedora/fedora-minimal:latest
+          for i in 1 2; do podman push --compression-format zstd --compression-level 10 --force-compression --digestfile=/tmp/d$i quay.io/fedora/fedora-minimal:latest dir:/tmp/i$i; cat /tmp/d$i; echo; done
+          cat /tmp/i1/manifest.json; cmp /tmp/i1/manifest.json /tmp/i2/manifest.json && echo identique
