@@ -313,6 +313,7 @@ FocusScope {
             BoutonRond {
                 icone: "clavier"
                 fond: flou
+                visible: Keyboards.KWinVirtualKeyboard.available          // pas d'écran tactile : pas de clavier à l'écran, donc pas de bouton
                 text: i18ndc(ui.domaine, "Button to show/hide virtual keyboard", "Virtual Keyboard")
                 accent: Keyboards.KWinVirtualKeyboard.visible
                 onClicked: {

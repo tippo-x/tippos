@@ -77,14 +77,33 @@ def plasma():
         V = {"tel quel": "", **{"sans " + x.split(".")[-1]: ("zone", [y for y in z if y != x]) for x in z if x not in essentiel[:5]}, "l'essentiel": ("zone", essentiel)}
     if o.mode == "malloc": V = {"tel quel": "", "2 réserves": ("env", "MALLOC_ARENA_MAX=2"), "1 réserve": ("env", "MALLOC_ARENA_MAX=1"), "seuil fixe": ("env", "MALLOC_MMAP_THRESHOLD_=131072"), "seuil fixe, rendu 128 Ko": ("env", "MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072"), "2 réserves, seuil fixe": ("env", "MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072"), "QML sans cache JIT": ("env", "QV4_FORCE_INTERPRETER=1")}
     def poser_v(x):
-        dans_session("systemctl --user stop plasma-plasmashell"); vm.sh(f"cp -p /var/tmp/poids/applets {f}"); dans_session("systemctl --user start plasma-plasmashell"); attendre(lambda: int(re.sub(r"\D", "", script("print(panels().length)")) or 0) >= 2, 90, "barre et Dock", 1); time.sleep(4)
+        dans_session("systemctl --user stop plasma-plasmashell"); vm.sh(f"cp -p /var/tmp/poids/applets {f}"); dans_session("systemctl --user reset-failed plasma-plasmashell"); dans_session("systemctl --user start plasma-plasmashell"); attendre(lambda: int(re.sub(r"\D", "", script("print(panels().length)")) or 0) >= 2, 90, "barre et Dock", 1); time.sleep(4)
         vm.sh("rm -rf /etc/systemd/user/plasma-plasmashell.service.d")
         if isinstance(x, str) and x: script(x); time.sleep(6)
         elif x and x[0] == "zone": dans_session("systemctl --user stop plasma-plasmashell"); vm.sh(f"sed -i 's/^extraItems=.*/extraItems={','.join(x[1])}/' {f}")
         elif x: vm.sh(f"mkdir -p /etc/systemd/user/plasma-plasmashell.service.d; printf '[Service]\\nEnvironment={x[1]}\\n' > /etc/systemd/user/plasma-plasmashell.service.d/90-poids.conf")
         dans_session("systemctl --user daemon-reload")
-        dans_session("systemctl --user restart plasma-plasmashell"); attendre(lambda: int(re.sub(r"\D", "", script("print(panels().length)")) or 0) >= 2, 90, "barre et Dock", 1)
+        dans_session("systemctl --user stop plasma-plasmashell"); dans_session("systemctl --user reset-failed plasma-plasmashell"); dans_session("systemctl --user start plasma-plasmashell"); attendre(lambda: int(re.sub(r"\D", "", script("print(panels().length)")) or 0) >= 2, 90, "barre et Dock", 1)
     R["plasma"] = comparer(V, poser_v, "plasmashell")
+def verre():
+    """Mémoire de KWin : trois fenêtres en plein écran, puis rangées. Et les services qui n'arrivent que quand ils servent."""
+    R["verre"] = []; touche = lambda n: dans_session(f"busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component invokeShortcut s '{n}'")
+    poids = lambda: {k: round(v["Pss"] / 1024, 1) for k, v in releve("court", 6, "kwin_wayland", delai=40).items() if isinstance(v, dict)}
+    for tour in range(o.tours):
+        redemarrer(); bureau_pret(); time.sleep(40); m = [poids()]
+        for i in range(3): dans_session(f"systemd-run --user --collect --quiet --unit=poids-{tour}-{i} dolphin --new-window /usr"); time.sleep(6); touche("Window Maximize"); time.sleep(3)
+        m.append(poids()); vm.capture(f"ouvertes-{tour}")
+        for i in range(3): touche("Window Minimize"); time.sleep(2)
+        time.sleep(4); m.append(poids()); vm.capture(f"rangees-{tour}"); R["verre"].append(m); print("── vide, 3 fenêtres, 3 rangées :", m, flush=True); garder("verre", R["verre"])
+    # Une page qui bouge sans arrêt dans une fenêtre de Chrome : ce que KWin dépense pour la montrer
+    page = "data:text/html,<style>@keyframes t{to{transform:translateX(900px)}}div{width:300px;height:300px;background:tomato;animation:t%202s%20linear%20infinite%20alternate}</style><div></div>"
+    redemarrer(); bureau_pret(); time.sleep(30); dans_session(f"systemd-run --user --collect --quiet --unit=poids-chrome flatpak run com.google.Chrome --no-first-run --no-default-browser-check --password-store=basic --ozone-platform=wayland --window-size=1200,800 '{page}'"); time.sleep(35)
+    tics = lambda: int(vm.sh("awk '{print $14+$15}' /proc/$(pgrep -x kwin_wayland | tail -1)/stat") or 0); a = tics(); time.sleep(30); b = tics(); vm.capture("chrome"); R["chrome"] = (b - a) / 30; print(f"── Chrome animé : KWin {R['chrome']:.1f} % d'un cœur ;", poids(), flush=True)
+    print("manette avant :", vm.sh("systemctl is-active ds-inhibit; modprobe hid_playstation; sleep 3; echo après :; systemctl is-active ds-inhibit; lsmod | grep playstation"), flush=True)
+    print("services :", vm.sh("systemctl --failed --no-legend; systemctl is-active cardwired tuned tuned-ppd systemd-nsresourced systemd-nsresourced.socket firewalld auditd NetworkManager bluetooth cups.socket; cat /usr/share/tippos/apres-bureau; systemctl cat tippos-apres-bureau | tail -5"), flush=True)
+    print("session :", dans_session("systemctl --user --failed --no-legend"), dans_session("systemctl --user is-active plasma-kaccess kde-baloo tippos-kdeconnect.timer"), flush=True)
+    print("téléphone :", dans_session("bash -c 'pgrep -a kdeconnectd; kdeconnect-cli -l; pgrep -a kdeconnectd; ls ~/.config/kdeconnect'"), flush=True)
+    print("énergie :", dans_session("busctl --system get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile"), "podman :", dans_session("podman info --format {{.Host.OCIRuntime.Name}}", 40), flush=True)
 def attente():
     """L'écran d'attente part-il trop tôt ou trop tard ? Filme la fin : quand s'en va-t-il, et quelque chose bouge-t-il encore après ?"""
     import numpy as np
@@ -99,7 +118,7 @@ def attente():
             # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
             vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
-modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente}
+modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre}
 
 def bilan():
     L = []; med = statistics.median
