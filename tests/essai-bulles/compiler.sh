@@ -26,14 +26,14 @@ s = s.replace('barre.addWidget("org.kde.plasma.systemtray");', open("/src/tests/
 P
 done
 sed -i 's/^PreferTextIcon=.*/PreferTextIcon=False/; s/^ShowLayoutNameInIcon=.*/ShowLayoutNameInIcon=False/' /etc/xdg/fcitx5/conf/classicui.conf
-[ "${DECLARE:-1}" = 1 ] && sed -i 's/^UseDeclaredCornerRadius=.*/UseDeclaredCornerRadius=true/; s/^MenuCornerRadius=.*/MenuCornerRadius=24/; s/^RefractionStrength=.*/RefractionStrength=0/' /etc/xdg/kwinrc
+true && sed -i 's/^MenuCornerRadius=.*/MenuCornerRadius=20/; s/^Saturation=.*/Saturation=1.6/; s/^RefractionStrength=.*/RefractionStrength=0/' /etc/xdg/kwinrc
 # Souris : petit client « fake input » de KWin
 cd /tmp; X=$(find /usr/share/plasma-wayland-protocols -name fake-input.xml | head -1); wayland-scanner client-header "$X" fi.h; wayland-scanner private-code "$X" fi.c
-gcc -I/tmp -o /usr/bin/souris /src/tests/essai-bulles/souris.c fi.c -lwayland-client || echo "souris non compilée"
+gcc -I/tmp -o /usr/bin/souris /src/tests/essai-bulles/souris.c fi.c -lwayland-client -lm || echo "souris non compilée"
 useradd -m essai 2>/dev/null; chmod -R a+rw /dev/dri 2>/dev/null; ls -l /dev/dri; chmod 777 /captures
 mkdir -p /run/dbus /run/user/1500; dbus-daemon --system --fork 2>/dev/null; NetworkManager >/captures/nm.log 2>&1 ; U=$(id -u essai); mkdir -p /run/user/$U; chown essai /run/user/$U; chmod 700 /run/user/$U
-for mode in ${MODES:-sombre clair}; do
-  runuser -u essai -- env HOME=/home/essai XDG_RUNTIME_DIR=/run/user/$U LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 MODE=$mode ECHELLE=${ECHELLE:-1} timeout 400 dbus-run-session bash /src/tests/essai-bulles/bureau.sh > /captures/bureau-$mode.log 2>&1
+for mode in ${MODES:-sombre clair japonais}; do L=fr_FR.UTF-8; E=1; [ $mode = japonais ] && { L=ja_JP.UTF-8; E=1.5; }
+  runuser -u essai -- env HOME=/home/essai XDG_RUNTIME_DIR=/run/user/$U LANG=$L LC_ALL=$L MODE=$mode ECHELLE=$E timeout 400 dbus-run-session bash /src/tests/essai-bulles/bureau.sh > /captures/bureau-$mode.log 2>&1
   pkill -u essai; sleep 2; rm -rf /home/essai/.config /home/essai/.local /home/essai/.cache
 done
 ls -la /captures | head -60

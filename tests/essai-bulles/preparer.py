@@ -28,6 +28,9 @@ b = Gio.bus_get_sync(Gio.BusType.SESSION)
 v = lambda t, x: GLib.Variant(t, x)
 p = b.call_sync("org.kde.kuiserver", "/JobViewServer", "org.kde.JobViewServerV2", "requestView", v("(sia{sv})", ("org.kde.dolphin", 3, {"title": v("s", "Copie en cours")})), None, 0, -1, None).unpack()[0]
 G = 1 << 30; t = 0
+import signal, sys
+def fin(*_): b.call_sync("org.kde.kuiserver", p, "org.kde.JobViewV3", "terminate", v("(usa{sv})", (0, "", {})), None, 0, -1, None); time.sleep(6); sys.exit()
+signal.signal(signal.SIGTERM, fin)
 while True:
     f = 2.9 + t * .01; t += 1
     b.call_sync("org.kde.kuiserver", p, "org.kde.JobViewV3", "update", v("(a{sv})", ({"title": v("s", "Copie en cours"), "percent": v("u", int(f / 4.6 * 100)), "totalBytes": v("t", int(4.6 * G)), "processedBytes": v("t", int(f * G)), "speed": v("t", 24 << 20),
@@ -40,14 +43,14 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.varLib.instancer import instantiateVariableFont
-F = [f for m in ("*CJK*Bold*", "*CJK*", "*JP*") for f in sorted(glob.glob("/usr/share/fonts/**/" + m, recursive=True)) if "Sans" in f and "Mono" not in f]; print(F)
+F = [f for m in ("*CJK*Medium*", "*CJK*", "*JP*") for f in sorted(glob.glob("/usr/share/fonts/**/" + m, recursive=True)) if "Sans" in f and "Mono" not in f]; print(F)
 p = F[0]; ft = next(x for x in TTCollection(p) if "JP" in str(x["name"].getDebugName(1))) if p.endswith(".ttc") else TTFont(p)
 if "fvar" in ft: ft = instantiateVariableFont(ft, {"wght": 700})
 gs, cm = ft.getGlyphSet(), ft.getBestCmap()
 def trace(c, haut):
     n = cm[ord(c)]; b = BoundsPen(gs); gs[n].draw(b); x0, y0, x1, y1 = b.bounds; k = haut / max(y1 - y0, (x1 - x0) * .9)
     s = SVGPathPen(gs, ntos=lambda v: f"{v:.2f}".rstrip("0").rstrip(".")); gs[n].draw(TransformPen(s, (k, 0, 0, -k, 12 - k * (x0 + x1) / 2, 12 + k * (y0 + y1) / 2))); return s.getCommands()
-J = {"hiragana": trace("あ", 19), "katakana_full": trace("ア", 17.5), "katakana_half": trace("ｱ", 17.5), "alpha_full": trace("Ａ", 16.5), "alpha_half": trace("A", 16.5), "direct": trace("A", 16.5)}
+J = {"hiragana": trace("あ", 18), "katakana_full": trace("ア", 17.5), "katakana_half": trace("ｱ", 17.5), "alpha_full": trace("Ａ", 15), "alpha_half": trace("A", 15), "direct": trace("A", 15)}
 noms = {}
 for k, d in J.items():
     for pre in ("fcitx_mozc_", "org.fcitx.Fcitx5.fcitx_mozc_", "fcitx-mozc-"): noms[pre + k] = d

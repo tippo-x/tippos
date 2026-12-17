@@ -6,7 +6,7 @@ mkdir -p ~/.config/fcitx5/conf; printf '[HiddenNotifications]\n0=wayland-diagnos
 if [ "$M" = clair ]; then
   kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage org.tippos.light; kwriteconfig6 --file kdeglobals --group Icons --key Theme TippOS-Clair; kwriteconfig6 --file plasmarc --group Theme --key name tippos-clair
 fi
-kwin_wayland --virtual --width $((1920 * ${ECHELLE%.*})) --height 1080 --scale "$ECHELLE" --no-lockscreen --socket wayland-9 & sleep 5
+kwin_wayland --virtual --width 1920 --height 1080 --scale "$ECHELLE" --no-lockscreen --socket wayland-9 & sleep 5
 export WAYLAND_DISPLAY=wayland-9 QT_QPA_PLATFORM=wayland
 [ "$M" = clair ] && plasma-apply-colorscheme TippOSLight; [ "$M" = clair ] && plasma-apply-wallpaperimage /usr/share/wallpapers/TippOS/contents/images/*.* >/dev/null 2>&1
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_CURRENT_DESKTOP HOME LANG LC_ALL
@@ -27,10 +27,9 @@ souris 900 500
 $N -a Discover -i system-software-install -A ouvrir="Redémarrer maintenant" -A tard="Plus tard" "Installation terminée" "Douze applications ont été mises à jour : Blender, Krita, LibreOffice, Firefox, OBS Studio, Steam, VLC, GIMP et d'autres. Redémarre quand tu veux pour profiter de la nouvelle version du système ; rien n'est perdu entre-temps et tes fenêtres se rouvriront." & sleep 3; photo notif-longue
 $N -u critical -a "田中さん" -i dolphin "新しいメッセージ" "明日の打ち合わせは午後六時十五分からです。よろしくお願いします。" & sleep 3; photo notif-trois
 pkill notify-send; fermer
-python3 /src/tests/essai-bulles/travail.py & T=$!; sleep 4; photo travail; souris 1700 120; sleep 1; photo travail-survol -p; souris 900 500; kill $T; sleep 1
-fermer
 gdbus call --session -d org.freedesktop.Notifications -o /org/freedesktop/Notifications -m org.freedesktop.Notifications.Notify "Messages" 0 "dolphin" "Camille" "Tu viens ce soir ?" "['inline-reply','Répondre','lu','Marquer comme lu']" "{'x-kde-reply-placeholder-text':<'Répondre à Camille…'>}" 0; sleep 2; photo reponse
-souris 1620 135 clic; sleep 1; photo reponse-champ; souris 900 500
+[ $M = japonais ] && { spectacle -b -n -f -o $C/japonais-fin.png; kill %%; exit; }
+souris 1620 130 clic; sleep 1; photo reponse-champ; souris 900 500
 fermer
 spectacle_osd() { ( timeout 25 spectacle -b -n -f -d 700 -o "$C/$M-$1.png" >/dev/null 2>&1 ) & P=$!; shift; for k in 1 2 3 4 5 6; do osd "$@"; sleep 1; done; wait $P; }
 spectacle_osd volume volumeChanged i 64
@@ -44,6 +43,7 @@ souris 960 1040; sleep 2; photo infobulle-dock -p; souris 900 420; sleep 1
 souris 700 420 droit; sleep 2; photo menu-bureau; souris 300 800 clic; sleep 1
 souris 900 14 droit; sleep 2; photo menu-barre; souris 300 800 clic; sleep 1
 souris 960 1040 droit; sleep 2; photo menu-dock; souris 300 800 clic; sleep 1
+python3 /src/tests/essai-bulles/travail.py & T=$!; sleep 4; photo travail; souris 1700 120; sleep 1; photo travail-survol -p; souris 900 500; kill $T; sleep 2; photo travail-fini
 python3 - > /tmp/galerie-$M.qml <<'P'
 import glob, os
 d = "/usr/share/icons/TippOS/status/scalable"; n = sorted(os.path.basename(f)[:-4] for f in glob.glob(d + "/*.svg") if "symbolic" not in f)

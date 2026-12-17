@@ -54,6 +54,9 @@ changer(f"{N}/NotificationPopup.qml",
 # Historique : mêmes icônes au trait, jamais de croix rouge
 changer(f"{N}/components/HeadingButtons.qml", ('icon.name: "window-close"\n', 'icon.name: "window-close-symbolic"\n'), ('icon.name: "configure"\n', 'icon.name: "configure-symbolic"\n'))
 
+# Barre du haut, travail en cours : anneau fin, petit chiffre au centre
+changer(f"{N}/CompactRepresentation.qml", ("            thickness: 5\n", "            thickness: 2\n"))
+
 # ---- Pièces ----
 ecrire(f"{N}/components/TipposGlyphe.qml", r'''// TippOS : petit dessin au trait, 1,9 px pour 24
 import QtQuick
@@ -195,7 +198,7 @@ Item {
     readonly property bool enPause: travail && modelInterface.jobState === NotificationManager.Notifications.JobStateSuspended
     readonly property bool critique: modelInterface.urgency === NotificationManager.Notifications.CriticalUrgency
     readonly property bool avecImage: !travail && modelInterface.urls.length > 0
-    readonly property string corps: modelInterface.body.replace(/<\?xml[^>]*\?>|<\/?html>/g, "").trim().replace(/\n/g, "<br>")
+    readonly property string corps: modelInterface.body.replace(travail ? /<\?xml[^>]*\?>|<\/?html>|<\/?a\b[^>]*>/g : /<\?xml[^>]*\?>|<\/?html>/g, "").trim().replace(/\n/g, "<br>")
 
     readonly property int cote: Math.round(40 * e)                 // icône
     readonly property int retrait: cote + Math.round(13 * e)       // début du texte
@@ -245,11 +248,28 @@ Item {
         readonly property string secours: typeof recue === "string" ? recue : ""
         readonly property string appli: bulle.modelInterface.applicationIconSource || ""
         Kirigami.Icon {
+            id: principale
             anchors.fill: parent
+            visible: valid
             roundToIconSize: false
             animated: false
             source: icones.image ? icones.recue : (icones.appli || icones.secours)
-            fallback: icones.secours || "preferences-desktop-notification"
+            fallback: icones.secours
+        }
+        Rectangle {                  // appli sans icône : une cloche, jamais un trou
+            anchors.fill: parent
+            visible: !principale.valid
+            radius: width * .25
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#6a8dff" }
+                GradientStop { position: 1; color: "#4f6dff" }
+            }
+            Components.TipposGlyphe {
+                anchors.centerIn: parent
+                width: Math.round(22 * bulle.e); height: width
+                couleur: "#ffffff"
+                trace: "M6.2 10a5.8 5.8 0 0111.6 0c0 4.8 1.9 6.3 1.9 6.300H4.300S6.200 14.800 6.200 10zM10 19.800a2.200 2.200 0 004 0"
+            }
         }
         Kirigami.Icon {
             visible: icones.image && icones.appli !== "" && valid
@@ -283,7 +303,7 @@ Item {
                 color: bulle.encre
                 font.family: bulle.police
                 font.pixelSize: Math.round(15 * bulle.e)
-                font.weight: 650
+                font.weight: 700
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
@@ -296,7 +316,7 @@ Item {
                 y: Math.round(2 * bulle.e)
                 visible: text !== ""
                 opacity: fermer.opacity > 0 ? 0 : 1
-                text: bulle.quand
+                text: bulle.quand || bulle.reste()      // un travail en cours : le temps qu'il reste
                 textFormat: Text.PlainText
                 color: bulle.critique ? Kirigami.Theme.neutralTextColor : Qt.alpha(bulle.encre, .5)
                 font.family: bulle.police
@@ -312,10 +332,7 @@ Item {
             width: parent.width
             visible: text !== ""
             topPadding: 2
-            text: {
-                const r = bulle.travail ? bulle.reste() : "";
-                return bulle.corps + (r ? (bulle.corps ? " · " : "") + r : "");
-            }
+            text: bulle.corps
             textFormat: Text.StyledText
             color: Qt.alpha(bulle.encre, .78)
             linkColor: Kirigami.Theme.linkColor
