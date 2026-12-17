@@ -537,7 +537,7 @@ def zone(S):
     const int leftRank = fin.indexOf(itemIdLeft.toString());
     const int rightRank = fin.indexOf(itemIdRight.toString());
     if (leftRank != rightRank) {
-        return rightRank == -1 ? true : leftRank == -1 ? false : leftRank < rightRank;
+        return rightRank == -1 ? false : leftRank == -1 ? true : leftRank < rightRank;     // les autres d'abord, ces trois-là en dernier
     }
 
     const int categoriesComparison = compareCategoriesOrderly(left, right);

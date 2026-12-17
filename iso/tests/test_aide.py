@@ -87,6 +87,6 @@ assert len({x["id"] for x in GESTES}) == 5
 # ---- fichiers de l'appli
 for f in ("Main.qml", "org.tippos.aide.desktop", "etats.txt"): assert os.path.exists(os.path.join(AIDE, f)), f
 dt = open(os.path.join(AIDE, "org.tippos.aide.desktop"), encoding="utf-8").read()
-assert "Icon=help-browser" in dt and "Exec=tippos-aide" in dt and "Name[ja]=" in dt and "Name[fr]=" in dt
+assert "Icon=tippos-aide" in dt and "Exec=tippos-aide" in dt and "Name[ja]=" in dt and "Name[fr]=" in dt
 for cas in open(os.path.join(AIDE, "etats.txt")).read().split(): assert cas in open(os.path.join(AIDE, "Main.qml"), encoding="utf-8").read()
 print("Aide : tout est bon")
