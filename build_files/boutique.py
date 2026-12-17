@@ -2,12 +2,14 @@
 """Boutique TippOS : habille Bazaar (GTK 4) aux couleurs du système, sans le recompiler.   boutique.py [dossier de boutique.css]
 Les écrans et les textes sont tirés du programme de CETTE image, retouchés, puis posés à côté : G_RESOURCE_OVERLAYS dit à GLib de les lire à la place.
 S'arrête en erreur si un texte attendu n'est plus là : une nouvelle version de Bazaar se regarde avant de partir chez les gens."""
-import gettext, glob, os, re, struct, subprocess, sys
+import glob, os, re, struct, subprocess, sys
 import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
 ICI = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "boutique")
 R = "/io/github/kolunmi/Bazaar"; POSE = "/usr/share/tippos/boutique"; NOM = "io.github.kolunmi.Bazaar"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from textes_mo import catalogue, ecrire_mo, pluriels
 def stop(m): sys.exit(f"::error::Boutique : {m}")
 
 # ---- 1. Les écrans d'origine, rangés dans une section du programme
@@ -49,6 +51,7 @@ retoucher("bz-window.ui",
     ('</child></object></property></object></child></object></property></object></property><child><object class="AdwBreakpoint">', '</child></object></child></object></property></object></child></object></property></object></property><child><object class="AdwBreakpoint">'),
     (titres + libelle, '<object class="GtkLabel"><property name="label" translatable="yes">Software</property>'),
     ('<property name="tag">main</property><property name="title" translatable="yes">Bazaar</property>', '<property name="tag">main</property><property name="title" translatable="yes">Software</property>'),
+    (prop("icon-name", "open-menu-symbolic"), prop("icon-name", "view-more-horizontal-symbolic")),
     (prop("default-width", 1220), prop("default-width", 1180)), (prop("default-height", 900), prop("default-height", 800)),
     ('<setter object="toolbar_view" property="reveal-bottom-bars">true</setter>', '<setter object="toolbar_view" property="reveal-bottom-bars">true</setter><setter object="tippos_lateral" property="visible">false</setter>'),
     ('<binding name="revealed"><closure function="invert_boolean" type="gboolean"><lookup name="donation-prompt-dismissed" type="BzStateInfo"><lookup name="state" type="BzWindow">BzWindow</lookup></lookup></closure></binding>', prop("revealed", "false")))
@@ -64,6 +67,10 @@ retoucher("bz-flathub-page.ui",
     (portables, '<child><object class="GtkBox" id="otg_box">' + prop("visible", "false")),
     (prop("margin-start", 30) + prop("margin-end", 30) + prop("margin-top", 5) + prop("margin-bottom", 50) + prop("orientation", 1) + prop("spacing", 15), prop("margin-start", 28) + prop("margin-end", 28) + prop("margin-top", 0) + prop("margin-bottom", 32) + prop("orientation", 1) + prop("spacing", 12)),
     (prop("margin-top", 16) + prop("margin-bottom", 3) + prop("hexpand", "true"), prop("margin-top", 4) + prop("margin-bottom", 10) + prop("hexpand", "true")))
+t = open(f"{POSE}/bz-flathub-page.ui", encoding="utf-8").read()
+JOUR = prop("margin-start", 3) + prop("margin-end", 3) + prop("margin-bottom", 5) + prop("ellipsize", 3) + '<property name="label" translatable="yes">App of the Day</property>'
+if t.count(JOUR) != 1: stop("bz-flathub-page.ui a changé : application du jour")
+ecrire("bz-flathub-page.ui", t.replace(JOUR, prop("ellipsize", 3) + '<property name="label" translatable="yes">App of the Day</property>'))
 retoucher("bz-flathub-category-section.ui",
     ('<child><object class="GtkLabel" id="section_title"><style><class name="title-1"/></style>', '<child><object class="GtkBox"><style><class name="tippos-titre"/></style><child><object class="GtkLabel" id="section_title"><style><class name="title-1"/></style>'),
     (prop("margin-start", 3) + prop("margin-end", 3) + prop("margin-bottom", 5) + prop("ellipsize", 3) + "</object></child>", prop("ellipsize", 3) + "</object></child>@BOUTON@</object></child>"),
@@ -80,33 +87,12 @@ retoucher("bz-category-tile.ui",
     (prop("pixel-size", 48), prop("pixel-size", 22)),
     (prop("halign", 3) + prop("xalign", "0.5"), prop("halign", 1) + prop("xalign", 0)))
 
-# ---- 5. Feuille de style : celle de Bazaar, puis la nôtre. Le verre seulement si KWin floute derrière la fenêtre (kwinrc), sinon un fond plein.
-try: verre = NOM.lower() in open("/etc/xdg/kwinrc", encoding="utf-8").read().lower()
-except OSError: verre = False
-css = open(f"{ICI}/boutique.css", encoding="utf-8").read()
-ecrire("style.css", lire("style.css") + "\n" + (css if verre else re.sub(r"/\* VERRE \*/.*?/\* FIN DU VERRE \*/", "", css, flags=re.S)))
+# ---- 5. Feuille de style : celle de Bazaar, puis la nôtre, avec l'arrondi des autres fenêtres
+m = re.search(r"(?m)^CornerRadius=(\d+)", open("/etc/xdg/darklyrc", encoding="utf-8").read()) if os.path.exists("/etc/xdg/darklyrc") else None
+ecrire("style.css", lire("style.css") + "\n" + open(f"{ICI}/boutique.css", encoding="utf-8").read().replace("@ARRONDI@", f"{m[1] if m else 16}px"))
 
 # ---- 6. Textes : la boutique s'appelle « Boutique », et les boutons disent « Tout voir »
-def catalogue(p):
-    with open(p, "rb") as h: return dict(gettext.GNUTranslations(h)._catalog)
-def ecrire_mo(p, c):
-    brut = {}
-    for k, v in c.items():                                             # les pluriels sont rangés (texte, rang) : les regrouper
-        if isinstance(k, tuple): brut.setdefault(k[0], {})[k[1]] = v
-        else: brut[k] = v
-    L = sorted(((k + ("\0" + PLURIELS.get(k, k) if isinstance(v, dict) else "")).encode(), ("\0".join(v[i] for i in sorted(v)) if isinstance(v, dict) else v).encode()) for k, v in brut.items())
-    n = len(L); o = 28 + 16 * n; a, b, corps = [], [], b""
-    for k, _ in L: a += [len(k), o + len(corps)]; corps += k + b"\0"
-    for _, v in L: b += [len(v), o + len(corps)]; corps += v + b"\0"
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    open(p, "wb").write(struct.pack("<7I", 0x950412DE, 0, n, 28, 28 + 8 * n, 0, 0) + struct.pack(f"<{2*n}I", *a) + struct.pack(f"<{2*n}I", *b) + corps)
-def pluriels(p):                                                       # le second texte anglais (« %d apps ») est perdu par gettext.py : le relire
-    d = open(p, "rb").read(); n, o = struct.unpack_from("<2I", d, 8); r = {}
-    for i in range(n):
-        l, q = struct.unpack_from("<2I", d, o + 8 * i); k = d[q:q + l].decode()
-        if "\0" in k: r[k.split("\0")[0]] = k.split("\0", 1)[1]
-    return r
-MO = "/usr/share/locale/{}/LC_MESSAGES/bazaar.mo"; PLURIELS = pluriels(MO.format("fr"))
+MO = "/usr/share/locale/{}/LC_MESSAGES/bazaar.mo"; PLURIELS = {}
 TEXTES = {
     "fr": {"Software": "Boutique", "Explore": "Découvrir", "Search": "Rechercher", "Browse Categories": "Catégories", "Search Apps, Games, Software": "Applis, jeux, logiciels…", "We​ ♥​ Games": "Jeux", "_About Bazaar": "À _propos", "_Quit Bazaar": "_Quitter", "Refreshing": "Un instant…", "*": "Tout voir"},
     "ja": {"Software": "ストア", "Explore": "見つける", "Curated": "おすすめ", "Library": "ライブラリ", "Browse Categories": "カテゴリ", "New": "新着", "Popular": "人気", "Trending": "話題", "Updated": "更新", "We​ ♥​ Games": "ゲーム", "_About Bazaar": "このアプリについて(_A)", "_Quit Bazaar": "終了(_Q)", "*": "すべて見る"},
@@ -124,7 +110,7 @@ for l, t in TEXTES.items():
         if k not in ("*", "Software") and k not in MODELE: stop(f"texte disparu : {k}")
         if k != "*": c[k] = v
     for k in PLUS: c[k] = t["*"]
-    ecrire_mo(p, c)
+    ecrire_mo(p, c, PLURIELS)
 if catalogue(MO.format("fr"))["Explore"] != "Découvrir": stop("textes mal écrits")
 
 # ---- 7. Chaque façon d'ouvrir la boutique passe par nos écrans (Dock, lien, recherche, démarrage par D-Bus ou systemd)
@@ -140,4 +126,4 @@ for p, a, b in ((f"/usr/share/applications/{NOM}.desktop", "Exec=bazaar-daemon",
 for p in glob.glob("/usr/share/ublue-os/bazaar/*.jxl") + ["/usr/share/ublue-os/bazaar/hooks.py"]:
     if os.path.exists(p): os.remove(p)                                 # bannières et messages de Bazzite, plus utilisés
 subprocess.run(["glib-compile-schemas", "/usr/share/glib-2.0/schemas"], check=True)
-print("Boutique TippOS posée", "(verre)" if verre else "(fond plein)")
+print("Boutique TippOS posée")

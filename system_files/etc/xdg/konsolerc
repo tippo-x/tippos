@@ -1,5 +1,8 @@
 [Desktop Entry]
+DarkThemeProfile=TippOS.profile
 DefaultProfile=TippOS.profile
+LightThemeProfile=TippOSClair.profile
+SyncProfileWithSystemTheme=true
 
 [FileLocation]
 scrollbackUseCacheLocation=true
@@ -13,12 +16,6 @@ RememberWindowSize=false
 MenuBar=Disabled
 StatusBar=Disabled
 ToolBarsMovable=Disabled
-
-[MainWindow][Toolbar mainToolBar]
-Hidden=true
-
-[MainWindow][Toolbar sessionToolbar]
-Hidden=true
 
 [TabBar]
 NewTabButton=false

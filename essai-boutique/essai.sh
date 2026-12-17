@@ -18,6 +18,7 @@ passe() { runuser -u essai -- env HOME=/home/essai XDG_RUNTIME_DIR=/run/user/$U 
 [ "${AVANT:-non}" = oui ] && passe avant fr_FR.UTF-8 non
 cp -rf --no-preserve=mode,ownership system_files/usr/share/{konsole,ublue-os,glib-2.0} /usr/share/; cp -rf --no-preserve=mode,ownership system_files/etc/xdg/konsolerc /etc/xdg/; cp -f system_files/etc/profile.d/tippos-invite.sh /etc/profile.d/
 python3 build_files/boutique.py > /captures/boutique.txt 2>&1 || { cat /captures/boutique.txt; exit 1; }
+python3 build_files/terminal.py >> /captures/boutique.txt 2>&1; grep -E '<ToolBar|<gui' /usr/share/kxmlgui5/konsole/konsoleui.rc >> /captures/boutique.txt; timeout 400 flatpak update --system --appstream -y >> /captures/boutique.txt 2>&1
 cat /captures/boutique.txt; glib-compile-schemas --strict --dry-run /usr/share/glib-2.0/schemas 2>&1 | grep -i tippos
 case $PASSE in sombre) passe sombre fr_FR.UTF-8 non ;; clair) passe clair fr_FR.UTF-8 oui ;; japonais) passe japonais ja_JP.UTF-8 non 1.5 ;; anglais) passe anglais en_US.UTF-8 oui ;; esac
 ls -la /captures
