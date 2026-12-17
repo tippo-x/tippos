@@ -14,7 +14,7 @@ kwin_wayland --virtual --width 1920 --height 1080 --scale "$ECHELLE" --no-locksc
 export WAYLAND_DISPLAY=wayland-9 QT_QPA_PLATFORM=wayland
 [ "$CLAIR" = oui ] && plasma-apply-colorscheme TippOSLight
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_CURRENT_DESKTOP HOME LANG LC_ALL XDG_DATA_DIRS XDG_CONFIG_DIRS
-kbuildsycoca6 >/dev/null 2>&1; kded6 & /usr/libexec/xdg-desktop-portal-kde & sleep 1; /usr/libexec/xdg-desktop-portal & plasmashell & sleep 16
+kbuildsycoca6 >/dev/null 2>&1; kded6 & /usr/libexec/xdg-desktop-portal-kde & sleep 1; /usr/libexec/xdg-desktop-portal & plasmashell & sleep 14
 photo() { timeout 25 spectacle -b -n -f -o "/captures/$MODE-$1.png" >/dev/null 2>&1; [ -s "/captures/$MODE-$1.png" ] || echo "!! pas de capture $1"; }
 konsole & K=$!; sleep 5; photo terminal
 gdbus call --session -d org.kde.konsole-$K -o /Windows/1 -m org.kde.konsole.Window.newSession; sleep 3; photo terminal-onglets; kill $K; sleep 2
