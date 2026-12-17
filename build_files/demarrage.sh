@@ -41,6 +41,8 @@ U
 # L'écran d'attente reste jusqu'à la fin, même sur un disque lent : avant, systemd l'arrêtait au bout de 40 s et le bureau se construisait sous les yeux
 mkdir -p "$G/plasma-ksplash.service.d"; printf '[Service]\nTimeoutStartSec=85\n' > "$G/plasma-ksplash.service.d/10-tippos.conf"
 systemctl disable tippos-apres-bureau.timer 2>/dev/null; rm -f "$D/tippos-apres-bureau.timer"; systemctl enable tippos-apres-bureau.service; systemctl --global enable tippos-bureau-pret.service
+# systemd-nsresourced : une question sur un compte inconnu le réveille très tôt, et tout l'attend 6 à 7 s (mesuré). Ne sert qu'aux conteneurs systemd-nspawn sans administrateur.
+systemctl disable systemd-nsresourced.socket 2>/dev/null
 # 3. La connexion n'attend plus Internet, ni les comptes d'un réseau d'entreprise
 sed -E '/^After=/s/ ?(network\.target|remote-fs\.target|nss-user-lookup\.target)//g; /^After=$/d' $S/systemd-user-sessions.service > /tmp/u && install -m644 /tmp/u "$D/systemd-user-sessions.service"
 sed -E '/^After=/s/ ?(vmtoolsd\.service|kmsconvt@tty1\.service)//g; s/udevadm settle --timeout=10/udevadm settle --timeout=3/' $S/plasmalogin.service > /tmp/u && install -m644 /tmp/u "$D/plasmalogin.service"
