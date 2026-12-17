@@ -170,7 +170,7 @@ DESSIN = r'''    // ---- TippOS : une ligne de menu ----
     // flèche de sous-menu
     const int droite = rect.right() + 1 - TipposMenu::Droite;
     if (menuItemOption->menuItemType == QStyleOptionMenuItem::SubMenu) {
-        const QRect r = visualRect(option, QRect(droite - 14, rect.top() + (rect.height() - 14) / 2, 14, 14));
+        const QRect r = visualRect(option, QRect(droite - 9, rect.top() + (rect.height() - 14) / 2, 14, 14));
         const QPolygonF fleche = reverseLayout ? QPolygonF({QPointF(15, 6), QPointF(9, 12), QPointF(15, 18)}) : QPolygonF({QPointF(9, 6), QPointF(15, 12), QPointF(9, 18)});
         trait(r, fleche, presence * (selected ? 1 : 0.5));
     }
@@ -352,6 +352,7 @@ QList<QAction *> ContextMenu::bureau(Plasma::Containment *cont)
             a->setIcon(tipposIcone("nouveau", a->icon()));
         } else if (nom == u"edit-paste"_s) {
             a->setIcon(tipposIcone("coller", a->icon()));
+            a->setText(tippos("Paste", "Coller", "貼り付け", a->text()));
         } else if (nom == u"view-list-icons"_s || nom == u"tippos-menu-ranger-symbolic"_s) {
             a->setText(tippos("Arrange icons", "Ranger les icônes", "アイコンの整列", a->text()));
             a->setIcon(tipposIcone("ranger", a->icon()));

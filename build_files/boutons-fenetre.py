@@ -6,6 +6,8 @@
   - panneau latéral, sélection, barres de défilement (cachées au repos), verre uni sous toutes les fenêtres Qt
 Tout ou rien : si un repère manque dans les sources, aucun fichier n'est changé."""
 import re, subprocess, sys, urllib.request
+try: import mesures as M
+except Exception as e: print(f"::warning title=TippOS::mesures.py illisible ({e}) : les fenêtres gardent les coins de KDE"); sys.exit(1)
 R = sys.argv[1]
 F = {}                                              # fichiers changés, écrits seulement à la fin
 
@@ -111,10 +113,28 @@ changer(D, "    setResizeOnlyBorders(QMarginsF(extSides, 0, extSides, extBottom)
 changer(D, "setBorderRadius(KDecoration3::BorderRadius(0, 0, bottomRightRadius, bottomLeftRadius));",
         "const qreal haut = sansBarre && m_internalSettings->roundedCorners() && !isTopEdge() ? m_scaledCornerRadius : 0;\n"
         "    setBorderRadius(KDecoration3::BorderRadius(isLeftEdge() ? 0 : haut, isRightEdge() ? 0 : haut, bottomRightRadius, bottomLeftRadius));")
-# Liseré : blanc à 18 % en sombre, encre à 14 % en clair
+# Rayon : KDE plafonne le réglage à 8, puis le multiplie par une mesure tirée de la police (24 px chez nous), alors que le verre et le contenu étaient coupés
+# à 16 : liseré interrompu en bas, frange de flou en haut. Une seule valeur, la même que celle du verre.
+changer(D, "KDecoration3::snapToPixelGrid(((m_internalSettings->otherCornerRadius() < 0) ? m_internalSettings->cornerRadius() : m_internalSettings->otherCornerRadius()) * settings()->smallSpacing(), window()->nextScale());",
+        f"KDecoration3::snapToPixelGrid({M.FENETRE}, window()->nextScale()); // TippOS : build_files/mesures.py")
+# Barre de titre en verre seulement au-dessus d'une page en verre ; ailleurs (Réglages, applis venues d'ailleurs) la page est pleine : barre pleine, de la même couleur
+changer(D, "QColor Decoration::titleBarColor() const\n{", r'''static bool tipposVerre(const QString &classe)
+{
+    static const char *verre[] = {"tippos", "org.kde.dolphin", "org.kde.kwrite", "org.kde.kate", "org.kde.ark", "org.kde.gwenview", "org.kde.okular", "org.kde.kcalc",
+                                  "org.kde.konsole", "org.kde.partitionmanager", "portal.desktop.kde", "xdg-desktop-portal-kde"};
+    for (const char *v : verre)
+        if (classe.contains(QLatin1String(v), Qt::CaseInsensitive))
+            return true;
+    return false;
+}
+
+QColor Decoration::titleBarColor() const
+{''')
+changer(D, "            opacity = 100;\n        color.setAlpha(", "            opacity = 100;\n        if (!tipposVerre(c->windowClass()))\n            opacity = 100;\n        color.setAlpha(")
+# Liseré : blanc en sombre, encre en clair
 changer(D, "        const auto color = KColorUtils::mix(window()->color(window()->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::Frame),\n"
            "                                            window()->palette().text().color(),\n                                            KColorScheme::frameContrast());",
-        "        QColor color = fontColor();\n        color.setAlphaF(qGray(color.rgb()) > 128 ? 0.18 : 0.14);")
+        f"        QColor color = fontColor();\n        color.setAlphaF(qGray(color.rgb()) > 128 ? {M.LISERE_SOMBRE} : {M.LISERE_CLAIR});")
 
 ### Style #####################################################################################################
 S, HE, BL = "kstyle/darklystyle.cpp", "kstyle/darklyhelper.cpp", "kstyle/darklyblurhelper.cpp"
@@ -716,6 +736,8 @@ void polir(QWidget *w)
         f.setPointSizeF(f.pointSizeF() * 0.9375);                        // 12,5 px : titres de groupe
         f.setWeight(QFont::Weight(650));
         v->setFont(f);
+        // Cachée au repos, la barre de défilement gardait sa place : pastilles décalées et « Emplacements récents » coupé. La molette et le clavier suffisent.
+        v->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         new Emplacements(v);
     } else if (w->inherits("KItemListContainer")) {
         w->setProperty("tippos_poli", true);
@@ -795,7 +817,7 @@ for nom in ("NoPen", "Frame"):
 changer(S, "        drawIndicatorArrowPrimitive(ArrowDown_Small, &copy, painter, widget);\n", "")
 changer(S, "        const auto color(_helper->toolButtonColor(palette, mouseOver, hasFocus, sunken, opacity, mode));\n        _helper->renderToolButtonFrame(painter, rect, color, sunken);\n    }\n\n    return true;",
         "        const auto color(_helper->toolButtonColor(palette, mouseOver, hasFocus, sunken, opacity, mode));\n"
-        "        if (Tippos::navigation(widget))\n            _helper->renderToolButtonFrame(painter, rect, _helper->alphaColor(palette.color(QPalette::WindowText), enabled ? 0.08 : 0.035), false);\n"
+        "        if (Tippos::navigation(widget))\n            _helper->renderToolButtonFrame(painter, rect, _helper->alphaColor(palette.color(QPalette::WindowText), enabled ? 0.11 : 0.075), false);\n"
         "        _helper->renderToolButtonFrame(painter, rect, color, sunken);\n    }\n\n    return true;")
 # Barres de défilement : cachées au repos, visibles pendant le défilement et sous le pointeur
 changer(S, "    if (StyleConfigData::animationsEnabled()) {\n        color.setAlphaF(color.alphaF() * (0.7 + 0.3 * grooveAnimationOpacity));\n    }",

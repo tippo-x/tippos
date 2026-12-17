@@ -95,8 +95,8 @@ retoucher("bz-category-tile.ui",
     (prop("halign", 3) + prop("xalign", "0.5"), prop("halign", 1) + prop("xalign", 0)))
 
 # ---- 5. Feuille de style : celle de Bazaar, puis la nôtre, avec l'arrondi des autres fenêtres
-m = re.search(r"(?m)^CornerRadius=(\d+)", open("/etc/xdg/darklyrc", encoding="utf-8").read()) if os.path.exists("/etc/xdg/darklyrc") else None
-ecrire("style.css", lire("style.css") + "\n" + open(f"{ICI}/boutique.css", encoding="utf-8").read().replace("@ARRONDI@", f"{m[1] if m else 16}px") + """
+import mesures      # build_files/mesures.py
+ecrire("style.css", lire("style.css") + "\n" + open(f"{ICI}/boutique.css", encoding="utf-8").read().replace("@ARRONDI@", f"{mesures.FENETRE}px") + """
 /* Premier lancement : l'explication et l'étape en cours, seulement si l'attente dure */
 @keyframes tippos-arrive { from { opacity: 0; } to { opacity: .62; } }
 .tippos-attente { font-size: 14px; opacity: .62; animation: tippos-arrive 300ms ease-out 4s both; }

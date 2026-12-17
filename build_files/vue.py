@@ -108,10 +108,19 @@ cadre = bloc("WindowHeapDelegate.qml", d, "            // Not using FrameSvg hov
 icone = bloc("WindowHeapDelegate.qml", d, "        Kirigami.Icon {\n            id: icon\n", "\n        HoverHandler {\n            id: hoverHandler")
 fermer = bloc("WindowHeapDelegate.qml", d, "            sourceComponent: PC3.Button {", "\n        }\n\n        Component.onDestruction")
 d = changer("WindowHeapDelegate.qml", d,
-    (cadre, '''            Rectangle {
+    (cadre, '''            // Une fenêtre de verre n'est plus floutée dans une vignette : sans ce fond, les vagues du fond d'écran passaient en travers du texte
+            Rectangle {
+                z: -1
+                anchors.fill: parent
+                radius: 20 * Math.min(1, mainContent.width / Math.max(1, thumb.naturalWidth))
+                color: Kirigami.Theme.backgroundColor
+                opacity: .92 * partialActivationFactor
+                visible: !thumb.activeHidden
+            }
+            Rectangle {
                 anchors { fill: parent; margins: -6.5 }
-                // Suit l'arrondi de la fenêtre (16 px), réduit comme elle
-                radius: 16 * Math.min(1, mainContent.width / Math.max(1, thumb.naturalWidth)) + 6.5
+                // Suit l'arrondi de la fenêtre (mesures.py), réduit comme elle
+                radius: 20 * Math.min(1, mainContent.width / Math.max(1, thumb.naturalWidth)) + 6.5
                 color: "transparent"
                 border { width: 3; color: "#6a8dff" }
                 opacity: !thumb.windowHeap.dragActive && (hoverHandler.hovered || (thumb.selected && Window.window?.activeFocusItem)) && windowHeap.effectiveOrganized ? 1 : 0

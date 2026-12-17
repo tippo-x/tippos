@@ -3,7 +3,6 @@
 
   tippos-clavier etat                                     état actuel (JSON)
   tippos-clavier preparer                                 avant l'ouverture de la toute première session : écrit les réglages, sans rien lancer
-  tippos-clavier alleger                                  une fois : retire le clavier à l'écran d'un PC sans écran tactile
   tippos-clavier auto                                     première connexion : devine et applique (si « preparer » ne l'a pas fait)
   tippos-clavier appliquer --disposition jp --langues ja  applique un choix
 """
@@ -12,7 +11,6 @@ import argparse, glob, json, os, re, subprocess, sys, time
 HOME = os.path.expanduser("~")
 CONF = os.environ.get("XDG_CONFIG_HOME", f"{HOME}/.config")
 ETAT = os.path.join(os.environ.get("XDG_STATE_HOME", f"{HOME}/.local/state"), "tippos", "clavier.json")
-CLAVIER_ECRAN = "/usr/share/applications/org.kde.plasma.keyboard.desktop"
 MOTEURS = {"ja": "mozc", "ko": "hangul", "zh": "pinyin"}
 # Code pays annoncé par certains claviers USB (norme HID, §6.2.1) → disposition
 HID_PAYS = {2: "be", 4: "ca", 5: "cz", 6: "dk", 7: "fi", 8: "fr", 9: "de", 10: "gr", 11: "il", 12: "hu", 14: "it", 15: "jp", 16: "kr",
@@ -62,15 +60,6 @@ def deviner():
     # au Japon, une disposition non japonaise est à confirmer (assistant de bienvenue).
     return {"disposition": disp, "variante": variante, "installateur": bool(choisi), "langues": langues, "a_confirmer": not sur and (japon != (disp == "jp")), "annoncees": sorted(annoncees)}
 
-def tactile():
-    """Un écran tactile ? Sans lui, le clavier à l'écran de KDE restait chargé pour rien (165 Mo, mesuré)."""
-    bit = lambda t, n: sum(int(m, 16) << 64 * i for i, m in enumerate(reversed(t.split()))) >> n & 1
-    for d in glob.glob("/sys/class/input/input*"):
-        try:
-            if bit(open(f"{d}/properties").read(), 1) and bit(open(f"{d}/capabilities/abs").read(), 0x35): return True        # écran direct, plusieurs doigts
-        except (OSError, ValueError): continue
-    return False
-
 def ecrire_ini(fichier, groupes, cle, valeur, notifier=True):
     g = [a for x in groupes for a in ("--group", x)]
     lancer("kwriteconfig6", "--file", fichier, *g, *(["--notify"] if notifier else []), "--key", cle, valeur)
@@ -97,14 +86,7 @@ def preparer():
     if moteurs:
         ecrire_profil(disposition + (f"-{variante}" if variante else ""), moteurs)
         ecrire_ini("kwinrc", ["Wayland"], "InputMethod", "/usr/share/applications/org.fcitx.Fcitx5.desktop", notifier=False)
-    elif tactile(): ecrire_ini("kwinrc", ["Wayland"], "InputMethod", CLAVIER_ECRAN, notifier=False)
     noter(disposition, variante, d["langues"])
-
-def alleger():
-    """Une seule fois par compte (preparer-session) : le clavier à l'écran reste sur les écrans tactiles et s'en va des autres PC. Il se remet dans Réglages, Clavier à l'écran."""
-    r = lancer("kreadconfig6", "--file", "kwinrc", "--group", "Wayland", "--key", "InputMethod")
-    if r is None or r.stdout.strip() not in ("", CLAVIER_ECRAN): return                    # Fcitx (japonais…) ou un autre choix : on n'y touche pas
-    ecrire_ini("kwinrc", ["Wayland"], "InputMethod", CLAVIER_ECRAN if tactile() else "", notifier=False)      # vide, et pas absent : Fedora le met d'office (kde-settings)
 
 def appliquer(disposition, langues, variante=""):
     modele = "jp106" if disposition == "jp" else "pc105"
@@ -113,7 +95,7 @@ def appliquer(disposition, langues, variante=""):
     # Écran de connexion et console (règle polkit : sans mot de passe pour un administrateur présent)
     lancer("localectl", "--no-ask-password", "set-x11-keymap", disposition, modele, variante)
     moteurs = [MOTEURS[x] for x in langues if x in MOTEURS]
-    fcitx = "/usr/share/applications/org.fcitx.Fcitx5.desktop"
+    fcitx = "/usr/share/applications/org.fcitx.Fcitx5.desktop"; clavier_ecran = "/usr/share/applications/org.kde.plasma.keyboard.desktop"
     # Fcitx doit toujours être lancé PAR KWin : démarré autrement, il n'est pas relié au clavier.
     # D'où --auto-start=no sur tous les appels D-Bus, et un changement de réglage KWin pour le (re)lancer.
     ctl = ["busctl", "--user", "--auto-start=no", "call", "org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1"]
@@ -126,7 +108,7 @@ def appliquer(disposition, langues, variante=""):
         else:
             ecrire_profil(nom, moteurs)
             ecrire_ini("kwinrc", ["Wayland"], "InputMethod", ""); time.sleep(.6)
-    ecrire_ini("kwinrc", ["Wayland"], "InputMethod", fcitx if moteurs else CLAVIER_ECRAN if tactile() else "")
+    ecrire_ini("kwinrc", ["Wayland"], "InputMethod", fcitx if moteurs else clavier_ecran)
     lancer("busctl", "--user", "emit", "/Layouts", "org.kde.keyboard", "reloadConfig")
     noter(disposition, variante, langues)
 
@@ -136,12 +118,11 @@ def etat():
     return {"choix": e, "devine": deviner(), "fuseau": fuseau()}
 
 p = argparse.ArgumentParser(); s = p.add_subparsers(dest="action", required=True)
-s.add_parser("etat"); s.add_parser("auto"); s.add_parser("preparer"); s.add_parser("alleger"); a = s.add_parser("appliquer")
+s.add_parser("etat"); s.add_parser("auto"); s.add_parser("preparer"); a = s.add_parser("appliquer")
 a.add_argument("--disposition", required=True); a.add_argument("--variante", default=""); a.add_argument("--langues", default="")
 o = p.parse_args()
 if o.action == "etat": print(json.dumps(etat()))
 elif o.action == "preparer": preparer()
-elif o.action == "alleger": alleger()
 elif o.action == "auto":
     if not os.path.exists(ETAT): d = deviner(); appliquer(d["disposition"], d["langues"], d["variante"]); print(json.dumps(d))
 else:

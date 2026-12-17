@@ -1,9 +1,9 @@
-#!/usr/bin/python3 -IS
+#!/usr/bin/python3
 """1. Compte venu d'un autre système KDE (Bazzite, Kinoite…) : range son ancien bureau et laisse TippOS poser le sien.
 2. Pose les raccourcis TippOS dans le compte. KDE ne lit pas ceux du système : il faut les écrire ici, avant KWin.
 Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé.
   preparer-session retour     avant de revenir à la version d'avant (appelé par « versions retour ») : défait ce qu'une version plus ancienne ne sait pas lire"""
-import os, re, sys, time          # tourne avant KWin, à chaque ouverture : les modules lourds (json, shutil, subprocess, urllib) ne sont lus que là où ils servent
+import json, os, re, shutil, subprocess, sys, time, urllib.parse
 VERSION = "5"
 E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); M = f"{E}/raccourcis"
 C = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "kglobalshortcutsrc")
@@ -20,7 +20,6 @@ def lire(p):
 # ---- Retour à la version d'avant. La 1.5 ne connaît ni l'horloge TippOS (une icône d'erreur prenait sa place, plus d'heure à l'écran) ni la nouvelle police.
 # Sans leurs témoins, la 1.6 refait tout cela si on y revient.
 def retour():
-    import shutil
     conf = os.path.dirname(C); j = f"{E}/confort.json"
     def remplacer(p, a, b):
         try: t = open(p, encoding="utf-8").read()
@@ -42,7 +41,6 @@ def migrer():
     try: ancien = "org.tippos." not in open(bureau, encoding="utf-8").read()
     except OSError: ancien = False                                   # compte neuf : rien à migrer
     if ancien:
-        import shutil
         garde = f"{conf}/avant-tippos-{time.strftime('%Y%m%d-%H%M%S')}"; os.makedirs(garde)
         for f in ("plasma-org.kde.plasma.desktop-appletsrc", "plasmashellrc", "plasmarc", "kdeglobals", "kwinrc", "ksplashrc", "kcminputrc", "breezerc", "kglobalshortcutsrc",
                   "konsolerc", "gtkrc", "gtkrc-2.0", "kdedefaults", "autostart/bazzite-portal.desktop", "autostart/steam.desktop"):
@@ -95,7 +93,6 @@ except (OSError, ValueError): pass
 def police():
     temoin = f"{E}/police"; j = f"{E}/confort.json"; k = f"{os.path.dirname(C)}/kdeglobals"
     if os.path.exists(temoin): return
-    import json, shutil
     neuve = lambda v: re.sub(r"^Inter,([^,]*,[^,]*,[^,]*),400,", r"Google Sans Flex,\1,500,", v).replace("Inter,", "Google Sans Flex,", 1) if v.startswith("Inter,") else v
     try: e = json.load(open(j, encoding="utf-8")); bases = e["bases"]; b = {c: neuve(v) for c, v in bases.items()}
     except (OSError, ValueError, KeyError, TypeError, AttributeError): b = bases = {}
@@ -110,7 +107,6 @@ try: police()
 except (OSError, ValueError): pass
 
 # Fond d'écran introuvable (image supprimée, clé retirée) : KDE laissait un écran blanc de plusieurs secondes à chaque ouverture de session. On remet celui de TippOS.
-def unquote(x): import urllib.parse; return urllib.parse.unquote(x)
 def fond():
     p = f"{os.path.dirname(C)}/plasma-org.kde.plasma.desktop-appletsrc"
     try: t = open(p, encoding="utf-8").read()
@@ -118,7 +114,7 @@ def fond():
     # Un autre disque ou un partage réseau n'est souvent pas encore monté ici : on garde le choix de la personne, sans même regarder (un partage muet bloquerait l'ouverture)
     ailleurs = ("/run/", "/var/run/", "/media/", "/mnt/", "/var/mnt/", "/net/")
     def voir(m):
-        f = unquote(m[2]) if "%" in m[2] else m[2]
+        f = urllib.parse.unquote(m[2])
         return m[0] if not f.startswith("/") or f.startswith(ailleurs) or os.path.lexists(f) or os.path.lexists(m[2]) else f"{m[1]}/usr/share/wallpapers/TippOS/"
     n = re.sub(r"(?m)^(Image=(?:file://)?)(.*)$", voir, t)
     if n != t: open(p + ".tmp", "w", encoding="utf-8").write(n); os.replace(p + ".tmp", p)
@@ -153,13 +149,6 @@ if not fait:
     open(f"{E}/raccourcis-poses.ini", "w", encoding="utf-8").write("\n".join(g + "\n" + "".join(f"{k}={actif(v)}\n" for k, v in kv.items()) for g, kv in lire("/usr/share/tippos/raccourcis.ini").items()))
     open(M, "w").write(VERSION)
 
-# ---- 4. Clavier à l'écran : retiré une fois des PC sans écran tactile, où il restait chargé pour rien
-if not os.path.exists(f"{E}/clavier-ecran"):
-    import subprocess
-    try: subprocess.run(["/usr/bin/tippos-clavier", "alleger"], timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); os.makedirs(E, exist_ok=True); open(f"{E}/clavier-ecran", "w").close()
-    except (OSError, subprocess.SubprocessError): pass
-
-# ---- 5. Applis GTK : même thème, même mode clair ou sombre que le bureau. Prend la place de ce programme, 10 s au plus
-try:
-    if os.access("/usr/libexec/tippos/gtk", os.X_OK): n = os.open(os.devnull, os.O_RDWR); os.dup2(n, 1); os.dup2(n, 2); os.execv("/usr/bin/timeout", ["timeout", "10", "/usr/libexec/tippos/gtk"])
-except OSError: pass
+# ---- 4. Applis GTK : même thème, même mode clair ou sombre que le bureau
+try: subprocess.run(["/usr/libexec/tippos/gtk"], timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+except (OSError, subprocess.SubprocessError): pass

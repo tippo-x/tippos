@@ -9,7 +9,7 @@ ApplicationWindow {
     title: t("Comfort", "Confort", "見やすさ・聞きやすさ")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
-    color: Qt.alpha(systeme.window, .80)
+    color: "transparent"; background: Rectangle { color: Qt.alpha(systeme.window, .80) }      // jamais dans color : Qt y oublie de doser la teinte, et la page devenait plus claire que la barre de titre
     font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
@@ -115,14 +115,14 @@ ApplicationWindow {
             Groupe { pal: f.pal; width: parent.width
                 Reglage { id: rt; titre: f.t("Text size", "Taille du texte", "文字の大きさ")
                     detail: f.t("For the system and most apps", "Pour le système et presque toutes les applis", "システムとほとんどのアプリ")
-                    info: f.t("A few apps need to be closed and opened again.", "Quelques applis demandent d'être fermées puis rouvertes.", "一部のアプリは、いったん閉じて開き直す必要があります。")
+                    info: f.t("A few apps need to be closed and opened again.", "Quelques applis demandent d’être fermées puis rouvertes.", "一部のアプリは、いったん閉じて開き直す必要があります。")
                     Choix { sujet: rt.titre; courant: f.e ? f.e.texte : ""; onChoisi: v => f.choisir("texte", v)
                         options: [{ v: "normal", label: f.t("Normal", "Normal", "ふつう"), lettres: "Aa", taille: 18 }, { v: "grand", label: f.t("Large", "Grand", "大きい"), lettres: "Aa", taille: 23 },
                                   { v: "tres-grand", label: f.t("Very large", "Très grand", "とても大きい"), lettres: "Aa", taille: 29 }, { v: "enorme", label: f.t("Huge", "Énorme", "特大"), lettres: "Aa", taille: 37 }] }
                 }
                 Reglage { id: rc; titre: f.t("Pointer", "Curseur", "マウスカーソル")
-                    detail: f.t("Easier to find on the screen", "Plus facile à retrouver à l'écran", "画面で見つけやすくなります")
-                    info: f.t("Apps that are already open may keep the old size until you reopen them.", "Les applis déjà ouvertes gardent parfois l'ancienne taille jusqu'à leur réouverture.", "すでに開いているアプリは、開き直すまで前の大きさのままのことがあります。")
+                    detail: f.t("Easier to find on the screen", "Plus facile à retrouver à l’écran", "画面で見つけやすくなります")
+                    info: f.t("Apps that are already open may keep the old size until you reopen them.", "Les applis déjà ouvertes gardent parfois l’ancienne taille jusqu’à leur réouverture.", "すでに開いているアプリは、開き直すまで前の大きさのままのことがあります。")
                     Choix { sujet: rc.titre; courant: f.e ? f.e.curseur : ""; onChoisi: v => f.choisir("curseur", v)
                         options: [{ v: "normal", label: f.t("Normal", "Normal", "ふつう"), curseur: 24 }, { v: "grand", label: f.t("Large", "Grand", "大きい"), curseur: 36 },
                                   { v: "tres-grand", label: f.t("Very large", "Très grand", "とても大きい"), curseur: 48 }] }
@@ -130,7 +130,7 @@ ApplicationWindow {
                 Reglage { id: rp; visible: !!f.e && (f.e.polices.atkinson || f.e.polices.opendyslexic)
                     titre: f.t("Easier font", "Police plus lisible", "読みやすいフォント")
                     detail: f.t("For dyslexia or tired eyes", "Pour la dyslexie ou la vue fatiguée", "ディスレクシアや見えにくさに")
-                    info: f.t("It applies to the text of the system and of most apps.", "Elle s'applique au texte du système et de la plupart des applis.", "システムとほとんどのアプリの文字に使われます。")
+                    info: f.t("It applies to the text of the system and of most apps.", "Elle s’applique au texte du système et de la plupart des applis.", "システムとほとんどのアプリの文字に使われます。")
                     Choix { sujet: rp.titre; courant: f.e ? f.e.police : ""; onChoisi: v => f.choisir("police", v)
                         options: [{ v: "defaut", label: f.t("Usual", "Habituelle", "いつもの"), lettres: "Abc 123" }]
                             .concat(f.e && f.e.polices.atkinson ? [{ v: "atkinson", label: "Atkinson Hyperlegible", lettres: "Abc 123", famille: "Atkinson Hyperlegible Next" }] : [])
@@ -141,7 +141,7 @@ ApplicationWindow {
             Rubrique { text: f.t("Colors for color blindness", "Couleurs pour les daltoniens", "色覚のための色補正") }
             Groupe { pal: f.pal; width: parent.width
                 Reglage { id: rd; titre: f.t("Correction", "Correction", "色の補正")
-                    detail: f.t("Changes the colors of the whole screen", "Change les couleurs de tout l'écran", "画面全体の色を変えます")
+                    detail: f.t("Changes the colors of the whole screen", "Change les couleurs de tout l’écran", "画面全体の色を変えます")
                     info: f.t("Pick the kind that fits you, and look at the colors below.", "Choisis celle qui te convient, et regarde les couleurs juste dessous.", "合うものを選び、下の色を見て確かめてください。")
                     Choix { sujet: f.t("Colors for color blindness", "Couleurs pour les daltoniens", "色覚のための色補正"); courant: f.e ? f.e.daltonisme : ""; onChoisi: v => f.choisir("daltonisme", v)
                         options: [{ v: "aucun", label: f.t("None", "Aucune", "なし"), couleurs: [1, 1, 1] },
@@ -165,11 +165,11 @@ ApplicationWindow {
             Rubrique { text: f.t("Help", "Aides", "補助機能") }
             Groupe { pal: f.pal; width: parent.width
                 Reglage { id: ra; glyphe: "vent"; teinte: "lagon"; titre: f.t("Reduce animations", "Réduire les animations", "アニメーションを減らす")
-                    detail: f.t("Calmer for the eyes: windows appear at once", "Plus calme pour les yeux : les fenêtres apparaissent d'un coup", "目にやさしく、ウィンドウがすぐに表示されます")
+                    detail: f.t("Calmer for the eyes: windows appear at once", "Plus calme pour les yeux : les fenêtres apparaissent d’un coup", "目にやさしく、ウィンドウがすぐに表示されます")
                     Bascule { etat: !!f.e && f.e.animations === "reduites"; Accessible.name: ra.titre; onDemande: v => f.regler("animations", v === "oui" ? "reduites" : "normales") }
                 }
-                Reglage { id: rl; glyphe: "loupe"; teinte: "bleu"; titre: f.t("Screen magnifier", "Loupe de l'écran", "画面拡大鏡")
-                    detail: f.t("Zooms into a part of the screen", "Agrandit une partie de l'écran", "画面の一部を拡大します")
+                Reglage { id: rl; glyphe: "loupe"; teinte: "bleu"; titre: f.t("Screen magnifier", "Loupe de l’écran", "画面拡大鏡")
+                    detail: f.t("Zooms into a part of the screen", "Agrandit une partie de l’écran", "画面の一部を拡大します")
                     dessous: Flow { width: parent.width; spacing: 8; topPadding: 2; visible: !!f.e && f.e.loupe; height: visible ? implicitHeight : 0
                         Touche { touches: "Win  +"; effet: f.t("zoom in", "agrandir", "拡大"); rightPadding: 8 }
                         Touche { touches: "Win  −"; effet: f.t("zoom out", "réduire", "縮小"); rightPadding: 8 }
@@ -177,8 +177,8 @@ ApplicationWindow {
                     }
                     Bascule { etat: !!f.e && f.e.loupe; Accessible.name: rl.titre; onDemande: v => f.regler("loupe", v) }
                 }
-                Reglage { id: re; visible: !!f.e && f.e.lecteur.disponible; glyphe: "son"; teinte: "violet"; titre: f.t("Screen reader", "Lecteur d'écran", "スクリーンリーダー")
-                    detail: f.t("Reads aloud what is on the screen", "Lit à voix haute ce qui est à l'écran", "画面の内容を声で読み上げます")
+                Reglage { id: re; visible: !!f.e && f.e.lecteur.disponible; glyphe: "son"; teinte: "violet"; titre: f.t("Screen reader", "Lecteur d’écran", "スクリーンリーダー")
+                    detail: f.t("Reads aloud what is on the screen", "Lit à voix haute ce qui est à l’écran", "画面の内容を声で読み上げます")
                     Bascule { etat: !!f.e && f.e.lecteur.actif; Accessible.name: re.titre; onDemande: v => f.regler("lecteur", v) }
                 }
             }
@@ -190,9 +190,9 @@ ApplicationWindow {
         id: avis
         readonly property bool montre: f.message !== "" && !f.occupe
         readonly property var mots: ({
-            erreur: [f.t("That didn't work", "Ça n'a pas marché", "うまくいきませんでした"), f.t("Try again in a moment.", "Réessaie dans un instant.", "しばらくしてからもう一度お試しください。")],
-            absente: [f.t("Nothing was changed", "Rien n'a changé", "変更していません"), f.t("This font is not on this computer.", "Cette police n'est pas sur cet ordinateur.", "このフォントはこのコンピューターにありません。")],
-            illisible: [f.t("Can't read the current settings", "Impossible de lire les réglages actuels", "現在の設定を読み取れません"), f.t("You can still try a change.", "Tu peux quand même essayer un changement.", "変更はお試しいただけます。")]
+            erreur: [f.t("That didn’t work", "Ça n’a pas marché", "うまくいきませんでした"), f.t("Try again in a moment.", "Réessaie dans un instant.", "しばらくしてからもう一度お試しください。")],
+            absente: [f.t("Nothing was changed", "Rien n’a changé", "変更していません"), f.t("This font is not on this computer.", "Cette police n’est pas sur cet ordinateur.", "このフォントはこのコンピューターにありません。")],
+            illisible: [f.t("Can’t read the current settings", "Impossible de lire les réglages actuels", "現在の設定を読み取れません"), f.t("You can still try a change.", "Tu peux quand même essayer un changement.", "変更はお試しいただけます。")]
         })[f.message] ?? dernier
         property var dernier: ["", ""]
         onMotsChanged: dernier = mots
