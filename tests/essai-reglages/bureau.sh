@@ -12,16 +12,8 @@ dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_CURRENT_D
 kbuildsycoca6 >/dev/null 2>&1; kded6 >/dev/null 2>&1 & plasmashell >/dev/null 2>&1 & sleep 18
 photo() { timeout 25 spectacle -b -n ${2:--a} -o "$C/$M-$1.png" >/dev/null 2>&1; [ -s "$C/$M-$1.png" ] || echo "!! pas de capture $1"; }
 page() { systemsettings $1 & sleep ${2:-4}; }
-# Position de la fenêtre (px logiques) pour y promener la souris
-G() { cat > /tmp/g.js <<'J'
-const w = workspace.windowList().find(w => w.resourceClass.toString().includes("systemsettings")); print("GEO " + w.x + " " + w.y + " " + w.width + " " + w.height + " " + w.caption + " cadre " + w.clientGeometry.y);
-J
-:; }
+[ $M = sombre ] && { timeout 8 /usr/lib64/qt6/bin/qml /src/tests/essai-reglages/largeurs.qml 2>&1 | grep LARG > $C/largeurs.txt; }
 systemsettings & sleep 9; photo accueil; photo accueil-ecran -f
-cat > ~/geo.py <<'P'
-import subprocess, time, sys
-print(subprocess.run(["qdbus-qt6", "org.kde.KWin", "/KWin", "org.kde.KWin.supportInformation"], capture_output=True, text=True).stdout[:0])
-P
 L=$(python3 -c "print(int(1920/$ECHELLE))"); H=$(python3 -c "print(int(1080/$ECHELLE))"); X0=$(( (L-1000)/2 )); Y0=$(( (H-700)/2 ))
 [ $M != japonais ] && { souris $((X0+720)) $((Y0+170)); sleep 1; photo accueil-survol; }
 souris $((X0+120)) $((Y0+400)) bas; sleep .3; photo lateral-mouvement; souris $((X0+120)) $((Y0+400)) bas; sleep 2; photo lateral-bas
@@ -33,4 +25,6 @@ page kcm_proxy; photo avance
 page kcm_landingpage 3
 souris $((X0+120)) $((Y0+75)) clic; sleep 1; souris $((X0+121)) $((Y0+76)) clavier "proxy"; sleep 2; photo recherche
 souris $((X0+120)) $((Y0+75)) clavier "******"; souris $((X0+121)) $((Y0+76)) clavier "clavier"; sleep 2; photo recherche-groupe
-if [ $M = sombre ]; then for p in kcm_notifications kcm_screenlocker kcm_autostart kcm_about-distro kcm_pulseaudio kcm_keys; do page $p 5; photo page-$p; done; fi
+if [ $M = sombre ]; then souris $((X0+120)) $((Y0+75)) clavier "*******"
+  for p in kcm_notifications kcm_screenlocker kcm_about-distro kcm_keys kcm_kwintabbox kcm_kwin_virtualdesktops; do page $p 4; photo page-$p; done
+  for p in $(sed -n 's/^\(kcm_[^|]*\)|.*/\1/p' /src/build_files/reglages.py); do echo "PAGE $p"; page $p 1.2; pgrep -x systemsettings >/dev/null || echo "!! fermé après $p"; done; fi

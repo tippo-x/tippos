@@ -7,7 +7,7 @@ cp -r build_files /ctx; bash /tmp/prep.sh > /captures/prep.log 2>&1 || tail -30 
 rpm -q qt6-qtshadertools-devel kf6-kitemviews-devel || dnf5 -y install qt6-qtshadertools-devel 2>&1 | tail -3
 bash /ctx/reglages.sh > /captures/compilation.log 2>&1 || { echo "== NON compilé"; grep -n "rror" /captures/compilation.log | head -30; tail -15 /captures/compilation.log; exit 1; }
 tail -8 /captures/compilation.log; cp -a /out/reglages/. /
-cp -a system_files/usr/share/. /usr/share/; cp -a system_files/etc/. /etc/
+cp -a system_files/usr/share/. /usr/share/; cp -a system_files/etc/. /etc/; [ -d icones ] && cp -a icones/system_files/usr/share/icons/. /usr/share/icons/
 cd /tmp; X=$(find /usr/share/plasma-wayland-protocols -name fake-input.xml | head -1); wayland-scanner client-header "$X" fi.h; wayland-scanner private-code "$X" fi.c
 gcc -I/tmp -o /usr/bin/souris /src/tests/essai-reglages/souris.c fi.c -lwayland-client -lm || echo "souris non compilée"
 useradd -m essai 2>/dev/null; chmod -R a+rw /dev/dri 2>/dev/null; chmod 777 /captures
