@@ -189,6 +189,8 @@ systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-
 # Message « Système de fichiers non pris en charge » à chaque clé USB : inquiétant et inutile
 systemctl --global disable ntfs-nag.service 2>/dev/null || true; rm -f /usr/lib/systemd/user/ntfs-nag.service
 
+# Démarrage : la connexion et le bureau d'abord
+bash /ctx/demarrage.sh
 ### 6. CACHES ET DÉMARRAGE ##################################################
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
 fc-cache -f

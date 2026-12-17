@@ -1,0 +1,46 @@
+#!/bin/bash
+# Démarrage rapide : l'écran de connexion et le bureau passent avant tout ce qui n'est pas nécessaire pour les afficher.
+#   demarrage.sh [dossier des unités]      (dans l'image : /usr/lib/systemd/system ; pour un essai sur une machine : /etc/systemd/system)
+# Mesuré le 2026-12-17 (VM, disque lent) : 150 s de l'allumage au bureau, la connexion n'apparaissait qu'à la 96e seconde, après Internet et un contrôle de santé.
+D=${1:-/usr/lib/systemd/system}; S=/usr/lib/systemd/system
+# 1. Inutiles pour presque tout le monde, et personne ne les attend : arrêtés (chacun reste installé, et se relance à la main)
+INUTILES="input-remapper lvm2-monitor lvm-devices-import mcelog gssproxy sssd rpc-statd-notify kmsconvt@tty1 systemd-homed systemd-homed-activate uresourced vboxservice vmtoolsd vgauthd incus-workaround systemd-pstore"
+for u in $INUTILES; do systemctl disable "$u.service" 2>/dev/null; done
+# 2. Utiles, mais pas avant le bureau : lancés 25 secondes après le démarrage, sans se bousculer
+APRES="tuned.service tuned-ppd.service ModemManager.service smartd.service greenboot-healthcheck.service bootloader-update.service cardwired.service thermald.service intel_lpmd.service lm_sensors.service cups.service cups.path avahi-daemon.service chronyd.service auditd.service firewalld.service tippos-variante.service bazzite-flatpak-manager.service bazzite-hardware-setup.service"
+GARDES="firewalld.service auditd.service"          # sécurité : jamais repoussés
+L=""; for u in $APRES; do case " $GARDES " in *" $u "*) continue;; esac; [ -e "$S/$u" ] && systemctl is-enabled -q "$u" 2>/dev/null && { systemctl disable "$u" 2>/dev/null; L="$L $u"; }; done
+[ -n "$L" ] && echo "$L" > "${LISTE:-/usr/share/tippos/apres-bureau}"
+cat > "$D/tippos-apres-bureau.service" <<'U'
+[Unit]
+Description=TippOS : services utiles mais pas urgents, lancés une fois le bureau affiché
+After=graphical.target
+[Service]
+Type=exec
+# Le bureau prévient en créant ce fichier (tippos-bureau-pret.service) ; sans session ouverte, on n'attend pas plus de 3 minutes
+ExecStart=/bin/sh -c 'i=0; while [ $i -lt 90 ] && ! ls /run/user/*/tippos-bureau-pret >/dev/null 2>&1; do sleep 2; i=$((i+1)); done; sleep 8; f=/usr/share/tippos/apres-bureau; [ -e /etc/tippos/apres-bureau ] && f=/etc/tippos/apres-bureau; for u in $(cat $f); do systemctl start "$u" || true; sleep 1; done'
+Nice=10
+IOSchedulingClass=idle
+[Install]
+WantedBy=graphical.target
+U
+G=${D%/system}/user; mkdir -p "$G"
+cat > "$G/tippos-bureau-pret.service" <<'U'
+[Unit]
+Description=TippOS : le bureau est affiché
+After=plasma-workspace.target plasma-plasmashell.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/touch %t/tippos-bureau-pret
+[Install]
+WantedBy=plasma-workspace.target
+U
+# L'écran d'attente reste jusqu'à la fin, même sur un disque lent : avant, systemd l'arrêtait au bout de 40 s et le bureau se construisait sous les yeux
+mkdir -p "$G/plasma-ksplash.service.d"; printf '[Service]\nTimeoutStartSec=180\n' > "$G/plasma-ksplash.service.d/10-tippos.conf"
+systemctl disable tippos-apres-bureau.timer 2>/dev/null; rm -f "$D/tippos-apres-bureau.timer"; systemctl enable tippos-apres-bureau.service; systemctl --global enable tippos-bureau-pret.service
+# 3. La connexion n'attend plus Internet, ni les comptes d'un réseau d'entreprise
+sed -E '/^After=/s/ ?(network\.target|remote-fs\.target|nss-user-lookup\.target)//g; /^After=$/d' $S/systemd-user-sessions.service > /tmp/u && install -m644 /tmp/u "$D/systemd-user-sessions.service"
+sed -E '/^After=/s/ ?(vmtoolsd\.service|kmsconvt@tty1\.service)//g; s/udevadm settle --timeout=10/udevadm settle --timeout=3/' $S/plasmalogin.service > /tmp/u && install -m644 /tmp/u "$D/plasmalogin.service"
+for f in $S/plasmalogin.service.d/*.conf; do [ -e "$f" ] && grep -q '^After=.*vmtoolsd' "$f" && { mkdir -p "$D/plasmalogin.service.d"; sed '/^After=/d' "$f" > "$D/plasmalogin.service.d/$(basename "$f")"; }; done
+rm -f /tmp/u; echo "démarrage : repoussés après le bureau :$L"
