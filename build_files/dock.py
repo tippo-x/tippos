@@ -70,6 +70,8 @@ changer(f"{T}/qml/Task.qml",
         onHoveredChanged: if (hovered) task.tasksRoot.tipposVue(tipposTemoin); else task.tasksRoot.tipposPartie = true
         onPointChanged: task.tasksRoot.tipposVue(tipposTemoin)
     }
+    // L'aperçu ne se remplit que s'il est permis au moment où la souris arrive ; le silence levé juste après, il s'ouvrait sans contenu
+    onActiveChanged: if (active && containsMouse) task.updateMainItemBindings()
 """),
  ("property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect", "property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect && !(task.tasksRoot.tipposLoupe && !task.inPopup)"),
  ('''            id: icon

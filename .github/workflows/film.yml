@@ -14,7 +14,7 @@ jobs:
   film:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
-    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", FILM_SCENES: "${{ inputs.scenes || 'notif-ferme,dock-,fen-lancer,ranger-pose' }}", FILM_FACTEUR: "${{ inputs.facteur || '8' }}" }
+    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", FILM_SCENES: "${{ inputs.scenes || 'notif-ferme,dock-,fen-lancer,ranger-pose' }}", FILM_FACTEUR: "${{ inputs.facteur || '8' }}", FILM_BLOCS: "fenetre" }
     steps:
       - run: |
           [[ $IMAGE =~ ^[a-z0-9][a-zA-Z0-9./:@_-]+$ ]] || { echo "Nom d'image invalide"; exit 1; }

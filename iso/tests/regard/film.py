@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Le mouvement de TippOS, filmé au ralenti : chaque scène donne une bande d'images horodatées et quelques mesures.
-  film.py --disque tippos.raw --sortie film [--image nom] [--fin heure limite]     (mêmes options que regard.py ; FILM_FACTEUR=8 : ralenti, FILM_SCENES=menu,volume : choix)
+  film.py --disque tippos.raw --sortie film [--image nom] [--fin heure limite]     (mêmes options que regard.py ; FILM_FACTEUR=8 : ralenti, FILM_SCENES=menu,volume : choix ; FILM_BLOCS="fenetre bulles" : groupes joués)
 Les serveurs n'ont pas de carte graphique : KWin y coupe ses animations, on les force, et on les ralentit avec le réglage de vitesse de KDE. Une durée écrite en dur
 ne ralentit pas : elle se voit tout de suite. Les heures affichées sont ramenées à la vitesse normale."""
 import json, os, socket, sys, threading, time, traceback
@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 import regard as R
 from regard import vm, o, LARGEUR, HAUTEUR, Echec, attendre, fenetres, calme
 from planche import ecrire
-FACTEUR = float(os.environ.get("FILM_FACTEUR", "8")); CHOIX = [c for c in os.environ.get("FILM_SCENES", "").split(",") if c]
+FACTEUR = float(os.environ.get("FILM_FACTEUR", "8")); BLOCS = os.environ.get("FILM_BLOCS", "").split(); CHOIX = [c for c in os.environ.get("FILM_SCENES", "").split(",") if c]
 dans_session, lancer = R.dans_session, R.lancer; scenes, mesures = [], []
 
 class Camera(threading.Thread):
@@ -176,7 +176,8 @@ def tout_filmer():
         for a in ("clair", "sombre"): filmer(f"theme-{a}", f"Passage en {a}", lambda: lancer(f"/usr/libexec/tippos/apparence {a}"), duree=6, maxi=25, repos=2.5)
     def retour():
         filmer("session", "Écran d'attente vers bureau", lambda: vm.sh("systemctl restart plasmalogin", 60), duree=40, maxi=75, repos=6)
-    for f in (menus, enchaine, presse, bulles, droit, dock_survol, fenetre, plusieurs, applis, bienvenue, seance, theme, retour): bloc(f)
+    for f in (menus, enchaine, presse, bulles, droit, dock_survol, fenetre, plusieurs, applis, bienvenue, seance, theme, retour):
+        if not BLOCS or f.__name__ in BLOCS: bloc(f)
 
 def preparer():
     os.makedirs("/tmp/regard", exist_ok=True); import subprocess
