@@ -6,7 +6,35 @@ Il fait : barre de 34 px, nom de la fenêtre active, date et heure dans la langu
 
 ## Mesures
 
-À VENIR
+Même machine virtuelle (4 cœurs, 8 Go, **sans carte graphique**), même session, trois passages, valeur médiane. Mémoire = PSS. « En plus » : par rapport à plasmashell sans barre ni Dock.
+
+| Disposition | plasmashell | en plus | programme Rust | mémoire du système en plus |
+|---|---|---|---|---|
+| sans barre ni Dock | 177,3 Mo | | | |
+| barre seule | 302,4 Mo | 125,1 Mo | | 85 Mo |
+| Dock seul | 249,3 Mo | 72,1 Mo | | 66 Mo |
+| barre et Dock, comme aujourd'hui | 343,1 Mo | 165,8 Mo | | 122 Mo |
+| barre et Dock réduits à ce que fait le prototype | 278,1 Mo | 100,8 Mo | | 90 Mo |
+| **prototype** | 184,2 Mo | 6,9 Mo | **4,0 Mo** | 7 Mo |
+| prototype relié à AccessKit | 179,9 Mo | 2,6 Mo | 5,8 Mo | 7 Mo |
+
+| | KDE, barre et Dock complets | Prototype |
+|---|---|---|
+| Processeur au repos | 0,02 % | 0,00 % |
+| Réveils par minute au repos | 50 | 3 |
+| Processeur pendant la loupe : programme, KWin | 11,3 %, 35,4 % | 3,4 %, 38,6 % |
+| De la demande à l'image complète | 1,93 s | 0,09 s |
+| Taille du programme | | 3,1 Mo (5,3 Mo avec AccessKit) |
+
+À lire avec prudence :
+- plasmashell charge aussi le fond d'écran et tout le bureau : 1,93 s n'est pas le temps de la barre seule.
+- La disposition réduite de KDE garde des fonctions absentes ici : menu du T, calendrier, infobulles, aperçus, clic droit.
+- Les parts ne s'additionnent pas : retirer seulement le Dock de la disposition actuelle rend 41 Mo, pas 72. Le reste est un socle commun à la barre.
+- L'écran s'assombrissait tout seul pendant certains relevés. La mémoire n'en dépend pas ; le processeur de KWin pendant la loupe, peut-être un peu.
+- Rien n'a été mesuré avec une vraie carte graphique.
+- AccessKit : la liaison seule, sans l'arbre des boutons. Elle réveille le programme 123 fois par minute, à corriger.
+
+Image comparée à celle de KDE dans la même session : écart moyen de 1,0 sur 255 pour le Dock, 1,2 à 1,5 à gauche de la barre, en sombre et en clair. Restent le contour des icônes, plus net ici, et le placement des lettres au quart de pixel.
 
 ## Choix de la bibliothèque
 
@@ -14,11 +42,11 @@ Retenu : **wayland-client** (le socle de smithay-client-toolkit), **tiny-skia** 
 
 | | wayland-client + tiny-skia | iced 0.14 + iced_layershell 0.19 | Slint 1.19 |
 |---|---|---|---|
-| Barre collée au bord (layer-shell) | direct | oui, par un projet tiers | non : fenêtres ordinaires (winit) seulement |
+| Barre collée au bord (layer-shell) | direct | oui, par un projet tiers | aucun des moteurs fournis (winit, Qt, linuxkms) |
 | Protocoles de KWin (fenêtres, flou, ombre) | direct | à ajouter à côté | à ajouter à côté |
 | Pilote graphique chargé | aucun | wgpu par défaut, tiny-skia en option | OpenGL ou Skia par défaut, logiciel en option |
-| Lecteur d'écran (AccessKit) | à brancher soi-même | absent des dépendances | fourni |
-| Licence | MIT, Apache 2.0, BSD | MIT | GPL 3, gratuite sous conditions ou payante |
+| Lecteur d'écran (AccessKit) | à brancher soi-même | absent d'iced 0.14 | fourni |
+| Licence | permissives (MIT, Apache 2.0, BSD) | MIT | GPL 3, gratuite sous conditions ou payante |
 
 - **Mémoire** : ouvrir OpenGL charge Mesa dans le programme. Deux petites surfaces qui changent une fois par minute n'en ont pas besoin.
 - **Repos** : le programme dort jusqu'à un message de KWin ou à la minute suivante. Il n'a aucune boucle d'animation à arrêter.
