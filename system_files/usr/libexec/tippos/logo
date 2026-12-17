@@ -1,0 +1,16 @@
+#!/bin/sh
+# Logo de démarrage (Plymouth) gardé à l'écran jusqu'à la première image du bureau.   logo garder | logo finir
+# Règle : quoi qu'il arrive à Plymouth, le PC arrive à l'écran de connexion. Chaque appel a un délai ; s'il n'aboutit pas, Plymouth est arrêté de force.
+#   En mode texte (console série, démarrage détaillé), « plymouth deactivate » ne répond JAMAIS : il bloquait le démarrage avant la connexion (essais d'installation du 2026-12-17).
+arreter() { timeout -k 1 5 plymouth quit "$@" 2>/dev/null || pkill -x plymouthd; return 0; }
+graphique() { grep -qwE 'rhgb|splash' /proc/cmdline && ! grep -qE 'console=(tty[SAU]|hvc|ttyAMA)|plymouth\.enable=0' /proc/cmdline; }
+case $1 in
+garder)
+    if graphique && systemctl list-jobs --no-legend plasmalogin.service 2>/dev/null | grep -q .; then
+        timeout -k 1 4 plymouth deactivate 2>/dev/null || arreter
+    else arreter; fi ;;
+finir)
+    i=0; while [ $i -lt 60 ] && ! ls /run/user/*/wayland-[0-9] >/dev/null 2>&1; do pgrep -x plymouthd >/dev/null || exit 0; sleep .5; i=$((i+1)); done
+    sleep 4; arreter --retain-splash ;;
+esac
+exit 0

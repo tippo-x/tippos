@@ -45,12 +45,13 @@ systemctl disable tippos-apres-bureau.timer 2>/dev/null; rm -f "$D/tippos-apres-
 sed -E '/^After=/s/ ?(network\.target|remote-fs\.target|nss-user-lookup\.target)//g; /^After=$/d' $S/systemd-user-sessions.service > /tmp/u && install -m644 /tmp/u "$D/systemd-user-sessions.service"
 sed -E '/^After=/s/ ?(vmtoolsd\.service|kmsconvt@tty1\.service)//g; s/udevadm settle --timeout=10/udevadm settle --timeout=3/' $S/plasmalogin.service > /tmp/u && install -m644 /tmp/u "$D/plasmalogin.service"
 for f in $S/plasmalogin.service.d/*.conf; do [ -e "$f" ] && grep -q '^After=.*vmtoolsd' "$f" && { mkdir -p "$D/plasmalogin.service.d"; sed '/^After=/d' "$f" > "$D/plasmalogin.service.d/$(basename "$f")"; }; done
-# Le logo reste affiché jusqu'à ce que le bureau dessine sa première image : Plymouth lâche l'écran sans l'effacer, puis s'arrête une fois KWin en place.
-#    Avant : 5 s de noir entre les deux logos (VM). Sans écran de connexion (mode texte), il s'arrête tout de suite, comme d'habitude.
+# Le logo reste affiché jusqu'à ce que le bureau dessine sa première image : Plymouth lâche l'écran sans l'effacer, puis s'arrête une fois KWin en place (system_files/usr/libexec/tippos/logo).
+#    Avant : 5 s de noir entre les deux logos (VM).
 mkdir -p "$D/plymouth-quit.service.d"; cat > "$D/plymouth-quit.service.d/10-tippos.conf" <<'U'
 [Service]
 ExecStart=
-ExecStart=-/bin/sh -c 'if systemctl list-jobs --no-legend plasmalogin.service | grep -q .; then exec plymouth deactivate; else exec plymouth quit; fi'
+ExecStart=-/usr/libexec/tippos/logo garder
+TimeoutStartSec=20
 U
 cat > "$D/tippos-logo-fin.service" <<'U'
 [Unit]
@@ -59,7 +60,8 @@ After=plymouth-quit.service
 ConditionPathExists=/usr/bin/plymouth
 [Service]
 Type=exec
-ExecStart=/bin/sh -c 'i=0; while [ $i -lt 60 ] && ! ls /run/user/*/wayland-[0-9] >/dev/null 2>&1; do sleep .5; i=$((i+1)); done; sleep 4; plymouth quit --retain-splash || true'
+ExecStart=/usr/libexec/tippos/logo finir
+TimeoutStartSec=60
 [Install]
 WantedBy=plasmalogin.service
 U
