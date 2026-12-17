@@ -10,6 +10,7 @@ planches() { for j in applis fichiers; do $P TippOS sombre $S/$j.json $S/$1-somb
   for j in actions preferences; do $P TippOS sombre $S/$j.json $S/$1-sombre-$j 32,16 15; $P TippOS-Clair clair $S/$j.json $S/$1-clair-$j 32,16 15; done; }
 [ "${AVANT:-}" = 1 ] && planches avant
 for t in TippOS TippOS-Clair; do rm -rf /usr/share/icons/$t; cp -r /src/system_files/usr/share/icons/$t /usr/share/icons/; done
+git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/col && (cd /tmp/col && git checkout -q ceac6608) && python3 /src/build_files/icones-lumiere.py /tmp/col/src && cp -a /tmp/col/src/apps/scalable/. /usr/share/icons/Colloid/apps/scalable/
 rm -rf $HOME/.cache; planches apres
 [ -f /src/.github/essai-icones/tailles.json ] && for c in "TippOS sombre" "TippOS-Clair clair"; do $P $c /src/.github/essai-icones/tailles.json $S/tailles-${c#* } 64,48,32,24,22,16 8; done
 ECH=2 $P TippOS sombre /src/.github/essai-icones/tailles.json $S/ech2 64,48,32,24,22,16 8
