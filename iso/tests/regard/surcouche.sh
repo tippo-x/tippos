@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
 # Pose les changements de la branche sur une image déjà publiée, pour les filmer sans refaire toute l'image (10 min au lieu de 45).
 #   surcouche.sh <image de départ> <nom de la nouvelle image> <commit de départ>     (depuis la racine du dépôt, en root)
+# SURCOUCHE="Dock :" : un seul composant (début de son titre dans composants.sh), les autres viennent de l'image.
 # Ne recompile que les composants qui portent du mouvement ; le reste vient de l'image de départ.
 set -euo pipefail
 D=$(mktemp -d); cp -r build_files "$D/ctx"; mkdir "$D/sys"
 git -c safe.directory='*' diff --name-only --diff-filter=d "$3" -- system_files | while read -r f; do mkdir -p "$D/sys/$(dirname "${f#system_files/}")"; cp "$f" "$D/sys/${f#system_files/}"; done
 python3 - "$D/ctx/composants.sh" <<'PY'
-import re, sys
+import os, re, sys
 p = sys.argv[1]; l = open(p, encoding="utf-8").read().split("\n"); g = []
 garder, dedans = True, ""
 for x in l:
     if x.startswith("# Outils"): garder = True
     if re.match(r"# (Écran d'attente|Clic droit du bureau|Réglages \(appli|Mot de passe admin|Icônes Colloid|PIN de connexion)", x): garder = False
-    if re.match(r"# (Dock :|Notifications et|Réseau, son|Vue d'ensemble|Assistant de bienvenue|Applis TippOS)", x): garder = True
+    if re.match("# (Notifications et|Réseau, son|Vue d'ensemble|Assistant de bienvenue|Applis TippOS)", x): garder = False
+    if re.match("# (" + (os.environ.get("SURCOUCHE") or "Dock :|Notifications et|Réseau, son|Vue d'ensemble|Assistant de bienvenue|Applis TippOS") + ")", x): garder = True
     if re.match(r"(compiler (darkly)|\[ \"\$DEVEL\" = \"\$KWIN\" \] && compiler glass)", x): continue
-    if x.startswith("for d in /ctx/applis"): g.append("for d in; do"); continue
+    if garder and x.startswith("for d in /ctx/applis"): g.append("for d in; do"); continue
     if garder: g.append(x)
 open(p, "w", encoding="utf-8", newline="\n").write("\n".join(g))
 PY
