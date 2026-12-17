@@ -45,7 +45,7 @@ FocusScope {
     function ouvrir() {                                         // toujours rouvert sur aujourd'hui, sans animation de mois
         anime = false;
         choisi = Qt.binding(() => vue.auj); aller(rangDe(auj), false); lire();
-        anime = true; entree.restart();
+        anime = true;
     }
     onCleAujChanged: if (!racine.expanded) { choisi = Qt.binding(() => vue.auj); aller(rangDe(auj), false); }
 
@@ -81,8 +81,8 @@ FocusScope {
     readonly property real placeEv: Math.max(37, Math.min(212, (Screen.height - 84) / echelle - 374))          // 374 : mois de six rangées et marges
     property real basGrille: hautGrille + page.rangees * 38
     property real hautEvenements: duJour.length ? Math.min(colEv.implicitHeight, placeEv) + 25 : 0
-    Behavior on basGrille { enabled: vue.anime; NumberAnimation { duration: vue.duree(220); easing.type: Easing.OutCubic } }
-    Behavior on hautEvenements { enabled: vue.anime; NumberAnimation { duration: vue.duree(220); easing.type: Easing.OutCubic } }
+    Behavior on basGrille { enabled: vue.anime; NumberAnimation { duration: vue.duree(200); easing.type: Easing.OutCubic } }
+    Behavior on hautEvenements { enabled: vue.anime; NumberAnimation { duration: vue.duree(200); easing.type: Easing.OutCubic } }
     Layout.preferredWidth: detache.largeurUtile; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth
     Layout.preferredHeight: Math.round((Math.round(basGrille + hautEvenements) + 13) * echelle) - detache.margeH - detache.margeB
     Layout.minimumHeight: Layout.preferredHeight; Layout.maximumHeight: Layout.preferredHeight
@@ -111,8 +111,7 @@ FocusScope {
     Item {                                                      // repère de la maquette : 0,0 = coin du panneau visible
         id: cadre
         x: -vue.margeG; width: 344; height: parent.height / vue.echelle
-        transform: [Scale { xScale: vue.echelle; yScale: vue.echelle }, Translate { id: decale; y: -vue.margeH }]
-        NumberAnimation { id: entree; target: decale; property: "y"; from: -vue.margeH - 8; to: -vue.margeH; duration: vue.duree(200); easing.type: Easing.OutCubic }
+        transform: [Scale { xScale: vue.echelle; yScale: vue.echelle }, Translate { y: -vue.margeH }]
 
         MouseArea {                                             // titre : revient à aujourd'hui
             id: titre
@@ -166,14 +165,14 @@ FocusScope {
             property Item avant
             property Item apres
             property int sens: 1
-            NumberAnimation { target: glisse.avant; property: "opacity"; to: 0; duration: vue.duree(90) }
-            NumberAnimation { target: glisse.avant; property: "x"; to: grille.x - glisse.sens * 32; duration: vue.duree(220); easing.type: Easing.OutCubic }
+            NumberAnimation { target: glisse.avant; property: "opacity"; to: 0; duration: vue.duree(120) }
+            NumberAnimation { target: glisse.avant; property: "x"; to: grille.x - glisse.sens * 32; duration: vue.duree(200); easing.type: Easing.OutCubic }
             SequentialAnimation {                              // les deux mois ne se lisent jamais l'un sur l'autre
                 PropertyAction { target: glisse.apres; property: "opacity"; value: 0 }
                 PauseAnimation { duration: vue.duree(60) }
-                NumberAnimation { target: glisse.apres; property: "opacity"; to: 1; duration: vue.duree(160) }
+                NumberAnimation { target: glisse.apres; property: "opacity"; to: 1; duration: vue.duree(200) }
             }
-            NumberAnimation { target: glisse.apres; property: "x"; from: grille.x + glisse.sens * 40; to: grille.x; duration: vue.duree(240); easing.type: Easing.OutCubic }
+            NumberAnimation { target: glisse.apres; property: "x"; from: grille.x + glisse.sens * 32; to: grille.x; duration: vue.duree(200); easing.type: Easing.OutCubic }
         }
         MouseArea {                                             // une seule zone pour toutes les cases
             x: grille.x; y: grille.y; width: grille.width; height: vue.page.height
@@ -187,7 +186,7 @@ FocusScope {
             y: vue.basGrille; width: parent.width; height: vue.hautEvenements
             clip: true; visible: height > 0
             opacity: vue.duJour.length ? 1 : 0
-            Behavior on opacity { enabled: vue.anime; NumberAnimation { duration: vue.duree(160) } }
+            Behavior on opacity { enabled: vue.anime; NumberAnimation { duration: vue.duree(200) } }
             Rectangle { x: 20; y: 12; width: 304; height: 1; color: vue.encre; opacity: .10 }
             Flickable {
                 x: 20; y: 25; width: 304; height: parent.height - 25

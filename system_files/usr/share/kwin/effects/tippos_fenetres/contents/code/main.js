@@ -1,181 +1,154 @@
 /*
-    KWin - the KDE window manager
-    This file is part of the KDE project.
+    LE MOUVEMENT DE TIPPOS : la règle unique pour tout ce qui apparaît et disparaît à l'écran.
 
+    Ouverture : 200 ms, OutCubic, opacité et 8 px de glissement.   Fermeture : 120 ms, même chemin, à l'envers.
+    Fenêtres, panneaux, menus, infobulles, notifications, volume : le même geste, par ce seul fichier. KWin déplace la fenêtre entière, donc le verre,
+    l'ombre et le contenu ne se séparent jamais. Le contenu ne s'anime PAS à l'ouverture (ce serait une deuxième animation par-dessus celle-ci).
+    Les effets de KWin qui faisaient la même chose autrement sont coupés dans /etc/xdg/kwinrc : scale, fadingpopups, slidingpopups, slidingnotifications, login, logout.
+    À l'intérieur des panneaux et des applis, même règle : Kirigami.Units.longDuration (200 ms) pour ce qui arrive, shortDuration * 1.2 (120 ms) pour ce qui part.
+    Tout suit la vitesse d'animation des réglages ; à zéro (« Réduire les animations »), rien ne bouge.
+
+    D'après l'effet « scale » de KWin.
     SPDX-FileCopyrightText: 2018, 2021 Vlad Zahorodnii <vlad.zahorodnii@kde.org>
-
     SPDX-License-Identifier: GPL-2.0-or-later
-
-    TippOS : effet « scale » de KWin, avec une ouverture à ressort et une fermeture plus courte.
 */
 
 "use strict";
 
-const blacklist = {
-    // The logout screen has to be animated only by the logout effect.
-    "ksmserver ksmserver": [],
-    "ksmserver-logout-greeter ksmserver-logout-greeter": [],
+const OUVERTURE = 200, FERMETURE = 120, GLISSEMENT = 8;
 
-    // KDE Plasma splash screen has to be animated only by the login effect.
-    "ksplashqml ksplashqml": [],
-
-    "spectacle org.kde.spectacle": ["region-editor"],
-};
-
-class FenetresTippOS {
+class MouvementTippOS {
     constructor() {
-        effect.configChanged.connect(this.loadConfig.bind(this));
-        effect.animationEnded.connect(this.cleanupForcedRoles.bind(this));
-        effects.windowAdded.connect(this.slotWindowAdded.bind(this));
-        effects.windowClosed.connect(this.slotWindowClosed.bind(this));
-        effects.windowDataChanged.connect(this.slotWindowDataChanged.bind(this));
-
-        this.loadConfig();
+        effect.configChanged.connect(this.regler.bind(this));
+        effect.animationEnded.connect(this.liberer.bind(this));
+        effects.windowAdded.connect(this.suivre.bind(this));
+        effects.windowAdded.connect(this.ouvrir.bind(this));
+        effects.windowClosed.connect(this.fermer.bind(this));
+        effects.windowDataChanged.connect(this.ceder.bind(this));
+        for (const w of effects.stackingOrder) {
+            this.suivre(w);
+        }
+        this.regler();
     }
 
-    loadConfig() {
-        this.ouverture = animationTime(320);
-        this.fermeture = animationTime(170);
+    regler() {
+        this.ouverture = animationTime(OUVERTURE);
+        this.fermeture = animationTime(FERMETURE);
     }
 
-    static isScaleWindow(window) {
-        // We don't want to animate most of plasmashell's windows, yet, some
-        // of them we want to, for example, Task Manager Settings window.
-        // The problem is that all those window share single window class.
-        // So, the only way to decide whether a window should be animated is
-        // to use a heuristic: if a window has decoration, then it's most
-        // likely a dialog or a settings window so we have to animate it.
-        if (window.windowClass == "plasmashell plasmashell"
-                || window.windowClass == "plasmashell org.kde.plasmashell") {
-            return window.hasDecoration;
+    // "glisse" : opacité et 8 px ; "fondu" : opacité seule (plein écran : un décalage montrerait le bord) ; null : pas d'animation
+    static genre(w) {
+        const classe = w.windowClass;
+        if (classe == "ksplashqml ksplashqml" || w.lockScreen || classe.startsWith("kscreenlocker_greet") || w.desktopWindow || w.dock || w.dndIcon) {
+            return null;            // l'écran d'attente et le verrouillage ont leur propre fondu
         }
-
-        const blacklistedTags = blacklist[window.windowClass];
-        if (blacklistedTags && (blacklistedTags.length === 0 || blacklistedTags.includes(window.tag))) {
-            return false;
+        if (classe.startsWith("ksmserver-logout-greeter")) {
+            return "fondu";
         }
-
-        // Un jeu en plein écran s'ouvre tout de suite
-        if (window.fullScreen) {
-            return false;
+        if (w.tag == "region-editor" || w.fullScreen) {
+            return null;            // capture d'écran, jeu en plein écran : tout de suite
         }
-
-        if (window.hasDecoration) {
-            return true;
+        if (w.outline) {
+            return "fondu";
         }
-
-        // Don't animate combobox popups, tooltips, popup menus, etc.
-        if (window.popupWindow) {
-            return false;
+        if (w.popupWindow || w.appletPopup || w.notification || w.criticalNotification || w.onScreenDisplay) {
+            return "glisse";
         }
-
-        // Don't animate the outline and the screenlocker as it looks bad.
-        if (window.lockScreen || window.outline) {
-            return false;
+        if (w.hasDecoration) {
+            return "glisse";
         }
-
-        // Override-redirect windows are usually used for user interface
-        // concepts that are not expected to be animated by this effect.
-        if (!window.managed) {
-            return false;
+        if (classe == "plasmashell plasmashell" || classe == "plasmashell org.kde.plasmashell") {
+            return null;
         }
-
-        return window.normalWindow || window.dialog;
+        if (!w.managed) {
+            return w.utility ? null : "glisse";
+        }
+        return w.normalWindow || w.dialog || w.splash ? "glisse" : null;
     }
 
-    setupForcedRoles(window) {
-        window.setData(Effect.WindowForceBackgroundContrastRole, true);
-        window.setData(Effect.WindowForceBlurRole, true);
+    // D'où arrive la fenêtre : du Dock pour ce qui s'ouvre juste au-dessus de lui, d'en haut pour le reste.
+    static depart(w) {
+        const ecran = w.screen.geometry, g = w.geometry;
+        const presDuDock = (w.popupWindow || w.appletPopup) && g.y + g.height > ecran.y + ecran.height - 140 && g.y > ecran.y + 60;
+        return { value1: 0, value2: presDuDock ? GLISSEMENT : -GLISSEMENT };
     }
 
-    cleanupForcedRoles(window) {
-        window.setData(Effect.WindowForceBackgroundContrastRole, null);
-        window.setData(Effect.WindowForceBlurRole, null);
+    animer(w, entre, depart, duree) {
+        const cache = { value1: depart.value1, value2: depart.value2 }, pose = { value1: 0, value2: 0 };
+        const etapes = [{ type: Effect.Opacity, from: entre ? 0 : 1, to: entre ? 1 : 0 }];
+        if (depart.value1 || depart.value2) {
+            etapes.push({ type: Effect.Translation, from: entre ? cache : pose, to: entre ? pose : cache });
+            w.setData(Effect.WindowForceBlurRole, true);       // sinon le verre attend la fin du glissement pour apparaître
+            w.setData(Effect.WindowForceBackgroundContrastRole, true);
+        }
+        return animate({ window: w, curve: QEasingCurve.OutCubic, duration: duree, animations: etapes });
     }
 
-    slotWindowAdded(window) {
-        if (effects.hasActiveFullScreenEffect) {
-            return;
-        }
-        if (!FenetresTippOS.isScaleWindow(window)) {
-            return;
-        }
-        if (!window.visible) {
-            return;
-        }
-        if (effect.isGrabbed(window, Effect.WindowAddedGrabRole)) {
-            return;
-        }
-        this.setupForcedRoles(window);
-        window.scaleInAnimation = animate({
-            window: window,
-            curve: QEasingCurve.OutBack,
-            duration: this.ouverture,
-            animations: [
-                {
-                    type: Effect.Scale,
-                    from: 0.86
-                },
-                {
-                    type: Effect.Opacity,
-                    curve: QEasingCurve.OutCubic,
-                    duration: this.ouverture / 2,
-                    from: 0
-                }
-            ]
-        });
+    // Reprend une animation en cours là où elle en est : ouvrir puis fermer aussitôt ne fait pas de saut.
+    reprendre(anims, opacite, place, duree) {
+        return anims && anims.length && retarget(anims[0], opacite, duree) && (anims.length < 2 || retarget(anims[1], place, duree));
     }
 
-    slotWindowClosed(window) {
-        if (effects.hasActiveFullScreenEffect) {
+    ouvrir(w) {
+        if (this.ouverture < 1 || effects.hasActiveFullScreenEffect || !w.visible) {
             return;
         }
-        if (!FenetresTippOS.isScaleWindow(window)) {
+        const genre = MouvementTippOS.genre(w);
+        if (!genre || !effect.grab(w, Effect.WindowAddedGrabRole)) {
             return;
         }
-        if (!window.visible || window.skipsCloseAnimation) {
-            return;
-        }
-        if (effect.isGrabbed(window, Effect.WindowClosedGrabRole)) {
-            return;
-        }
-        if (window.scaleInAnimation) {
-            cancel(window.scaleInAnimation);
-            delete window.scaleInAnimation;
-        }
-        this.setupForcedRoles(window);
-        window.scaleOutAnimation = animate({
-            window: window,
-            curve: QEasingCurve.InCubic,
-            duration: this.fermeture,
-            animations: [
-                {
-                    type: Effect.Scale,
-                    to: 0.9
-                },
-                {
-                    type: Effect.Opacity,
-                    to: 0
-                }
-            ]
-        });
+        w.tipposDepart = genre == "glisse" ? MouvementTippOS.depart(w) : { value1: 0, value2: 0 };
+        w.tipposEntree = this.animer(w, true, w.tipposDepart, this.ouverture);
     }
 
-    slotWindowDataChanged(window, role) {
-        if (role == Effect.WindowAddedGrabRole) {
-            if (window.scaleInAnimation && effect.isGrabbed(window, role)) {
-                cancel(window.scaleInAnimation);
-                delete window.scaleInAnimation;
-                this.cleanupForcedRoles(window);
+    fermer(w) {
+        if (this.fermeture < 1 || effects.hasActiveFullScreenEffect || !w.visible || w.skipsCloseAnimation) {
+            return;
+        }
+        const genre = MouvementTippOS.genre(w);
+        if (!genre || !effect.grab(w, Effect.WindowClosedGrabRole)) {
+            return;
+        }
+        const depart = w.tipposDepart || (genre == "glisse" ? MouvementTippOS.depart(w) : { value1: 0, value2: 0 });
+        if (!this.reprendre(w.tipposEntree, 0, depart, this.fermeture)) {
+            w.tipposSortie = this.animer(w, false, depart, this.fermeture);
+        }
+    }
+
+    liberer(w) {
+        w.setData(Effect.WindowForceBlurRole, null);
+        w.setData(Effect.WindowForceBackgroundContrastRole, null);
+    }
+
+    // Un autre effet a pris la fenêtre (réduction, écran qui change…) : une seule animation par objet, on lui laisse la place.
+    ceder(w, role) {
+        const nom = role == Effect.WindowAddedGrabRole ? "tipposEntree" : role == Effect.WindowClosedGrabRole ? "tipposSortie" : null;
+        if (nom && w[nom] && effect.isGrabbed(w, role)) {
+            w[nom].forEach(a => cancel(a));
+            delete w[nom];
+            this.liberer(w);
+        }
+    }
+
+    // Barre ou Dock masqués automatiquement : ils sortent par leur bord, en entier.
+    suivre(w) {
+        if (!w.dock) {
+            return;
+        }
+        w.windowHiddenChanged.connect(d => {
+            const duree = d.visible ? this.ouverture : this.fermeture;
+            if (duree < 1 || effects.hasActiveFullScreenEffect) {
+                return;
             }
-        } else if (role == Effect.WindowClosedGrabRole) {
-            if (window.scaleOutAnimation && effect.isGrabbed(window, role)) {
-                cancel(window.scaleOutAnimation);
-                delete window.scaleOutAnimation;
-                this.cleanupForcedRoles(window);
+            const e = d.screen.geometry, g = d.geometry, couche = g.width >= g.height;
+            const bord = couche ? (g.y + g.height / 2 < e.y + e.height / 2 ? -(g.y + g.height - e.y) : e.y + e.height - g.y)
+                                : (g.x + g.width / 2 < e.x + e.width / 2 ? -(g.x + g.width - e.x) : e.x + e.width - g.x);
+            const dehors = { value1: couche ? 0 : bord, value2: couche ? bord : 0 }, pose = { value1: 0, value2: 0 };
+            if (!this.reprendre(d.tipposDock, d.visible ? 1 : 0, d.visible ? pose : dehors, duree)) {
+                d.tipposDock = this.animer(d, d.visible, dehors, duree);
             }
-        }
+        });
     }
 }
 
-new FenetresTippOS();
+new MouvementTippOS();

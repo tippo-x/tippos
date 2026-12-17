@@ -101,7 +101,7 @@ PlasmoidItem {
         property bool etaitOuvert: false
         onPressed: etaitOuvert = racine.expanded
         onClicked: ev => ev.button === Qt.RightButton ? systeme.ouvrir() : racine.expanded = !etaitOuvert
-        Rectangle { anchors { fill: parent; margins: 3 } radius: 14; color: Kirigami.Theme.textColor; opacity: racine.expanded ? .13 : 0; Behavior on opacity { NumberAnimation { duration: 100 } } }
+        Rectangle { anchors { fill: parent; margins: 3 } radius: 14; color: Kirigami.Theme.textColor; opacity: racine.expanded ? .13 : 0; Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } } }
         Kirigami.Icon {
             // Même loupe que les applis du Dock (build_files/dock.py)
             readonly property real repos: Math.round(Math.min(parent.width, parent.height))          // même taille que les autres icônes du Dock

@@ -259,7 +259,7 @@ T.TabBar {
         model: o.contentModel
         currentIndex: o.currentIndex
         spacing: 0; interactive: false; orientation: ListView.Horizontal; boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: Kirigami.Units.longDuration > 1 ? 180 : 0; highlightResizeDuration: 0
+        highlightMoveDuration: Kirigami.Units.longDuration; highlightResizeDuration: 0
         highlight: Rectangle { radius: height / 2; color: Kirigami.Theme.textColor.hslLightness > .5 ? Qt.alpha(Kirigami.Theme.textColor, .17) : Qt.rgba(1, 1, 1, .85) }
     }
     background: Rectangle { radius: height / 2; color: Qt.alpha(Kirigami.Theme.textColor, .08) }
@@ -1359,7 +1359,7 @@ PROFILS = '''    // TippOS : trois choix côte à côte au lieu d'un curseur
                 x: 3 + choix.part * (root.mirrored ? 2 - root.activeProfileIndex : root.activeProfileIndex); y: 3
                 width: choix.part; height: 30; radius: 15
                 color: Kirigami.Theme.textColor.hslLightness > .5 ? Qt.alpha(Kirigami.Theme.textColor, .17) : Qt.rgba(1, 1, 1, .85)
-                Behavior on x { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 180 : 0; easing.type: Easing.OutCubic } }
+                Behavior on x { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
             }
             Row {
                 x: 3; y: 3

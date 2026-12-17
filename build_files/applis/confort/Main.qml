@@ -103,13 +103,13 @@ ApplicationWindow {
             Item { width: remise.width + 32; height: remise.height
                 Attente { pal: f.pal; visible: f.lent && !!f.e; y: (parent.height - height) / 2; x: remise.enabled ? 0 : parent.width - width }
                 Bouton { id: remise; anchors.right: parent.right; pal: f.pal; enabled: !!f.e && f.e.modifie; opacity: enabled ? 1 : 0; Accessible.ignored: !enabled
-                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                    Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
                     text: f.t("Put everything back as before", "Tout remettre comme avant", "すべて元に戻す"); onClicked: if (!f.occupe) f.toutRemettre() }
             }
         }
 
         Column { id: pile; width: parent.width; spacing: 10; visible: !!f.e; opacity: f.lent ? .6 : 1
-            Behavior on opacity { NumberAnimation { duration: 160 } }
+            Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
 
             Rubrique { text: f.t("Seeing and reading", "Voir et lire", "見る・読む") }
             Groupe { pal: f.pal; width: parent.width
@@ -199,8 +199,8 @@ ApplicationWindow {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 28; rightMargin: 28; bottomMargin: montre ? 20 : 12 }
         height: lg.height; radius: 16; color: Qt.tint(f.pal.fond, Qt.alpha(f.pal.alerte, .14)); border { width: 1; color: Qt.alpha(f.pal.alerte, .55) }
         opacity: montre ? 1 : 0; visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 180 } }
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } }
         Ligne { id: lg; pal: f.pal; glyphe: "alerte"; teinte: "orange"; titre: avis.mots[0]; detail: avis.mots[1]; couleurDetail: Qt.alpha(f.pal.texte, .8); Accessible.role: Accessible.AlertMessage }
     }
 }

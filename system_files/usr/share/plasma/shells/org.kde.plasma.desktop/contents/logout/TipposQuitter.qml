@@ -16,14 +16,8 @@ FocusScope {
     anchors.fill: parent
     focus: true
 
-    opacity: 0
-    onHostRootChanged: if (hostRoot) { apparition.restart(); viser(); }
-    ParallelAnimation {
-        id: apparition
-        NumberAnimation { target: q; property: "opacity"; from: 0; to: 1; duration: Kirigami.Units.longDuration > 1 ? 200 : 0; easing.type: Easing.OutCubic }
-        NumberAnimation { target: glisse; property: "y"; from: Kirigami.Units.longDuration > 1 ? 8 : 0; to: 0; duration: 200; easing.type: Easing.OutCubic }
-    }
-    transform: Translate { id: glisse }
+    // L'apparition et le départ sont faits par KWin (effet tippos_fenetres) : deux fondus superposés donnaient un noir puis un sursaut
+    onHostRootChanged: if (hostRoot) viser();
 
     function boutons() { return Array.from(rangee.children).filter(b => b.visible && b.enabled && b.nomChoix); }
     function viser() {

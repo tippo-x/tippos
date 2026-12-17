@@ -12,7 +12,7 @@ Item {
     readonly property bool dessinable: GraphicsInfo.api !== GraphicsInfo.Software
     opacity: actif ? 1 : 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 320 : 0; easing.type: Easing.InOutQuad } }
+    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
 
     ShaderEffectSource {
         id: petit

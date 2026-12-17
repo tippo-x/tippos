@@ -7,5 +7,5 @@ Rectangle {
     color: "#070a14"
     onStageChanged: if (stage === 6) sortie.start()
     Image { anchors.centerIn: parent; width: 112; height: 112; sourceSize: Qt.size(224, 224); source: "file:///usr/share/icons/hicolor/scalable/apps/tippos.svg" }
-    OpacityAnimator { id: sortie; target: r; from: 1; to: 0; duration: 350; easing.type: Easing.InOutQuad }
+    OpacityAnimator { id: sortie; target: r; from: 1; to: 0; duration: 200; easing.type: Easing.OutCubic }
 }

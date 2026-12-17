@@ -18,7 +18,7 @@ TextField {
         radius: height / 2
         color: Qt.alpha("white", sombre ? (champ.activeFocus ? .11 : .08) : champ.activeFocus ? .85 : .65)
         border { width: champ.activeFocus ? 1.5 : 1; color: champ.activeFocus ? Qt.alpha("#6a8dff", .75) : Qt.alpha(champ.pal.texte, .12) }
-        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on color { ColorAnimation { duration: Systeme.sortie } }
         IconImage { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 19; height: 19; source: "glyphes/loupe.svg"; sourceSize: Qt.size(38, 38); color: champ.pal.texte; opacity: .6 }
     }
     BoutonRond { pal: champ.pal; glyphe: "croix"; taille: 28; text: champ.effacer; visible: champ.text.length > 0; focusPolicy: Qt.NoFocus; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } onClicked: { champ.text = ""; champ.forceActiveFocus(); } }

@@ -59,7 +59,8 @@ def mesurer(nom, titre, im, t0, pris):
     if touche.sum() < 12: print(f"── {nom} : rien ne bouge", flush=True); mesures.append(f"{nom:34} RIEN NE BOUGE"); return
     y, x = np.where(touche); bx = [max(0, x.min() * 3 - 24), max(0, y.min() * 3 - 24), min(LARGEUR, x.max() * 3 + 27), min(HAUTEUR, y.max() * 3 + 27)]
     total = np.abs(z - a).sum() or 1; avance = [1 - float(np.abs(i - z).sum()) / total for _, i in petit]          # 0 au départ, 1 à la fin ; plus de 1 ou un recul = rebond
-    ms = [(t - t0) * 1000 / FACTEUR for t, _ in petit]; bouge = [k for k in range(1, len(petit)) if pas[k] > .00005]
+    ms = [(t - t0) * 1000 / FACTEUR for t, _ in petit]; bouge = [k for k in range(1, len(petit)) if pas[k] > .00002]
+    if not bouge: mesures.append(f"{nom:34} RIEN NE BOUGE"); return
     p95 = next((k for k in range(len(petit)) if avance[k] >= .95), len(petit) - 1); tard = np.zeros(a.shape[:2], bool)
     for k in range(p95 + 1, len(petit)): tard |= np.abs(petit[k][1] - petit[k - 1][1]).max(2) > 14
     ty, tx = np.where(tard); zt = f"tardif {tx.min()*3},{ty.min()*3}-{tx.max()*3},{ty.max()*3} ({tard.mean():.2%})" if tard.sum() > 25 else ""
