@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     defaults: { run: { shell: bash } }
-    strategy: { fail-fast: false, matrix: { include: [ { mode: releve, etat: apres, tours: 3, sans: "" }, { mode: releve, etat: apres, tours: 3, sans: tuned }, { mode: releve, etat: apres, tours: 2, sans: nsresourced }, { mode: releve, etat: apres, tours: 2, sans: nsresourced-tuned } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { mode: releve, etat: apres, tours: 3, sans: "" }, { mode: verre, etat: apres, tours: 2, sans: "" } ] } }
     env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai" }
     steps:
       - run: echo "FIN=$(( $(date +%s) + 78 * 60 ))" >> "$GITHUB_ENV"; echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"

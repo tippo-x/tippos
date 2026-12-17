@@ -12,19 +12,6 @@ s = s.replace(a, """    if (w->isAppletPopup()) { // TippOS : mêmes rayons que 
         topCornerRadius = bottomCornerRadius = 12;
     } else if (w->isOnScreenDisplay() || w->isTooltip()) {
         topCornerRadius = m_settings.roundedCorners.windowTopRadius;""")
-# Chrome, GTK et Electron dessinent eux-mêmes leurs coins ronds : pour ces quelques pixels transparents, tout ce qui est derrière la fenêtre était flouté à chaque image. Seules les fenêtres vraiment translucides le sont.
-c = "        frame = glass;\n#endif\n"
-if s.count(c) == 1:
-    s = s.replace(c, """        qint64 reste = 0; // TippOS
-        for (const Rect &rect : glass.rects()) {
-            reste += qint64(rect.width()) * rect.height();
-        }
-        if (w->decoration() || reste * 33 > qint64(w->frameGeometry().width() * w->frameGeometry().height())) {
-            frame = glass;
-        }
-#endif
-""")
-else: print("::warning title=TippOS::blur.cpp a changé : flou inutile derrière les fenêtres opaques gardé")
 # Mémoire graphique : chaque fenêtre floutée garde une copie de ce qu'il y a derrière elle (une fois et un tiers sa taille : 11 Mo en plein écran 1080p, 44 Mo en 4K), même rangée dans le Dock. Rendue 2 s après la réduction, reprise à la première image suivante.
 b = "void BlurEffect::slotWindowAdded(EffectWindow *w)\n{\n"
 if s.count(b) == 1:
