@@ -82,7 +82,7 @@ FocusScope {
     Behavior on basGrille { enabled: vue.anime; NumberAnimation { duration: vue.duree(220); easing.type: Easing.OutCubic } }
     Behavior on hautEvenements { enabled: vue.anime; NumberAnimation { duration: vue.duree(220); easing.type: Easing.OutCubic } }
     Layout.preferredWidth: detache.largeurUtile; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth
-    Layout.preferredHeight: Math.round(basGrille + hautEvenements) + 15 - detache.margeH - detache.margeB
+    Layout.preferredHeight: Math.round(basGrille + hautEvenements) + 13 - detache.margeH - detache.margeB
     Layout.minimumHeight: Layout.preferredHeight; Layout.maximumHeight: Layout.preferredHeight
 
     focus: true

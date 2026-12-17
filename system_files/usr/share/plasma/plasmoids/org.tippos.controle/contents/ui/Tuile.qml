@@ -58,7 +58,7 @@ Item {
         id: legende
         visible: t.ronde
         anchors { top: cercle.bottom; topMargin: 8; left: parent.left; right: parent.right }
-        text: t.titre
+        text: t.titre.replace(/ (?=[^ ]*$)/, "\n")      // toujours deux lignes : les quatre noms restent alignés
         px: 13; font.weight: 600; lineHeight: .98
         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
         opacity: t.actif ? 1 : .78
