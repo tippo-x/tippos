@@ -1,16 +1,29 @@
 #!/bin/sh
 # Logo de démarrage (Plymouth) gardé à l'écran jusqu'à la première image du bureau.   logo garder | logo finir
-# Règle : quoi qu'il arrive à Plymouth, le PC arrive à l'écran de connexion. Chaque appel a un délai ; s'il n'aboutit pas, Plymouth est arrêté de force.
-#   En mode texte (console série, démarrage détaillé), « plymouth deactivate » ne répond JAMAIS : il bloquait le démarrage avant la connexion (essais d'installation du 2026-12-17).
+# Règle : quoi qu'il arrive à Plymouth, le PC arrive à l'écran de connexion.
+# Piège (essais d'installation du 2026-12-17 : aucune installation neuve n'atteignait la connexion) : après « plymouth deactivate », Plymouth tient encore la console mais ne répond
+#   plus. Si l'écran de connexion doit CHANGER de console (démarrage sur tty2, connexion sur tty1), Linux demande à Plymouth de la rendre, il en meurt (SIGUSR1) et le changement
+#   n'a jamais lieu. Le logo n'est donc gardé que si tout se passe déjà sur tty1, en mode graphique, sans console choisie au démarrage. Sinon : arrêt normal de Plymouth.
 arreter() { timeout -k 1 5 plymouth quit "$@" 2>/dev/null || pkill -x plymouthd; return 0; }
-graphique() { grep -qwE 'rhgb|splash' /proc/cmdline && ! grep -qE 'console=(tty[SAU]|hvc|ttyAMA)|plymouth\.enable=0' /proc/cmdline; }
+gardable() {
+    grep -qwE 'rhgb|splash' /proc/cmdline && ! grep -qE '(^| )console=|plymouth\.enable=0' /proc/cmdline &&
+    [ "$(cat /sys/class/tty/tty0/active 2>/dev/null)" = tty1 ] &&
+    systemctl list-jobs --no-legend plasmalogin.service 2>/dev/null | grep -q .
+}
 case $1 in
 garder)
-    if graphique && systemctl list-jobs --no-legend plasmalogin.service 2>/dev/null | grep -q .; then
-        timeout -k 1 4 plymouth deactivate 2>/dev/null || arreter
-    else arreter; fi ;;
+    if gardable; then timeout -k 1 4 plymouth deactivate 2>/dev/null || arreter; else arreter; fi ;;
 finir)
-    i=0; while [ $i -lt 60 ] && ! ls /run/user/*/wayland-[0-9] >/dev/null 2>&1; do pgrep -x plymouthd >/dev/null || exit 0; sleep .5; i=$((i+1)); done
-    sleep 4; arreter --retain-splash ;;
+    i=0; while [ $i -lt 60 ] && pgrep -x plymouthd >/dev/null && ! ls /run/user/*/wayland-[0-9] >/dev/null 2>&1; do sleep .5; i=$((i+1)); done
+    pgrep -x plymouthd >/dev/null && { sleep 4; arreter --retain-splash; }
+    # Filet : si la session de l'écran (connexion ou bureau) n'est pas passée devant, la mettre devant
+    for i in 1 2 3 4 5 6; do
+        s=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$4 == "seat0" { print $1; exit }')
+        if [ -n "$s" ]; then
+            [ "$(loginctl show-session "$s" -p State --value 2>/dev/null)" = active ] && break
+            echo "TippOS : session $s pas à l'écran, je la mets devant"; timeout 5 loginctl activate "$s"
+        fi
+        sleep 2
+    done ;;
 esac
 exit 0
