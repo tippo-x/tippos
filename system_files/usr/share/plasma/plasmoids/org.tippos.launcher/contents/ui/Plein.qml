@@ -65,7 +65,7 @@ FocusScope {
     }
 
     component Filet: Rectangle { implicitHeight: 1; height: 1; color: Kirigami.Theme.textColor; opacity: .10 }
-    component Titre: Texte { px: 17; font.weight: 700; leftPadding: 12; height: Math.round(42 * page.taille); verticalAlignment: Text.AlignBottom; bottomPadding: 2 }      // plus près de ses icônes que de ce qui précède
+    component Titre: Texte { px: 17; font.weight: 700; leftPadding: Math.round((page.cellule - page.cote) / 2) + 2; height: Math.round(42 * page.taille); verticalAlignment: Text.AlignBottom; bottomPadding: 2 }      // plus près de ses icônes que de ce qui précède
 
     // Recherche
     Rectangle {
@@ -182,7 +182,7 @@ FocusScope {
             plein: false
             hauteur: 48
             implicitWidth: identite.implicitWidth + 24
-            anchors { left: parent.left; bottom: parent.bottom }
+            anchors { left: parent.left; leftMargin: -6; bottom: parent.bottom }
             Accessible.name: page.tr("compte")
             onClicked: { page.racine.systeme.lancer("systemsettings kcm_users"); page.fermer(); }
             contentItem: Row {

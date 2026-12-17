@@ -11,7 +11,7 @@ ApplicationWindow {
     title: t("Backup", "Sauvegarde", "バックアップ")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f", attention: systeme.window.hslLightness < .5 ? "#ffb454" : "#955400", neutre: systeme.window.hslLightness < .5 ? "#8fadff" : "#3b5be0" })
-    color: Qt.alpha(systeme.window, .80)
+    color: "transparent"; background: Rectangle { color: Qt.alpha(systeme.window, .80) }      // jamais dans color : Qt y oublie de doser la teinte, et la page devenait plus claire que la barre de titre
     font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
@@ -81,29 +81,29 @@ ApplicationWindow {
     }
     function ilYA(j) {
         if (j === null || j === undefined) return t("Never", "Jamais", "まだありません");
-        if (j <= 0) return t("Today", "Aujourd'hui", "今日");
+        if (j <= 0) return t("Today", "Aujourd’hui", "今日");
         if (j === 1) return t("Yesterday", "Hier", "昨日");
         return t("%1 days ago", "Il y a %1 jours", "%1日前").arg(j);
     }
     function dernierTexte() { const j = ilYA(dernier.jours); return t("Last backup: ", "Dernière sauvegarde : ", "前回のバックアップ：") + (l === 2 ? j : j.charAt(0).toLowerCase() + j.slice(1)); }
     // Tout l'écran tient dans cette phrase : ce qui se passe, ou ce qui manque
     readonly property var etat: {
-        const bon = t("Your last good backup is untouched.", "Ta dernière bonne sauvegarde n'a pas bougé.", "前回の正常なバックアップはそのままです。") + (l === 2 ? "" : " ");
+        const bon = t("Your last good backup is untouched.", "Ta dernière bonne sauvegarde n’a pas bougé.", "前回の正常なバックアップはそのままです。") + (l === 2 ? "" : " ");
         const serre = disqueChoisi === null || disqueChoisi.libre < disqueChoisi.total * .05;
         const m = message !== "" ? message : dernier.statut === "plein" ? (serre ? "plein" : "erreur") : dernier.statut === "erreur" ? "erreur" : "";
         const jamais = dernier.jours === null || dernier.jours === undefined;
         if (en_cours) return { g: "", c: pal.neutre, titre: pct >= 0 ? t("Copying… %1 %", "Copie en cours… %1 %", "コピー中… %1 %").arg(Math.round(pct)) : t("Getting ready…", "Préparation…", "準備中…"),
             detail: t("Stop whenever you like: your last backup stays intact.", "Arrête quand tu veux : la dernière sauvegarde reste intacte.", "いつでも中断できます。前回のバックアップはそのままです。") };
-        if (m === "ok") return { g: "coche", c: pal.ok, titre: t("Everything is saved", "Tout est sauvegardé", "すべて保存されています"), detail: t("Done just now.", "C'est fait, à l'instant.", "たった今、完了しました。") };
+        if (m === "ok") return { g: "coche", c: pal.ok, titre: t("Everything is saved", "Tout est sauvegardé", "すべて保存されています"), detail: t("Done just now.", "C’est fait, à l’instant.", "たった今、完了しました。") };
         if (m === "reserves") return { g: "alerte", c: pal.attention, titre: t("Saved, except %1 files", "Sauvegardé, sauf %1 fichiers", "%1 個を除いて保存しました").arg(nbReserves),
-            detail: t("They could not be read or copied. Everything else is saved.", "Ils n'ont pas pu être lus ou copiés. Tout le reste est sauvegardé.", "読み取りまたはコピーできませんでした。それ以外はすべて保存されています。") };
+            detail: t("They could not be read or copied. Everything else is saved.", "Ils n’ont pas pu être lus ou copiés. Tout le reste est sauvegardé.", "読み取りまたはコピーできませんでした。それ以外はすべて保存されています。") };
         if (m === "plein") return { g: "alerte", c: pal.alerte, titre: t("The disk is full", "Le disque est plein", "ディスクがいっぱいです"),
             detail: bon + t("Free some space or use a bigger disk.", "Libère de la place ou prends un disque plus grand.", "空きを作るか、大きなディスクを使ってください。") };
         if (m === "debranche") return { g: "alerte", c: pal.alerte, titre: t("The disk is unplugged", "Le disque est débranché", "ディスクが外されています"),
-            detail: t("Plug it back in: the backup picks up where it stopped. ", "Rebranche-le : la sauvegarde reprendra où elle s'était arrêtée. ", "もう一度接続すると、中断したところから再開します。") + bon };
-        if (m === "arretee") return { g: "horloge", c: pal.attention, titre: t("Backup stopped", "Sauvegarde arrêtée", "バックアップを中断しました"), detail: bon + t("The next one picks up from here.", "La prochaine reprendra d'ici.", "次回はここから再開します。") };
+            detail: t("Plug it back in: the backup picks up where it stopped. ", "Rebranche-le : la sauvegarde reprendra où elle s’était arrêtée. ", "もう一度接続すると、中断したところから再開します。") + bon };
+        if (m === "arretee") return { g: "horloge", c: pal.attention, titre: t("Backup stopped", "Sauvegarde arrêtée", "バックアップを中断しました"), detail: bon + t("The next one picks up from here.", "La prochaine reprendra d’ici.", "次回はここから再開します。") };
         if (m === "occupe") return { g: "horloge", c: pal.neutre, titre: t("A backup is already running", "Une sauvegarde est déjà en cours", "すでにバックアップを実行中です"), detail: t("Try again in a moment.", "Réessaie dans un instant.", "しばらくしてからもう一度お試しください。") };
-        if (m === "erreur") return { g: "alerte", c: pal.alerte, titre: t("The backup didn't work", "La sauvegarde n'a pas marché", "バックアップできませんでした"), detail: bon + t("Try again in a moment.", "Réessaie dans un instant.", "しばらくしてからもう一度お試しください。") };
+        if (m === "erreur") return { g: "alerte", c: pal.alerte, titre: t("The backup didn’t work", "La sauvegarde n’a pas marché", "バックアップできませんでした"), detail: bon + t("Try again in a moment.", "Réessaie dans un instant.", "しばらくしてからもう一度お試しください。") };
         if (jamais) return { g: "disque", c: pal.neutre, titre: t("No backup yet", "Pas encore de sauvegarde", "まだバックアップがありません"),
             detail: choisi === "" ? t("Plug in an external disk to start.", "Branche un disque externe pour commencer.", "外付けディスクを接続して始めましょう。") : t("Your disk is ready. The first backup takes the longest.", "Ton disque est prêt. La première est la plus longue.", "ディスクの準備ができました。最初の1回がいちばん時間がかかります。") };
         if (ancienne) return { g: "alerte", c: pal.attention, titre: t("It has been a while", "Ça fait un moment", "しばらく経ちました"), detail: dernierTexte() + t(". ", ". ", "。") + (choisi === "" ? t("Plug in your backup disk.", "Branche ton disque de sauvegarde.", "バックアップ用ディスクを接続してください。") : "") };
@@ -196,7 +196,7 @@ ApplicationWindow {
 
     Defilement {
         anchors.fill: parent; pal: f.pal; visible: f.rid === ""
-        EnTete { width: parent.width; pal: f.pal; icone: "tippos-sauvegarde"; titre: f.title; phrase: f.t("Get back any file as it was.", "Retrouve n'importe quel fichier d'avant.", "以前のファイルをいつでも取り戻せます。") }
+        EnTete { width: parent.width; pal: f.pal; icone: "tippos-sauvegarde"; titre: f.title; phrase: f.t("Get back any file as it was.", "Retrouve n’importe quel fichier d’avant.", "以前のファイルをいつでも取り戻せます。") }
         Attente { pal: f.pal; taille: 28; visible: f.lent && !f.pret; anchors.horizontalCenter: parent.horizontalCenter }
         Column { width: parent.width; spacing: 10; opacity: f.pret ? 1 : 0; enabled: f.pret
             Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
@@ -208,7 +208,7 @@ ApplicationWindow {
                     Bouton { pal: f.pal; visible: f.en_cours; enabled: !f.arret; text: f.arret ? f.t("Stopping…", "Arrêt…", "中断しています…") : f.t("Stop", "Arrêter", "中断"); onClicked: f.arreter() }
                 }
                 Ligne { id: lauto; pal: f.pal; titre: f.t("Automatic backup", "Sauvegarde automatique", "自動バックアップ"); detail: f.t("Once a day, when the disk is plugged in", "Une fois par jour, quand le disque est branché", "ディスクを接続したとき、1日1回")
-                    info: f.t("It runs quietly in the background. You only get a message if something goes wrong, or if your last backup is more than 14 days old.", "Elle travaille discrètement en arrière-plan. Tu n'as un message que si quelque chose ne va pas, ou si ta dernière sauvegarde a plus de 14 jours.", "バックグラウンドで静かに実行されます。問題が起きたときや、前回のバックアップから14日以上経ったときだけお知らせします。")
+                    info: f.t("It runs quietly in the background. You only get a message if something goes wrong, or if your last backup is more than 14 days old.", "Elle travaille discrètement en arrière-plan. Tu n’as un message que si quelque chose ne va pas, ou si ta dernière sauvegarde a plus de 14 jours.", "バックグラウンドで静かに実行されます。問題が起きたときや、前回のバックアップから14日以上経ったときだけお知らせします。")
                     Interrupteur { pal: f.pal; checked: f.auto; onToggled: f.regler(checked); Accessible.name: lauto.titre } }
             }
 
@@ -238,12 +238,12 @@ ApplicationWindow {
                 }
             }
             Note { text: f.mode === "versions" && f.disqueChoisi !== null
-                ? f.t("Nothing on the disk is erased. In exFAT or FAT, it keeps the latest copy, plus the older versions of files you changed or deleted.", "Rien n'est effacé sur le disque. En exFAT ou FAT, il garde la dernière copie, et à part les anciennes versions des fichiers changés ou supprimés.", "ディスクの中身は消えません。exFAT や FAT では、最新のコピーと、変更・削除したファイルの古い版を保存します。")
-                : f.t("Nothing on the disk is erased or formatted.", "Rien n'est effacé ni formaté sur le disque.", "ディスクの中身が消えたり、初期化されたりすることはありません。") }
+                ? f.t("Nothing on the disk is erased. In exFAT or FAT, it keeps the latest copy, plus the older versions of files you changed or deleted.", "Rien n’est effacé sur le disque. En exFAT ou FAT, il garde la dernière copie, et à part les anciennes versions des fichiers changés ou supprimés.", "ディスクの中身は消えません。exFAT や FAT では、最新のコピーと、変更・削除したファイルの古い版を保存します。")
+                : f.t("Nothing on the disk is erased or formatted.", "Rien n’est effacé ni formaté sur le disque.", "ディスクの中身が消えたり、初期化されたりすることはありません。") }
 
             Intertitre { pal: f.pal; text: f.t("Find your files", "Retrouver tes fichiers", "ファイルを探す") }
             Groupe { pal: f.pal; width: parent.width
-                Ligne { pal: f.pal; visible: f.sauvegardes.length === 0; glyphe: "horloge"; teinte: "nuit"; titre: f.t("Nothing to find yet", "Rien à retrouver pour l'instant", "まだ何もありません"); detail: f.t("Your backups will appear here, day by day.", "Tes sauvegardes apparaîtront ici, jour par jour.", "バックアップが日付ごとに表示されます。") }
+                Ligne { pal: f.pal; visible: f.sauvegardes.length === 0; glyphe: "horloge"; teinte: "nuit"; titre: f.t("Nothing to find yet", "Rien à retrouver pour l’instant", "まだ何もありません"); detail: f.t("Your backups will appear here, day by day.", "Tes sauvegardes apparaîtront ici, jour par jour.", "バックアップが日付ごとに表示されます。") }
                 Repeater { model: f.toutes || f.sauvegardes.length <= 5 ? f.sauvegardes : f.sauvegardes.slice(0, 4)
                     Ligne { id: ls
                         required property var modelData
@@ -256,16 +256,16 @@ ApplicationWindow {
                 }
                 Ligne { pal: f.pal; visible: !f.toutes && f.sauvegardes.length > 5; cliquable: true; titre: f.t("Show all backups", "Voir toutes les sauvegardes", "すべてのバックアップを表示"); valeur: f.sauvegardes.length; onClic: f.toutes = true }
             }
-            Note { visible: f.sauvegardes.length > 0; text: f.t("A restored file is put next to the original, with the date in its name. Nothing is ever replaced.", "Un fichier restauré se pose à côté de l'original, avec la date dans son nom. Rien n'est jamais remplacé.", "復元したファイルは、日付付きの名前で元のファイルの横に置かれます。上書きされることはありません。") }
+            Note { visible: f.sauvegardes.length > 0; text: f.t("A restored file is put next to the original, with the date in its name. Nothing is ever replaced.", "Un fichier restauré se pose à côté de l’original, avec la date dans son nom. Rien n’est jamais remplacé.", "復元したファイルは、日付付きの名前で元のファイルの横に置かれます。上書きされることはありません。") }
 
-            Intertitre { pal: f.pal; text: f.t("Not copied", "Ce qui n'est pas copié", "コピーしないもの") }
+            Intertitre { pal: f.pal; text: f.t("Not copied", "Ce qui n’est pas copié", "コピーしないもの") }
             Groupe { pal: f.pal; width: parent.width
                 Repeater { model: f.groupes
                     Ligne { id: lg
                         required property var modelData
                         pal: f.pal; glyphe: f.dessinGroupe(modelData.id); teinte: ({ caches: "lagon", corbeille: "gris", jeux: "violet" })[modelData.id] ?? "nuit"
                         titre: f.libelleGroupe(modelData.id); detail: f.detailGroupe(modelData.id)
-                        info: f.t("On: it is not copied, to save room and time.", "Activé : ce n'est pas copié, pour gagner de la place et du temps.", "オン：容量と時間を節約するため、コピーしません。")
+                        info: f.t("On: it is not copied, to save room and time.", "Activé : ce n’est pas copié, pour gagner de la place et du temps.", "オン：容量と時間を節約するため、コピーしません。")
                         Interrupteur { pal: f.pal; checked: lg.modelData.actif; onToggled: f.groupe(lg.modelData.id, checked); Accessible.name: f.t("Do not copy: ", "Ne pas copier : ", "コピーしない：") + lg.titre }
                     }
                 }
@@ -293,7 +293,7 @@ ApplicationWindow {
             Intertitre { pal: f.pal; text: f.t("Good to know", "À savoir", "知っておくこと") }
             Groupe { pal: f.pal; width: parent.width
                 Ligne { pal: f.pal; glyphe: "maison"; teinte: "orange"; titre: f.t("Keep the disk somewhere else", "Range le disque ailleurs", "ディスクは別の場所に"); detail: f.t("Left plugged in all the time, it does not protect you from theft or fire.", "Branché en permanence, il ne te protège ni du vol ni du feu.", "常時接続したままでは、盗難や火災からは守ってくれません。") }
-                Ligne { pal: f.pal; glyphe: "cadenas"; teinte: "rose"; titre: f.t("The backup is not encrypted", "La sauvegarde n'est pas chiffrée", "バックアップは暗号化されていません"); detail: f.t("Anyone who holds the disk can read your files. Keep it in a safe place.", "Quiconque a le disque peut lire tes fichiers. Garde-le en lieu sûr.", "ディスクを手にした人は誰でもファイルを読めます。安全な場所に保管してください。") }
+                Ligne { pal: f.pal; glyphe: "cadenas"; teinte: "rose"; titre: f.t("The backup is not encrypted", "La sauvegarde n’est pas chiffrée", "バックアップは暗号化されていません"); detail: f.t("Anyone who holds the disk can read your files. Keep it in a safe place.", "Quiconque a le disque peut lire tes fichiers. Garde-le en lieu sûr.", "ディスクを手にした人は誰でもファイルを読めます。安全な場所に保管してください。") }
                 Ligne { pal: f.pal; glyphe: "horloge"; teinte: "lagon"; titre: f.t("Old backups make room", "Les plus vieilles font de la place", "古いものから空きを作ります"); detail: f.t("When the disk is full, only the oldest ones go. The 3 latest, one per week and one per month always stay.", "Disque plein : seules les plus anciennes partent. Les 3 dernières, une par semaine et une par mois restent toujours.", "いっぱいになると、古いものだけを削除します。最新の3つ、毎週1つ、毎月1つは必ず残します。") }
             }
         }

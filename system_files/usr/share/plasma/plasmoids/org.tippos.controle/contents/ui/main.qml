@@ -26,7 +26,7 @@ PlasmoidItem {
     compactRepresentation: MouseArea {
         id: b
         hoverEnabled: true
-        Layout.minimumWidth: height * 1.2
+        Layout.minimumWidth: height * 1.06
         property bool etait: false
         onPressed: etait = centre.expanded
         onClicked: centre.expanded = !etait

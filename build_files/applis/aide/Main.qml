@@ -14,7 +14,7 @@ ApplicationWindow {
     title: t("Help", "Aide", "ヘルプ")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#7fe0b0" : "#0b7a4b" })
-    color: Qt.alpha(systeme.window, .80)
+    color: "transparent"; background: Rectangle { color: Qt.alpha(systeme.window, .80) }      // jamais dans color : Qt y oublie de doser la teinte, et la page devenait plus claire que la barre de titre
     font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
@@ -181,7 +181,7 @@ ApplicationWindow {
             }
             Groupe { pal: f.pal; width: parent.width
                 Repeater { model: f.gestes; delegate: GesteCarte { required property var modelData; app: f; geste: modelData } } }
-            Note { text: f.t("Tick what you have tried: it is kept for next time. Win is the key with a logo, between Ctrl and Alt.", "Coche ce que tu as essayé : c'est gardé pour la prochaine fois. Win est la touche avec un logo, entre Ctrl et Alt.", "試したものにチェックを入れましょう。次回も残ります。Win はロゴのついたキーで、Ctrl と Alt の間にあります。") }
+            Note { text: f.t("Tick what you have tried: it is kept for next time. Win is the key with a logo, between Ctrl and Alt.", "Coche ce que tu as essayé : c’est gardé pour la prochaine fois. Win est la touche avec un logo, entre Ctrl et Alt.", "試したものにチェックを入れましょう。次回も残ります。Win はロゴのついたキーで、Ctrl と Alt の間にあります。") }
         }
 
         // ---------------------------------------------------------------- Comment faire
@@ -246,7 +246,7 @@ ApplicationWindow {
         Accessible.role: Accessible.AlertMessage; Accessible.name: ml.titre + ". " + ml.detail
         Rectangle { z: -1; anchors { fill: parent; margins: -5 } radius: 23; color: "black"; opacity: .14 }
         Ligne { id: ml; pal: f.pal; glyphe: "alerte"; teinte: "orange"
-            titre: mot.garde === "absent-magasin" ? f.t("Not installed yet", "Pas encore installée", "まだインストールされていません") : f.t("This can't be opened", "Impossible d'ouvrir ça", "開けませんでした")
-            detail: mot.garde === "absent-magasin" ? f.t("Look for this app in the Software store.", "Cherche cette appli dans le Magasin.", "このアプリをストアで探してください。") : f.t("It is missing from this system. Nothing was changed.", "Ça n'existe pas sur ce système. Rien n'a été modifié.", "このシステムにはありません。何も変更されていません。") }
+            titre: mot.garde === "absent-magasin" ? f.t("Not installed yet", "Pas encore installée", "まだインストールされていません") : f.t("This can’t be opened", "Impossible d’ouvrir ça", "開けませんでした")
+            detail: mot.garde === "absent-magasin" ? f.t("Look for this app in the Software store.", "Cherche cette appli dans le Magasin.", "このアプリをストアで探してください。") : f.t("It is missing from this system. Nothing was changed.", "Ça n’existe pas sur ce système. Rien n’a été modifié.", "このシステムにはありません。何も変更されていません。") }
     }
 }

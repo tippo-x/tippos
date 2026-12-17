@@ -9,7 +9,7 @@ ApplicationWindow {
     title: t("TippOS versions", "Versions de TippOS", "TippOS のバージョン")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
-    color: Qt.alpha(systeme.window, .80)
+    color: "transparent"; background: Rectangle { color: Qt.alpha(systeme.window, .80) }      // jamais dans color : Qt y oublie de doser la teinte, et la page devenait plus claire que la barre de titre
     font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
@@ -96,7 +96,7 @@ ApplicationWindow {
             // Prête : il ne reste qu'à redémarrer
             Ligne { pal: f.pal; visible: !!f.prochaine && !f.occupe; glyphe: f.e && f.e.retour_prevu ? "retour" : "telecharger"; teinte: f.e && f.e.retour_prevu ? "violet" : "bleu"
                 titre: f.nom(f.prochaine); info: [f.detail("", f.prochaine), f.precis(f.prochaine)].filter(x => x).join(". ")
-                detail: f.e && f.e.retour_prevu ? f.t("The previous version will start. Your files don't move.", "La version d'avant démarrera. Tes fichiers ne bougent pas.", "前のバージョンで起動します。ファイルはそのまま残ります。")
+                detail: f.e && f.e.retour_prevu ? f.t("The previous version will start. Your files don’t move.", "La version d’avant démarrera. Tes fichiers ne bougent pas.", "前のバージョンで起動します。ファイルはそのまま残ります。")
                     : f.t("The new version is downloaded and ready.", "La nouvelle version est téléchargée et prête.", "新しいバージョンをダウンロードしました。")
                 Bouton { pal: f.pal; principal: true; text: f.t("Restart", "Redémarrer", "再起動"); Accessible.name: f.t("Restart now", "Redémarrer maintenant", "今すぐ再起動"); onClicked: f.redemarrer() }
             }
@@ -107,19 +107,19 @@ ApplicationWindow {
                 readonly property bool cherche: f.occupe && f.fait === "" && !!f.e
                 glyphe: f.occupe ? "loupe" : f.souci ? "alerte" : f.message === "ajour" ? "coche" : pause ? "horloge" : "loupe"
                 teinte: f.occupe ? "bleu" : f.souci ? "orange" : f.message === "ajour" ? "lagon" : pause ? "nuit" : "bleu"
-                titre: cherche ? f.t("Looking for an update…", "Recherche d'une mise à jour…", "更新を確認しています…")
+                titre: cherche ? f.t("Looking for an update…", "Recherche d’une mise à jour…", "更新を確認しています…")
                     : f.occupe ? f.t("One moment…", "Un instant…", "しばらくお待ちください…")
-                    : f.message === "reseau" ? f.t("No Internet connection", "Pas d'Internet", "インターネットに接続できません")
-                    : f.message === "erreur" ? f.t("That didn't work", "Ça n'a pas marché", "うまくいきませんでした")
-                    : f.message === "illisible" ? f.t("Can't read the versions", "Versions illisibles", "バージョンを読み取れません")
-                    : f.message === "ajour" ? f.t("You're up to date", "Tu es à jour", "最新の状態です")
-                    : pause ? f.t("Paused until %1", "En pause jusqu'au %1", "%1まで停止中").arg(fin)
+                    : f.message === "reseau" ? f.t("No Internet connection", "Pas d’Internet", "インターネットに接続できません")
+                    : f.message === "erreur" ? f.t("That didn’t work", "Ça n’a pas marché", "うまくいきませんでした")
+                    : f.message === "illisible" ? f.t("Can’t read the versions", "Versions illisibles", "バージョンを読み取れません")
+                    : f.message === "ajour" ? f.t("You’re up to date", "Tu es à jour", "最新の状態です")
+                    : pause ? f.t("Paused until %1", "En pause jusqu’au %1", "%1まで停止中").arg(fin)
                     : f.t("Look for an update", "Chercher une mise à jour", "更新を確認")
                 detail: f.occupe ? ""
                     : f.message === "reseau" ? f.t("Check your network and try again.", "Vérifie ta connexion et réessaie.", "接続を確認してもう一度お試しください。")
-                    : f.message === "erreur" ? f.t("Nothing was changed. Try again in a moment.", "Rien n'a été modifié. Réessaie dans un instant.", "何も変更されていません。しばらくしてからもう一度お試しください。")
-                    : f.message === "illisible" ? f.t("TippOS may not be installed in the usual way on this PC.", "TippOS n'est peut-être pas installé de la façon habituelle sur ce PC.", "TippOS が通常の方法でインストールされていない可能性があります。")
-                    : f.message === "ajour" ? f.t("There is nothing new to install.", "Il n'y a rien de nouveau à installer.", "インストールする更新はありません。")
+                    : f.message === "erreur" ? f.t("Nothing was changed. Try again in a moment.", "Rien n’a été modifié. Réessaie dans un instant.", "何も変更されていません。しばらくしてからもう一度お試しください。")
+                    : f.message === "illisible" ? f.t("TippOS may not be installed in the usual way on this PC.", "TippOS n’est peut-être pas installé de la façon habituelle sur ce PC.", "TippOS が通常の方法でインストールされていない可能性があります。")
+                    : f.message === "ajour" ? f.t("There is nothing new to install.", "Il n’y a rien de nouveau à installer.", "インストールする更新はありません。")
                     : pause ? f.t("You went back a version. Search to resume now.", "Tu es revenu en arrière. Cherche pour reprendre maintenant.", "確認すると、すぐに再開します。")
                     : f.t("No need to wait for the next automatic one.", "Sans attendre la prochaine mise à jour automatique.", "次の自動更新を待たずに確認できます。")
                 Accessible.role: Accessible.StaticText
@@ -139,14 +139,14 @@ ApplicationWindow {
                 detail: f.e ? f.detail(f.t("running now", "en cours", "使用中"), f.e.en_cours) : "…"
                 Signe { pal: f.pal; etat: f.e ? "ok" : "" } }
             Ligne { pal: f.pal; visible: !(f.e && f.e.retour_prevu); glyphe: "retour"; teinte: "violet"; info: f.e && f.e.avant ? f.precis(f.e.avant) : ""
-                titre: f.e && f.e.avant ? f.nom(f.e.avant) : f.e ? f.t("No previous version yet", "Pas encore de version d'avant", "前のバージョンはまだありません") : f.t("Previous version", "Version d'avant", "前のバージョン")
-                detail: f.e && f.e.avant ? f.detail(f.t("previous", "celle d'avant", "前のバージョン"), f.e.avant) : f.e ? f.t("It appears after the first update.", "Elle apparaît après la première mise à jour.", "最初の更新のあとに表示されます。") : "…"
+                titre: f.e && f.e.avant ? f.nom(f.e.avant) : f.e ? f.t("No previous version yet", "Pas encore de version d’avant", "前のバージョンはまだありません") : f.t("Previous version", "Version d’avant", "前のバージョン")
+                detail: f.e && f.e.avant ? f.detail(f.t("previous", "celle d’avant", "前のバージョン"), f.e.avant) : f.e ? f.t("It appears after the first update.", "Elle apparaît après la première mise à jour.", "最初の更新のあとに表示されます。") : "…"
                 Bouton { pal: f.pal; visible: !!f.e && !!f.e.avant; enabled: !f.occupe; text: f.t("Go back…", "Revenir…", "戻す…"); Accessible.name: f.t("Go back to this version", "Revenir à cette version", "このバージョンに戻す"); onClicked: f.confirmer = true } }
         }
     }
 
     Dialogue { pal: f.pal; ouvert: f.confirmer; glyphe: "retour"; teinte: "violet"
-        titre: f.t("Go back to the previous version?", "Revenir à la version d'avant ?", "前のバージョンに戻しますか？")
+        titre: f.t("Go back to the previous version?", "Revenir à la version d’avant ?", "前のバージョンに戻しますか？")
         texte: f.t("%1 will start at the next restart.\nYour files stay exactly where they are.", "%1 démarrera au prochain redémarrage.\nTes fichiers ne bougent pas.", "再起動後は %1 です。\nファイルはそのまま残ります。").arg(f.nom(f.e ? f.e.avant : null))
         oui: f.t("Go back", "Revenir", "戻す"); non: f.t("Cancel", "Annuler", "キャンセル")
         onAccepte: f.revenir(); onAnnule: f.confirmer = false }
