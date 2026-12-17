@@ -21,6 +21,12 @@ N: Name="Wireless Controller Motion Sensors"
 H: Handlers=event21
 '''
 assert J.analyser_manettes(PROC) == ["Microsoft X-Box 360 pad", "Wireless Controller"]
+# Une tablette ou un stylet qui déclare un « jsN » n'est pas une manette (crayon 0x14b : « 800 » dans le 6e mot ; bouton A 0x130 : bit 48 du 5e mot)
+TAB = 'I: Bus=0003 Vendor=056a Product=0374 Version=0110\nN: Name="Wacom Intuos S Pen"\nH: Handlers=event9 js2\nB: KEY=800 0 0 0 0 0\n'
+PAD = 'I: Bus=0003 Vendor=045e Product=028e Version=0110\nN: Name="Pad filaire"\nH: Handlers=event12 js0\nB: KEY=1000000000000 0 0 0 0\n'
+assert J.analyser_manettes(TAB) == [] and J.analyser_manettes(PAD) == ["Pad filaire"] and J.analyser_manettes(PROC + "\n" + TAB) == ["Microsoft X-Box 360 pad", "Wireless Controller"]
+assert J.analyser_manettes('N: Name="Tablette graphique"\nH: Handlers=event3 js4\n') == []                  # sans ligne KEY : le nom suffit
+assert J._touches("B: KEY=800 0 0 0 0 0") == {0x14b} and J._touches("B: KEY=zz") == set()
 assert J.analyser_manettes("") == [] and J.analyser_manettes("n'importe quoi") == []
 
 UP = '''  native-path:          gip0

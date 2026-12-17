@@ -119,9 +119,9 @@ ApplicationWindow {
         Intertitre { pal: f.pal; text: f.t("Stores", "Boutiques", "ストア") }
         Groupe { pal: f.pal; width: parent.width
             Boutique { cle: "steam"; icone: "steam"; titre: "Steam"; quoi: f.t("Your library and the Steam store", "Ta bibliothèque et la boutique Steam", "ライブラリと Steam ストア") }
-            Boutique { cle: "epic"; glyphe: "manette"; teinte: "gris"; titre: "Epic Games"; quoi: f.t("Through the Heroic app", "Par l'appli Heroic", "Heroic アプリで利用") }
-            Boutique { cle: "gog"; glyphe: "manette"; teinte: "violet"; titre: "GOG"; quoi: f.t("Through the Heroic app", "Par l'appli Heroic", "Heroic アプリで利用") }
-            Boutique { cle: "battlenet"; glyphe: "manette"; teinte: "bleu"; titre: "Battle.net"; quoi: f.t("Blizzard games, with the official installer", "Les jeux Blizzard, avec l'installateur officiel", "Blizzard のゲーム（公式インストーラー）") }
+            Boutique { cle: "epic"; glyphe: "etincelle"; teinte: "gris"; titre: "Epic Games"; quoi: f.t("Through the Heroic app", "Par l'appli Heroic", "Heroic アプリで利用") }
+            Boutique { cle: "gog"; glyphe: "disque-jeu"; teinte: "violet"; titre: "GOG"; quoi: f.t("Through the Heroic app", "Par l'appli Heroic", "Heroic アプリで利用") }
+            Boutique { cle: "battlenet"; glyphe: "portail"; teinte: "bleu"; titre: "Battle.net"; quoi: f.t("Blizzard games, with the official installer", "Les jeux Blizzard, avec l'installateur officiel", "Blizzard のゲーム（公式インストーラー）") }
         }
 
         Intertitre { pal: f.pal; text: f.t("While you play", "Pendant le jeu", "プレイ中") }
