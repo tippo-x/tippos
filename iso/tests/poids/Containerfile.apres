@@ -4,9 +4,11 @@ FROM ${IMAGE} AS verre
 COPY build_files /ctx
 RUN sed '/^compiler darkly/,$d' /ctx/composants.sh > /tmp/c.sh && bash /tmp/c.sh; test -f /out/glass/usr/lib64/qt6/plugins/kwin/effects/plugins/glass.so
 FROM ${IMAGE}
+ARG SANS=
 COPY --from=verre /out/glass/usr/lib64/qt6/plugins/kwin/effects/plugins/glass.so /usr/lib64/qt6/plugins/kwin/effects/plugins/glass.so
 COPY --chmod=755 system_files/usr/libexec/tippos/preparer-session /usr/libexec/tippos/preparer-session
 COPY --chmod=755 system_files/usr/bin/tippos-clavier /usr/bin/tippos-clavier
 COPY system_files/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/TipposVerrou.qml /usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/TipposVerrou.qml
 COPY build_files/leger.sh /tmp/leger.sh
-RUN bash /tmp/leger.sh && rm -f /tmp/leger.sh && bootc container lint
+RUN L=/usr/share/tippos/apres-bureau; cp $L /tmp/l; bash /tmp/leger.sh && case "$SANS" in *nsresourced*) systemctl enable systemd-nsresourced.socket;; esac; case "$SANS" in *tuned*) systemctl disable tuned.service tuned-ppd.service; rm -r /usr/lib/systemd/system/tuned.service.d /usr/lib/systemd/system/tuned-ppd.service.d; cp /tmp/l $L;; esac; \
+    cat $L; rm -f /tmp/l; rm -f /tmp/leger.sh && bootc container lint

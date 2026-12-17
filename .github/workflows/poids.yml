@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     defaults: { run: { shell: bash } }
-    strategy: { fail-fast: false, matrix: { include: [ { mode: malloc, etat: avant, tours: 3 }, { mode: zone, etat: avant, tours: 2 }, { mode: releve, etat: avant, tours: 3 }, { mode: releve, etat: apres, tours: 3 }, { mode: verre, etat: avant, tours: 2 }, { mode: verre, etat: apres, tours: 2 } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { mode: releve, etat: apres, tours: 3, sans: "" }, { mode: releve, etat: apres, tours: 3, sans: tuned }, { mode: releve, etat: apres, tours: 2, sans: nsresourced }, { mode: releve, etat: apres, tours: 2, sans: nsresourced-tuned } ] } }
     env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai" }
     steps:
       - run: echo "FIN=$(( $(date +%s) + 78 * 60 ))" >> "$GITHUB_ENV"; echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"
@@ -22,7 +22,7 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends python3-numpy qemu-system-x86 ipxe-qemu seabios ovmf && sudo chmod 666 /dev/kvm
       - run: for i in 1 2 3; do sudo podman pull -q "$IMAGE" && break; sleep 15; done; sudo podman image inspect "$IMAGE" --format '{{.Digest}}'
       - if: matrix.etat == 'apres'
-        run: sudo podman build --build-arg IMAGE="$IMAGE" -t localhost/apres:1 -f iso/tests/poids/Containerfile.apres . 2>&1 | tail -60 && echo "IMAGE=localhost/apres:1" >> "$GITHUB_ENV"
+        run: sudo podman build --build-arg IMAGE="$IMAGE" --build-arg SANS="${{ matrix.sans }}" -t localhost/apres:1 -f iso/tests/poids/Containerfile.apres . 2>&1 | tail -60 && echo "IMAGE=localhost/apres:1" >> "$GITHUB_ENV"
       - run: |                             # comme iso/tests/regard/disque.sh, sans nouveau téléchargement
           sudo mkdir -p /tmp/disque && sudo truncate -s 40G /tmp/disque/tippos.raw
           sudo podman run --rm --privileged --pid=host --security-opt label=disable -v /dev:/dev -v /var/lib/containers:/var/lib/containers -v /tmp/disque:/sortie "$IMAGE" bootc install to-disk --generic-image --via-loopback --filesystem btrfs --wipe --skip-fetch-check /sortie/tippos.raw
@@ -30,4 +30,4 @@ jobs:
       - run: python3 -B iso/tests/poids/mesure.py --disque /tmp/disque/tippos.raw --sortie mesures --mode ${{ matrix.mode }} --tours ${{ matrix.tours }} --fin "$FIN"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: "poids-${{ matrix.mode }}-${{ matrix.etat }}", path: mesures, retention-days: 14 }
+        with: { name: "poids-${{ matrix.mode }}-${{ matrix.etat }}-sans-${{ matrix.sans }}", path: mesures, retention-days: 14 }

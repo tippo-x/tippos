@@ -35,8 +35,9 @@ def connexion(n):
         vm.clic(960, 700); time.sleep(1)
         for c in PASSE: vm.touche(c)
         t = vm.sh("cut -d' ' -f1 /proc/uptime"); vm.touche("ret")
-        try: attendre(ouverte, 12, "ouverture", .5); return float(t)
-        except Echec: vm.capture(f"connexion-{n}-ratee"); vm.touche("esc"); vm.touche("ctrl", "a")
+        try: attendre(ouverte, 45, "ouverture", .5); return float(t)
+        except Echec:
+            open(f"{o.sortie}/echec-{n}.txt", "a").write((vm.sh("cut -d' ' -f1 /proc/uptime; systemctl list-jobs --no-pager; loginctl --no-pager; systemctl --failed --no-pager --no-legend; ls -la /run/nologin /run/systemd/userdb; journalctl -b --no-pager -o short-monotonic | grep -v audit | tail -n 500", 60) or "muet") + "\n═══\n"); vm.capture(f"connexion-{n}-ratee"); vm.touche("esc"); vm.touche("ctrl", "a")
     raise Echec("la connexion au clavier n'a pas marché")
 
 def tout():
