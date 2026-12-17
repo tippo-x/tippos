@@ -11,7 +11,12 @@ MouseArea {
     implicitWidth: 32; implicitHeight: 32      // cible ; le rond visible fait 30
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
-    Accessible.role: Accessible.Button; Accessible.name: nom; Accessible.onPressAction: b.clicked(null)
+    activeFocusOnTab: true
+    Keys.onSpacePressed: b.clicked(null)
+    Keys.onReturnPressed: b.clicked(null)
+    Keys.onEnterPressed: b.clicked(null)
+    Accessible.role: Accessible.Button; Accessible.name: nom; Accessible.focusable: true; Accessible.onPressAction: b.clicked(null)
+    Rectangle { anchors.centerIn: parent; width: 34; height: 34; radius: 17; color: "transparent"; border { width: 2; color: "#6a8dff" } visible: b.activeFocus }
     Rectangle {
         anchors.centerIn: parent; width: 30; height: 30; radius: 15; color: b.encre
         opacity: (b.discret ? 0 : .10) + (b.pressed ? .12 : b.containsMouse ? .07 : 0)

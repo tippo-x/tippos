@@ -51,5 +51,11 @@ Item {
     activeFocusOnTab: true
     Keys.onRightPressed: regle(Math.min(1, valeur + .05))
     Keys.onLeftPressed: regle(Math.max(0, valeur - .05))
-    Accessible.role: Accessible.Slider; Accessible.name: nom
+    // Lues par le lecteur d'écran
+    readonly property int value: Math.round(borne * 100)
+    readonly property int minimumValue: 0
+    readonly property int maximumValue: 100
+    readonly property int stepSize: 5
+    Accessible.role: Accessible.Slider; Accessible.name: nom; Accessible.focusable: true
+    Accessible.onIncreaseAction: regle(Math.min(1, valeur + .05)); Accessible.onDecreaseAction: regle(Math.max(0, valeur - .05))
 }

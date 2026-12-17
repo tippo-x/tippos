@@ -52,7 +52,7 @@ Item {
         activeFocusOnTab: true
         Keys.onSpacePressed: t.bascule()
         Keys.onReturnPressed: t.bascule()
-        Accessible.role: Accessible.CheckBox; Accessible.name: t.titre; Accessible.checked: t.actif; Accessible.onPressAction: t.bascule()
+        Accessible.role: Accessible.CheckBox; Accessible.name: t.titre; Accessible.description: t.detail; Accessible.focusable: true; Accessible.checkable: true; Accessible.checked: t.actif; Accessible.onPressAction: t.bascule()
     }
     Texte {
         id: legende
