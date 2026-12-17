@@ -1,22 +1,24 @@
 #!/bin/bash
-rpm -q bazaar kwin kf6-krunner gtk4 libadwaita plasma-milou qt6-qtbase; rpm -q --provides bazaar | head -3
-ls /usr/lib64/qt6/plugins/kwin/effects/plugins/ /usr/lib64/qt6/qml/org/kde/kwin/private/effects /usr/lib64/qt6/qml/org/kde/milou
-find / -xdev -name '*kolunmi.Bazaar*' -not -path '/proc/*' 2>/dev/null | head -30
-cat > /tmp/l.py <<'P'
-import struct,sys,gi
-gi.require_version("Gio","2.0")
-from gi.repository import Gio,GLib
-d=open("/usr/bin/bazaar","rb").read(); deb,=struct.unpack_from("<Q",d,40); pas,nb,n=struct.unpack_from("<HHH",d,58)
-S=[struct.unpack_from("<IIQQQQIIQQ",d,deb+i*pas) for i in range(nb)]
-for e in S:
-    if d[S[n][4]+e[0]:].split(b"\0",1)[0]==b".gresource.bz":
-        r=Gio.Resource.new_from_data(GLib.Bytes.new(d[e[4]:e[4]+e[5]])); t=r.lookup_data("/io/github/kolunmi/Bazaar/bz-window.ui",0).get_data().decode()
-        i=t.find("loading"); print(t[i-200:i+2200]); print(r.enumerate_children("/io/github/kolunmi/Bazaar",0)[:400])
-sys.path.insert(0,"/src/build_files")
-from textes_mo import catalogue
-c=catalogue("/usr/share/locale/fr/LC_MESSAGES/bazaar.mo")
-for k,v in c.items():
-    if isinstance(k,tuple) or any(m in str(k) for m in ("Bazaar","etup","efresh","cache","Loading")): print(repr(k)[:90],"=>",repr(v)[:90])
-P
-python3 /tmp/l.py; ls -la /etc/skel/.cache 2>/dev/null; cat /usr/lib/systemd/user/io.github.kolunmi.Bazaar.service; cat /usr/share/icons/TippOS/index.theme | head -12
-find / -xdev \( -iname '*bazaar*' \) -path '*autostart*' 2>/dev/null
+# TEMPORAIRE (retiré avant la fusion)
+set -uo pipefail; cd /src; C=/captures
+{ echo "set -uo pipefail"; sed -n '/^mkdir -p \/out/,/^DEVEL=/p' build_files/composants.sh; } > /tmp/prep.sh
+cp -r build_files /ctx; bash /tmp/prep.sh > $C/prep.log 2>&1 || { tail -30 $C/prep.log; exit 1; }
+dnf5 -y install google-noto-sans-cjk-fonts plasma-wayland-protocols-devel ImageMagick > $C/dnf2.log 2>&1
+bash /ctx/vue.sh > $C/vue.log 2>&1 && echo "== vue compilée" || { echo "!! vue"; grep -nE "rror" $C/vue.log | head -30; tail -15 $C/vue.log; exit 1; }
+grep -n "arning" $C/vue.log | head -20
+B=/tmp/src/vue; sed -i 's/"org.tippos.vue"/"org.tippos.absente"/' $B/effet/overvieweffect.cpp; cmake --build $B/build >/dev/null; find $B/build -name tippos_vue.so -exec cp {} /tmp/panne.so \;
+cp -a /out/vue/. /; cp -a system_files/usr/share/kwin/. /usr/share/kwin/
+sed -i 's/^\[Plugins\]$/[Plugins]\ntippos_vueEnabled=true\noverviewEnabled=false/' /etc/xdg/kwinrc; grep -A4 '^\[Plugins' /etc/xdg/kwinrc
+rpm -q bazaar; dnf5 -y reinstall bazaar > $C/bazaar.log 2>&1 || { dnf5 download --destdir /tmp bazaar >> $C/bazaar.log 2>&1; rpm -Uvh --force /tmp/bazaar*.rpm >> $C/bazaar.log 2>&1; }; tail -2 $C/bazaar.log
+python3 /ctx/boutique.py || echo "!! boutique"
+cd /tmp; X=$(find /usr/share/plasma-wayland-protocols -name fake-input.xml | head -1); wayland-scanner client-header "$X" fi.h; wayland-scanner private-code "$X" fi.c
+gcc -I/tmp -o /usr/bin/souris /src/tests/essai-vue/souris.c fi.c -lwayland-client -lm || { echo "!! souris"; exit 1; }
+useradd -m essai 2>/dev/null; chmod -R a+rw /dev/dri 2>/dev/null; chmod 777 $C; U=$(id -u essai)
+mkdir -p /run/dbus /run/user/$U; chown essai /run/user/$U; chmod 700 /run/user/$U; dbus-daemon --system --fork
+for mode in ${MODES:-sombre:fr_FR:1:1 clair:ja_JP:1:1 ecrans:fr_FR:1:2 panne:fr_FR:1:1}; do IFS=: read -r ton lg ech nb <<< "$mode"
+  [ $ton = panne ] && cp /tmp/panne.so /usr/lib64/qt6/plugins/kwin/effects/plugins/tippos_vue.so
+  runuser -u essai -- env HOME=/home/essai XDG_RUNTIME_DIR=/run/user/$U LANG=$lg.UTF-8 LC_ALL=$lg.UTF-8 MODE=$ton NB=$nb ECHELLE=$ech timeout 420 dbus-run-session bash /src/tests/essai-vue/bureau.sh > "$C/bureau-$ton.log" 2>&1
+  pkill -u essai; sleep 2; rm -rf /home/essai/.config /home/essai/.local /home/essai/.cache
+done
+grep -E "tippos|Vue TippOS|overview|Barre|Vignette|Tas\.qml|alttab|titres" $C/bureau-*.log | sort | uniq -c | sort -rn | cut -c1-260 | head -50
+grep -h "^==\|^!!" $C/bureau-*.log; exit 0

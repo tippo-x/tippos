@@ -1,5 +1,5 @@
 name: Essai vue (temporaire)
-on: { push: { branches: [ui-vue], paths: ['tests/essai-vue/**', '.github/workflows/essai-vue.yml'] } }
+on: { push: { branches: [ui-vue], paths: ['build_files/vue*', 'build_files/boutique.py', 'system_files/usr/share/kwin/**', 'tests/essai-vue/**', '.github/workflows/essai-vue.yml'] } }
 permissions: { contents: read }
 concurrency: { group: essai-vue, cancel-in-progress: true }
 jobs:
