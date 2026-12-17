@@ -1,6 +1,0 @@
-FROM ghcr.io/tippo-x/tippos-amd:essai
-COPY sortie/vue/ /
-COPY system_files/usr/share/kwin/ /usr/share/kwin/
-COPY sortie/pannes/ /usr/share/essai-vue/
-COPY build_files/ /tmp/ctx/
-RUN sed -i '/^overviewEnabled=/d; /^tippos_vueEnabled=/d; s/^\[Plugins\]$/[Plugins]\ntippos_vueEnabled=true\noverviewEnabled=false/' /etc/xdg/kwinrc && python3 /tmp/ctx/boutique.py && rm -rf /tmp/ctx

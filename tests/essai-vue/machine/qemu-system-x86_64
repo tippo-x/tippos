@@ -1,2 +1,0 @@
-#!/usr/bin/bash
-exec /usr/bin/qemu-system-x86_64 "$@" ${ECRAN2:+-device virtio-gpu-pci,id=ecran2,xres=1920,yres=1080}
