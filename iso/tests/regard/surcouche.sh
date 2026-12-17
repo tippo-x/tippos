@@ -16,7 +16,7 @@ for x in l:
     if re.match("# (Notifications et|Réseau, son|Vue d'ensemble|Assistant de bienvenue|Applis TippOS)", x): garder = False
     if re.match("# (" + (os.environ.get("SURCOUCHE") or "Dock :|Notifications et|Réseau, son|Vue d'ensemble|Assistant de bienvenue|Applis TippOS") + ")", x): garder = True
     if re.match(r"(compiler (darkly)|\[ \"\$DEVEL\" = \"\$KWIN\" \] && compiler glass)", x): continue
-    if x.startswith("for d in /ctx/applis"): g.append("for d in; do"); continue
+    if garder and x.startswith("for d in /ctx/applis"): g.append("for d in; do"); continue
     if garder: g.append(x)
 open(p, "w", encoding="utf-8", newline="\n").write("\n".join(g))
 PY
