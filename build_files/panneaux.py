@@ -543,6 +543,8 @@ def zone(S):
     const int categoriesComparison = compareCategoriesOrderly(left, right);
     if (categoriesComparison == 0) {
         return QSortFilterProxyModel::lessThan(left, right);"""))
+    # Du son au réseau : la fenêtre et le titre changeaient d'un coup pendant que l'ancien contenu glissait encore dedans. Tout change ensemble.
+    changer(f"{Q}/PlasmoidPopupsContainer.qml", ("const isTransitionEnabled = systemTrayState.expanded;", "const isTransitionEnabled = false; // TippOS"))
     exiger(f"{Q}/HiddenItemsView.qml", "ItemLoader hiddenModel itemCount layout")
     ecrire(f"{Q}/HiddenItemsView.qml", ZONE_GRILLE)
     changer(f"{Q}/main.qml",

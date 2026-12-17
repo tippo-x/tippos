@@ -11,8 +11,8 @@ p = sys.argv[1]; l = open(p, encoding="utf-8").read().split("\n"); g = []
 garder, dedans = True, ""
 for x in l:
     if x.startswith("# Outils"): garder = True
-    if re.match(r"# (Dock :|Écran d'attente|Clic droit du bureau|Réglages \(appli|Mot de passe admin|Icônes Colloid|PIN de connexion)", x): garder = False
-    if re.match(r"# (Notifications et|Réseau, son|Vue d'ensemble|Assistant de bienvenue|Applis TippOS)", x): garder = True
+    if re.match(r"# (Écran d'attente|Clic droit du bureau|Réglages \(appli|Mot de passe admin|Icônes Colloid|PIN de connexion)", x): garder = False
+    if re.match(r"# (Dock :|Notifications et|Réseau, son|Vue d'ensemble|Assistant de bienvenue|Applis TippOS)", x): garder = True
     if re.match(r"(compiler (darkly)|\[ \"\$DEVEL\" = \"\$KWIN\" \] && compiler glass)", x): continue
     if x.startswith("for d in /ctx/applis"): g.append("for d in; do"); continue
     if garder: g.append(x)
@@ -26,7 +26,7 @@ RUN rm -rf /opt && mkdir -p /opt /var/tmp /root && bash /ctx/composants.sh && ca
 FROM $1
 COPY sys /
 COPY --from=outils /out /composants
-RUN for c in bulles panneaux vue bienvenue applis; do [ -d /composants/\$c ] && cp -a /composants/\$c/. / || echo "::warning::\$c absent"; done; rm -rf /composants; \
+RUN for c in dock bulles panneaux vue bienvenue applis; do [ -d /composants/\$c ] && cp -a /composants/\$c/. / || echo "::warning::\$c absent"; done; rm -rf /composants; \
   if [ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/tippos_vue.so ] && ! grep -q tippos_vueEnabled /etc/xdg/kwinrc; then sed -i 's/^\[Plugins\]\$/[Plugins]\ntippos_vueEnabled=true\noverviewEnabled=false/' /etc/xdg/kwinrc; fi
 F
 podman build -t "$2" "$D"

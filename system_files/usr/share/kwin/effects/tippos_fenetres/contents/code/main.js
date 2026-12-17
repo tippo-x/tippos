@@ -4,7 +4,8 @@
     Ouverture : 200 ms, OutCubic, opacité et 8 px de glissement.   Fermeture : 120 ms, même chemin, à l'envers.
     Fenêtres, panneaux, menus, infobulles, notifications, volume : le même geste, par ce seul fichier. KWin déplace la fenêtre entière, donc le verre,
     l'ombre et le contenu ne se séparent jamais. Le contenu ne s'anime PAS à l'ouverture (ce serait une deuxième animation par-dessus celle-ci).
-    Les effets de KWin qui faisaient la même chose autrement sont coupés dans /etc/xdg/kwinrc : scale, fadingpopups, slidingpopups, slidingnotifications, login, logout.
+    Les effets de KWin qui faisaient la même chose autrement sont coupés dans /etc/xdg/kwinrc : scale, fadingpopups, slidingpopups, slidingnotifications, login, logout, maximize.
+    Agrandir et reprendre sa taille : 200 ms ; l'ancien contenu s'efface en 120 ms, pour ne pas lire deux contenus l'un sur l'autre.
     À l'intérieur des panneaux et des applis, même règle : Kirigami.Units.longDuration (200 ms) pour ce qui arrive, shortDuration * 1.2 (120 ms) pour ce qui part.
     Tout suit la vitesse d'animation des réglages ; à zéro (« Réduire les animations »), rien ne bouge.
 
@@ -115,7 +116,10 @@ class MouvementTippOS {
         }
     }
 
-    liberer(w) {
+    liberer(w, animation) {
+        if (animation !== undefined && w.tipposFondu && w.tipposFondu[0] == animation) {
+            return;                                            // l'ancien contenu est parti, la fenêtre bouge encore : elle garde son verre
+        }
         w.setData(Effect.WindowForceBlurRole, null);
         w.setData(Effect.WindowForceBackgroundContrastRole, null);
     }
@@ -133,6 +137,9 @@ class MouvementTippOS {
     // Barre ou Dock masqués automatiquement : ils sortent par leur bord, en entier.
     suivre(w) {
         if (!w.dock) {
+            w.windowMaximizedStateAboutToChange.connect(this.avantTaille.bind(this));
+            w.windowMaximizedStateChanged.connect(this.apresTaille.bind(this));
+            w.windowFrameGeometryChanged.connect(this.tailleForcee.bind(this));
             return;
         }
         w.windowHiddenChanged.connect(d => {
@@ -148,6 +155,49 @@ class MouvementTippOS {
                 d.tipposDock = this.animer(d, d.visible, dehors, duree);
             }
         });
+    }
+
+    // ─── Agrandir, reprendre sa taille (d'après l'effet « maximize » de KWin) ───
+    avantTaille(w) {
+        if (!w.visible || this.ouverture < 1) {
+            return;
+        }
+        w.tipposAvant = Object.assign({}, w.geometry);
+        this.arreterTaille(w);
+        w.tipposFondu = animate({ window: w, duration: this.fermeture, animations: [{ type: Effect.CrossFadePrevious, from: 0, to: 1, curve: QEasingCurve.OutCubic }] });
+    }
+
+    apresTaille(w) {
+        if (!w.visible || !w.tipposAvant || this.ouverture < 1) {
+            return;
+        }
+        const a = w.tipposAvant, b = w.geometry;
+        w.setData(Effect.WindowForceBlurRole, true);
+        w.tipposTaille = animate({
+            window: w, duration: this.ouverture, curve: QEasingCurve.OutCubic,
+            animations: [
+                { type: Effect.Size, from: { value1: a.width, value2: a.height }, to: { value1: b.width, value2: b.height } },
+                { type: Effect.Translation, from: { value1: a.x - b.x - (b.width - a.width) / 2, value2: a.y - b.y - (b.height - a.height) / 2 }, to: { value1: 0, value2: 0 } }
+            ]
+        });
+    }
+
+    // Tirée à la souris pendant l'animation : elle suit la main tout de suite.
+    tailleForcee(w, avant) {
+        if (!w.tipposTaille || !w.tipposAvant || (w.geometry.width == avant.width && w.geometry.height == avant.height)
+            || (w.tipposAvant.width == avant.width && w.tipposAvant.height == avant.height)) {
+            return;
+        }
+        this.arreterTaille(w);
+    }
+
+    arreterTaille(w) {
+        for (const nom of ["tipposTaille", "tipposFondu"]) {
+            if (w[nom]) {
+                w[nom].forEach(a => cancel(a));
+                delete w[nom];
+            }
+        }
     }
 }
 

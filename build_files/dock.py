@@ -36,7 +36,12 @@ changer(f"{T}/qml/Task.qml",
             if (highlighted) tasksRoot.tipposTache = task;
             else if (tasksRoot.tipposTache === task) tasksRoot.tipposTache = null;
         }
+        if (!highlighted) tipposClique = false;
 """),
+ # Un clic ferme l'infobulle et l'aperçu, qui ne reviennent pas tant que la souris reste là : l'aperçu surgissait sur la fenêtre en train de s'ouvrir
+ ("    property bool toolTipOpen: false\n", "    property bool toolTipOpen: false\n    property bool tipposClique: false\n"),
+ ("    active: !inPopup && !tasksRoot.groupDialog &&", "    active: !inPopup && !tipposClique && !tasksRoot.groupDialog &&"),
+ ("            if (task.active) {\n                task.hideToolTip();\n            }\n", "            if (task.active) {\n                task.hideToolTip();\n            }\n            task.tipposClique = !task.inPopup && task.model.IsGroupParent !== true; // TippOS\n"),
  ("property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect", "property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect && !(task.tasksRoot.tipposLoupe && !task.inPopup)"),
  ('''            id: icon
 

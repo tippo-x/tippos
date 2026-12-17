@@ -12,6 +12,7 @@ slidingpopupsEnabled=false
 slidingnotificationsEnabled=false
 loginEnabled=false
 logoutEnabled=false
+maximizeEnabled=false
 tippos_rangerEnabled=true
 # Assombrissait le Dock et la barre dès qu'un de leurs panneaux s'ouvrait
 dialogparentEnabled=false
@@ -67,3 +68,5 @@ BorderSizeAuto=false
 
 [TabBox]
 LayoutName=org.tippos.alttab
+# Effaçait et ramenait les fenêtres entières derrière Alt+Tab : deux fenêtres se lisaient l'une sur l'autre. Les vignettes suffisent.
+HighlightWindows=false

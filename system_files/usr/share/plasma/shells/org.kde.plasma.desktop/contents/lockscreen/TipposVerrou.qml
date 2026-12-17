@@ -154,11 +154,14 @@ FocusScope {
             onActifChanged: Commun.place++
         }
 
+        Timer { id: patience; interval: 1500; running: true }          // fond d'écran illisible : l'heure vient quand même
         Horloge {
+            // L'heure attend le fond d'écran : elle arrivait d'abord seule, sur du noir
+            readonly property bool fondPret: typeof wallpaper === "undefined" || !wallpaper || wallpaper.loading !== true || !patience.running
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.round(parent.height * 88 / 1080)
             visible: config.alwaysShowClock && opacity > 0
-            opacity: y + height + 12 * ui.u > centre.y && zone.uiVisible ? 0 : zone.uiVisible || zone.horlogeVeille ? 1 : 0
+            opacity: !fondPret ? 0 : y + height + 12 * ui.u > centre.y && zone.uiVisible ? 0 : zone.uiVisible || zone.horlogeVeille ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration } }
         }
 
