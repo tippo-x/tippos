@@ -21,7 +21,7 @@ session() { # <clair|sombre>
   [ "$1" = clair ] && x 'mkdir -p ~/.config/kdedefaults; plasma-apply-lookandfeel -a org.tippos.light' # avant KWin : seulement les fichiers
   chown -R tippo:tippo /var/home/tippo /run/user/1000; chmod 700 /run/user/1000
   x 'dbus-daemon --session --fork --print-address=1 > /tmp/bus.a; echo "export DBUS_SESSION_BUS_ADDRESS=\"$(cat /tmp/bus.a)\"" > /tmp/bus'
-  (x "unset WAYLAND_DISPLAY QT_QPA_PLATFORM; exec kwin_wayland --virtual --width 1920 --height 1080 --socket wayland-0 --xwayland" > /captures/kwin.txt 2>&1 &)
+  (x "unset WAYLAND_DISPLAY QT_QPA_PLATFORM; export QT_LOGGING_RULES=\"kwin_scripting*=true;js*=true\"; exec kwin_wayland --virtual --width 1920 --height 1080 --socket wayland-0 --xwayland" > /captures/kwin.txt 2>&1 &)
   sleep 5; x 'dbus-update-activation-environment --all; kbuildsycoca6 >/dev/null 2>&1'
   [ "$1" = clair ] && x 'plasma-apply-lookandfeel -a org.tippos.light'
   (x "/usr/libexec/kactivitymanagerd & kded6 & exec plasmashell" > /captures/shell.txt 2>&1 &)

@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!DOCTYPE gui SYSTEM "kpartgui.dtd">
-<!-- TippOS : seule la barre d'outils change. Ignoré dès que l'appli fournit une version plus récente de ce fichier. -->
+<!-- TippOS : seule la barre d'outils change. Un fichier plus récent fourni par l'appli passe avant celui-ci. -->
 <gui name="gwenview" version="71">
 
 <MenuBar>

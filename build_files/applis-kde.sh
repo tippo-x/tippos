@@ -16,6 +16,6 @@ done
 chmod -R u=rwX,go=rX /usr/share/tippos/flatpak; chmod 0644 $T
 # 2. Taille du premier affichage : ces trois applis s'ouvrent sinon en 640 × 480. KWin retient ensuite la taille choisie.
 R=/etc/xdg/kwinrulesrc; [ -e $R ] && { echo "::error::$R existe déjà : à fusionner à la main"; exit 1; }
-{ printf '[General]\ncount=3\nrules=tippos-gwenview,tippos-kcalc,tippos-kwrite\n'
+{ printf '[General]\nOrder=tippos-gwenview,tippos-kcalc,tippos-kwrite\n'
   for r in gwenview:1120,760 kcalc:360,520 kwrite:860,640; do n=${r%%:*}
     printf '\n[tippos-%s]\nDescription=TippOS : %s\nsize=%s\nsizerule=4\ntypes=1\nwmclass=org.kde.%s\nwmclassmatch=1\n' $n $n ${r#*:} $n; done; } > $R; chmod 0644 $R

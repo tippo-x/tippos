@@ -1,5 +1,5 @@
 <!DOCTYPE gui SYSTEM "kpartgui.dtd">
-<!-- TippOS : seule la barre d'outils change. -->
+<!-- TippOS : seule la barre d'outils change. Un fichier plus récent fourni par l'appli passe avant celui-ci. -->
 <gui name="KatePartView" version="112" translationDomain="ktexteditor6">
 <MenuBar>
   <Menu name="file" noMerge="1"><text>&amp;File</text>
