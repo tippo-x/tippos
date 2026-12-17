@@ -55,7 +55,7 @@ compiler() { # nom dépôt révision options…
     cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF "$@"
     cmake --build build -j"$(nproc)"
     DESTDIR="/out/$nom" cmake --install build --strip
-  ) && echo "== $nom compilé" || { rm -rf "/out/$nom"; alerte "$nom n'a pas compilé (KWin $KWIN, Plasma $PLASMA)"; }
+  ); if [ $? = 0 ]; then echo "== $nom compilé"; else rm -rf "/out/$nom"; alerte "$nom n'a pas compilé (KWin $KWIN, Plasma $PLASMA)"; fi      # pas de « && » après la parenthèse : il annule set -e, et une révision introuvable donnait la dernière version du dépôt, sans un mot
 }
 [ "$DEVEL" = "$KWIN" ] && compiler glass "$GLASS_REPO" "$GLASS_REV" -DGLASS_X11=OFF
 compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
@@ -84,7 +84,7 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
 
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608
-  mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ) || alerte "Icônes Colloid absentes"
+  mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ); [ $? = 0 ] || { rm -rf /out/icones; alerte "Icônes Colloid absentes"; }
 python3 /ctx/icones-lumiere.py /out/icones/usr/share/icons/Colloid || alerte "Icônes d'applis : lumière TippOS non appliquée"
 
 # PIN de connexion (module PAM). S'il ne compile pas, l'image ne doit pas sortir avec une connexion à moitié branchée : build.sh vérifie sa présence.
