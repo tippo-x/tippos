@@ -3,6 +3,8 @@
 # Appelé par composants.sh. Résultat dans /out/reglages ; si quelque chose échoue, l'image garde l'appli d'origine.
 set -euo pipefail
 ICI=$(dirname "$(realpath "$0")"); V=$(rpm -q --qf '%{VERSION}' plasma-workspace); S=/tmp/src/reglages
+# Seul en-tête que composants.sh n'installe pas (la page d'accueil en a besoin), à la version de Qt de l'image
+rpm -q qt6-qtshadertools-devel >/dev/null || { Q=$(rpm -q --qf '%{VERSION}' qt6-qtbase); I="${DNF:-dnf5 -y --setopt=install_weak_deps=False} install"; $I "qt6-qtshadertools-devel-$Q*" || $I qt6-qtshadertools-devel; }
 mkdir -p $S/{appli,accueil}
 curl -fsSL "https://github.com/KDE/systemsettings/archive/refs/tags/v$V.tar.gz" | tar xz -C $S/appli --strip-components=1
 curl -fsSL "https://github.com/KDE/plasma-desktop/archive/refs/tags/v$V.tar.gz" | tar xz -C $S/accueil --strip-components=3 --wildcards '*/kcms/landingpage'
