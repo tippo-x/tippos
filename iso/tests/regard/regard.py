@@ -208,29 +208,31 @@ def japonais(titre):
     attendre(lambda: (b := vm.sh("cat /proc/sys/kernel/random/boot_id", 5)) and b != avant, 240, "redémarrage"); bureau_pret("ja_JP"); calme(30)
     s = Regard(titre, "japonais"); s.bureau(); s.menu(); s.reglages()
 
-try: tout()
-except Echec as e: constats.append(f"visite interrompue : {e}")
-except Exception: traceback.print_exc(); constats.append("visite interrompue : erreur du pilote, voir le journal")
-try:
-    if not vm.eteinte():
-        note("Image", "bootc status; rpm -q plasma-workspace kwin qt6-qtbase mesa-dri-drivers; uname -r"); r = dans_session("qdbus-qt6 org.kde.KWin /KWin org.kde.KWin.supportInformation", 20) or ""
-        open(f"{o.sortie}/systeme.txt", "a").write("═══ KWin ═══\n" + r + "\n"); rendu = re.search(r"OpenGL renderer string: (.*)", r)
-        effets = [e for e in ("glass", "blur", "magiclamp", "tippos_fenetres") if "true" in (dans_session(f"busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s {e}", 10) or "")]
-        constats.append(f"rendu : {rendu[1] if rendu else 'sans OpenGL'} ; effets chargés : {', '.join(effets) or 'aucun'}")
-        note("Programmes plantés", "coredumpctl --no-pager --no-legend list"); note("Erreurs du bureau", f"journalctl -b --no-pager -o short-monotonic _UID=$(id -u {COMPTE}) -p warning | grep -v REGARD | tail -n 200"); note("Applis installées", "flatpak list --app; grep -rh browser /etc/xdg/mimeapps.list /usr/share/applications/*mimeapps.list; runuser -u essai -- env HOME=/home/essai XDG_CURRENT_DESKTOP=KDE xdg-settings get default-web-browser; systemctl status tippos-applis --no-pager | head -20; df -h /var; free -m")
-        vm.capture("dernier-ecran") if not vues or constats and "interrompue" in constats[0] else None
-except Echec as e: constats.append(str(e))
-finally:
-    if not vm.eteinte(): vm.p.kill()
+def principal():
+    try: tout()
+    except Echec as e: constats.append(f"visite interrompue : {e}")
+    except Exception: traceback.print_exc(); constats.append("visite interrompue : erreur du pilote, voir le journal")
+    try:
+        if not vm.eteinte():
+            note("Image", "bootc status; rpm -q plasma-workspace kwin qt6-qtbase mesa-dri-drivers; uname -r"); r = dans_session("qdbus-qt6 org.kde.KWin /KWin org.kde.KWin.supportInformation", 20) or ""
+            open(f"{o.sortie}/systeme.txt", "a").write("═══ KWin ═══\n" + r + "\n"); rendu = re.search(r"OpenGL renderer string: (.*)", r)
+            effets = [e for e in ("glass", "blur", "magiclamp", "tippos_fenetres") if "true" in (dans_session(f"busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s {e}", 10) or "")]
+            constats.append(f"rendu : {rendu[1] if rendu else 'sans OpenGL'} ; effets chargés : {', '.join(effets) or 'aucun'}")
+            note("Programmes plantés", "coredumpctl --no-pager --no-legend list"); note("Erreurs du bureau", f"journalctl -b --no-pager -o short-monotonic _UID=$(id -u {COMPTE}) -p warning | grep -v REGARD | tail -n 200"); note("Applis installées", "flatpak list --app; grep -rh browser /etc/xdg/mimeapps.list /usr/share/applications/*mimeapps.list; runuser -u essai -- env HOME=/home/essai XDG_CURRENT_DESKTOP=KDE xdg-settings get default-web-browser; systemctl status tippos-applis --no-pager | head -20; df -h /var; free -m")
+            vm.capture("dernier-ecran") if not vues or constats and "interrompue" in constats[0] else None
+    except Echec as e: constats.append(str(e))
+    finally:
+        if not vm.eteinte(): vm.p.kill()
 
-PREVUES = 1 + 2 * 22 + 3; bonnes = sum(bool(v[2]) for v in vues); complet = bonnes == PREVUES
-titre = f"{o.image} : {bonnes} captures sur {PREVUES}" + ("" if complet else ", À REGARDER")
-if vues: planche(o.sortie, vues, titre, f"{o.sortie}/planche.jpg")
-l = [f"## {titre}", "", "| Série | Écran | Résultat |", "|---|---|---|"] + [f"| {s} | {n} | {'réussie' if f else f'**manquée** : {r}'} |" for s, n, f, r in vues if not f]
-if complet: l = l[:1]
-l += ["", *[f"- {c}" for c in constats], f"- durée de la visite : {(time.monotonic() - debut) / 60:.0f} min", "- les images sont dans l'artefact « regard » ; commencer par planche.jpg"]
-t = vm.propre("\n".join(l)) + "\n"; open(f"{o.sortie}/verdict.md", "w").write(t); print("\n" + t)
-if (r := os.environ.get("GITHUB_STEP_SUMMARY")): open(r, "a").write(t)
-for s, n, f, r in vues:
-    if not f: print(f"::error title=Capture manquée::{s}, {n} : {r}")
-sys.exit(0 if complet else 1)
+    PREVUES = 1 + 2 * 22 + 3; bonnes = sum(bool(v[2]) for v in vues); complet = bonnes == PREVUES
+    titre = f"{o.image} : {bonnes} captures sur {PREVUES}" + ("" if complet else ", À REGARDER")
+    if vues: planche(o.sortie, vues, titre, f"{o.sortie}/planche.jpg")
+    l = [f"## {titre}", "", "| Série | Écran | Résultat |", "|---|---|---|"] + [f"| {s} | {n} | {'réussie' if f else f'**manquée** : {r}'} |" for s, n, f, r in vues if not f]
+    if complet: l = l[:1]
+    l += ["", *[f"- {c}" for c in constats], f"- durée de la visite : {(time.monotonic() - debut) / 60:.0f} min", "- les images sont dans l'artefact « regard » ; commencer par planche.jpg"]
+    t = vm.propre("\n".join(l)) + "\n"; open(f"{o.sortie}/verdict.md", "w").write(t); print("\n" + t)
+    if (r := os.environ.get("GITHUB_STEP_SUMMARY")): open(r, "a").write(t)
+    for s, n, f, r in vues:
+        if not f: print(f"::error title=Capture manquée::{s}, {n} : {r}")
+    sys.exit(0 if complet else 1)
+if __name__ == "__main__": principal()

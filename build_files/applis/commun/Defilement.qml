@@ -11,7 +11,7 @@ Flickable {
     ScrollBar.vertical: ScrollBar {
         id: b
         policy: ScrollBar.AsNeeded; padding: 3; width: 11
-        contentItem: Rectangle { radius: 3; color: d.pal.texte; opacity: b.active && b.size < 1 ? .32 : 0; Behavior on opacity { enabled: Systeme.animations; NumberAnimation { duration: 200 } } }
+        contentItem: Rectangle { radius: 3; color: d.pal.texte; opacity: b.active && b.size < 1 ? .32 : 0; Behavior on opacity { NumberAnimation { duration: Systeme.entree } } }
     }
     Column { id: col; x: d.marge; y: 8; width: d.width - 2 * d.marge; spacing: 10 }
 }

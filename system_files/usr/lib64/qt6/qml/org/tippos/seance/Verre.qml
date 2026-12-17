@@ -52,7 +52,7 @@ Item {
         radius: v.rayon
         color: v.voile
         opacity: v.accent ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2 } }
     }
     Rectangle {
         anchors.fill: parent
@@ -62,14 +62,14 @@ Item {
             GradientStop { position: 0; color: "#6a8dff" }
             GradientStop { position: 1; color: "#4f6dff" }
         }
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2 } }
     }
     Rectangle {
         anchors.fill: parent
         radius: v.rayon
         color: "#ffffff"
         opacity: v.lumiere
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2 } }
     }
     Shape {
         anchors.fill: parent

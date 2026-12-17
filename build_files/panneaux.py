@@ -259,7 +259,7 @@ T.TabBar {
         model: o.contentModel
         currentIndex: o.currentIndex
         spacing: 0; interactive: false; orientation: ListView.Horizontal; boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: Kirigami.Units.longDuration > 1 ? 180 : 0; highlightResizeDuration: 0
+        highlightMoveDuration: Kirigami.Units.longDuration; highlightResizeDuration: 0
         highlight: Rectangle { radius: height / 2; color: Kirigami.Theme.textColor.hslLightness > .5 ? Qt.alpha(Kirigami.Theme.textColor, .17) : Qt.rgba(1, 1, 1, .85) }
     }
     background: Rectangle { radius: height / 2; color: Qt.alpha(Kirigami.Theme.textColor, .08) }
@@ -543,6 +543,10 @@ def zone(S):
     const int categoriesComparison = compareCategoriesOrderly(left, right);
     if (categoriesComparison == 0) {
         return QSortFilterProxyModel::lessThan(left, right);"""))
+    # Du son au réseau : la fenêtre et le titre changeaient d'un coup pendant que l'ancien contenu glissait encore dedans. Tout change ensemble.
+    changer(f"{Q}/PlasmoidPopupsContainer.qml", ("const isTransitionEnabled = systemTrayState.expanded;", "const isTransitionEnabled = false; // TippOS"))
+    # « Fermer la fenêtre contextuelle » s'affichait par-dessus le panneau à peine ouvert
+    changer(f"{Q}/ExpanderArrow.qml", ("    activeFocusOnTab: true\n", "    activeFocusOnTab: true\n    active: !systemTrayState.expanded // TippOS\n"))
     exiger(f"{Q}/HiddenItemsView.qml", "ItemLoader hiddenModel itemCount layout")
     ecrire(f"{Q}/HiddenItemsView.qml", ZONE_GRILLE)
     changer(f"{Q}/main.qml",
@@ -1359,7 +1363,7 @@ PROFILS = '''    // TippOS : trois choix côte à côte au lieu d'un curseur
                 x: 3 + choix.part * (root.mirrored ? 2 - root.activeProfileIndex : root.activeProfileIndex); y: 3
                 width: choix.part; height: 30; radius: 15
                 color: Kirigami.Theme.textColor.hslLightness > .5 ? Qt.alpha(Kirigami.Theme.textColor, .17) : Qt.rgba(1, 1, 1, .85)
-                Behavior on x { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 180 : 0; easing.type: Easing.OutCubic } }
+                Behavior on x { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
             }
             Row {
                 x: 3; y: 3

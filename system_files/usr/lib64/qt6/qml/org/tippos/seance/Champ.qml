@@ -20,7 +20,7 @@ FocusScope {
     implicitWidth: width
     implicitHeight: height
     opacity: enabled ? 1 : 0.6
-    Behavior on opacity { NumberAnimation { duration: 120 } }
+    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2 } }
 
     Verre { anchors.fill: parent; fond: c.fond; voile: c.fond ? Qt.rgba(28 / 255, 28 / 255, 48 / 255, 0.46) : Qt.rgba(0.05, 0.13, 0.5, 0.42) }
     MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: saisie.forceActiveFocus() }

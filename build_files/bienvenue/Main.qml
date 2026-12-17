@@ -32,7 +32,6 @@ ApplicationWindow {
     property bool clavierFait: false            // déjà choisi dans l’installateur
     property int page: seule ? 3 : parseInt(arg("--page") || "0")
     property int sens: 1                        // vers où glissent les pages
-    property bool arrivee: page === 0 && pal.k > 0 && !Qt.application.arguments.includes("--capture")
     property string disposition: "us"
     property string variante: ""
     property var langues: []
@@ -55,7 +54,7 @@ ApplicationWindow {
         Systeme.executer("clavier", ["tippos-clavier", "appliquer", "--disposition", disposition, "--variante", variante, "--langues", langues.join(",")]);
     }
     function entrer() { const p = [accueil, clavier][page]; if (p) p.entrer(); else suite.forceActiveFocus(); }
-    function aller(n) { arrivee = false; sens = n > page ? 1 : -1; page = n; entrer(); }
+    function aller(n) { sens = n > page ? 1 : -1; page = n; entrer(); }
     function suivant() { if (seule || page >= 5) Qt.quit(); else aller(page + (page === 0 && clavierFait ? 2 : 1)); }
     function precedent() { aller(page - (page === 2 && clavierFait ? 2 : 1)); }
 
@@ -89,13 +88,13 @@ ApplicationWindow {
     }
     Item {
         width: 824; height: 40; x: Math.round((f.width - width) / 2); y: f.height - 40 - (f.serre ? 18 : 28)
-        Bouton { pal: f.pal; text: f.t("Back", "Retour", "戻る"); enabled: f.page > 0 && !f.seule; visible: opacity > 0; opacity: enabled ? 1 : 0; onClicked: f.precedent(); Behavior on opacity { NumberAnimation { duration: f.pal.k * 160 } } }
+        Bouton { pal: f.pal; text: f.t("Back", "Retour", "戻る"); enabled: f.page > 0 && !f.seule; visible: opacity > 0; opacity: enabled ? 1 : 0; onClicked: f.precedent(); Behavior on opacity { NumberAnimation { duration: f.pal.k * 200 } } }
         Row { visible: !f.seule; anchors.centerIn: parent; spacing: 8
             Accessible.role: Accessible.StaticText; Accessible.name: f.t("Step", "Étape", "ステップ") + " " + (f.page + 1) + " / 6"
             Repeater { model: 6; Rectangle { required property int index; visible: index !== 1 || !f.clavierFait; width: index === f.page ? 20 : 6; height: 6; radius: 3; color: f.pal.texte; opacity: index === f.page ? .9 : .24
-                Behavior on width { NumberAnimation { duration: f.pal.k * 220; easing.type: Easing.OutCubic } }
-                Behavior on opacity { OpacityAnimator { duration: f.pal.k * 220 } } } } }
-        Bouton { id: suite; anchors.right: parent.right; pal: f.pal; principal: true; enabled: f.page > 0; visible: opacity > 0; opacity: f.page > 0 ? 1 : 0; Behavior on opacity { NumberAnimation { duration: f.pal.k * 160 } }
+                Behavior on width { NumberAnimation { duration: f.pal.k * 200; easing.type: Easing.OutCubic } }
+                Behavior on opacity { OpacityAnimator { duration: f.pal.k * 200 } } } } }
+        Bouton { id: suite; anchors.right: parent.right; pal: f.pal; principal: true; enabled: f.page > 0; visible: opacity > 0; opacity: f.page > 0 ? 1 : 0; Behavior on opacity { NumberAnimation { duration: f.pal.k * 200 } }
             text: f.page === 4 && f.applis.length > 0 ? f.t("Install", "Installer", "インストール") + " (" + f.applis.length + ")" : f.page === 5 || f.seule ? f.t("Done", "Terminer", "完了") : f.t("Continue", "Continuer", "続ける")
             onClicked: { if (f.page === 4 && f.applis.length > 0) { Systeme.detacher(["/usr/libexec/tippos/installer-applis"].concat(f.applis)); f.applis = []; } f.suivant(); } }
     }

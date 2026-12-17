@@ -42,7 +42,7 @@ Row {
                     Shape {
                         anchors.fill: parent; opacity: b.choisie ? 1 : 0; visible: opacity > 0
                         preferredRendererType: Shape.CurveRenderer
-                        Behavior on opacity { NumberAnimation { duration: 140 } }
+                        Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
                         ShapePath {
                             strokeWidth: -1; fillRule: ShapePath.OddEvenFill
                             fillGradient: LinearGradient { x1: 0; y1: 0; x2: 0; y2: scene.height; GradientStop { position: 0; color: "#7a9aff" } GradientStop { position: 1; color: "#4f6dff" } }
@@ -55,8 +55,8 @@ Row {
                     Rectangle {
                         anchors { right: parent.right; top: parent.top; margins: -5 } width: 22; height: 22; radius: 11
                         scale: b.choisie ? 1 : .5; opacity: b.choisie ? 1 : 0
-                        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                        Behavior on opacity { NumberAnimation { duration: 140 } }
+                        Behavior on scale { NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
                         gradient: Gradient { GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } }
                         IconImage { anchors.centerIn: parent; width: 14; height: 14; source: "glyphes/coche.svg"; sourceSize: Qt.size(28, 28) }
                     }

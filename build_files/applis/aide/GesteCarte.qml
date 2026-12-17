@@ -24,7 +24,7 @@ Ligne {
         anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 14
         color: "transparent"; border { width: 1.5; color: Qt.alpha(c.app.pal.texte, c.fait ? 0 : .32) }
         Rectangle { anchors.fill: parent; radius: 14; color: Qt.alpha(c.app.pal.ok, .20); opacity: c.fait ? 1 : 0; scale: c.fait ? 1 : .6
-            Behavior on opacity { NumberAnimation { duration: 160 } } Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Systeme.entree } } Behavior on scale { NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } }
             IconImage { anchors.centerIn: parent; width: 17; height: 17; source: "glyphes/coche.svg"; sourceSize: Qt.size(34, 34); color: c.app.pal.ok } }
     }
 }

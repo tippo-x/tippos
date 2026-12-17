@@ -199,7 +199,7 @@ ApplicationWindow {
         EnTete { width: parent.width; pal: f.pal; icone: "tippos-sauvegarde"; titre: f.title; phrase: f.t("Get back any file as it was.", "Retrouve n'importe quel fichier d'avant.", "以前のファイルをいつでも取り戻せます。") }
         Attente { pal: f.pal; taille: 28; visible: f.lent && !f.pret; anchors.horizontalCenter: parent.horizontalCenter }
         Column { width: parent.width; spacing: 10; opacity: f.pret ? 1 : 0; enabled: f.pret
-            Behavior on opacity { NumberAnimation { duration: 180 } }
+            Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
             Item { width: 1; height: 2 }
 
             Groupe { pal: f.pal; width: parent.width

@@ -16,8 +16,14 @@ class Systeme : public QObject {
     Q_OBJECT
     // Faux quand « Animations » est coupé dans les réglages de KDE ou dans Confort
     Q_PROPERTY(bool animations READ animations CONSTANT)
+    // La règle de mouvement de TippOS (kwin/effects/tippos_fenetres) : 200 ms, OutCubic, pour ce qui arrive ; 120 ms pour ce qui part ou réagit. 0 : animations réduites
+    Q_PROPERTY(int entree READ entree CONSTANT)
+    Q_PROPERTY(int sortie READ sortie CONSTANT)
 public:
-    bool animations() const { const QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals"), QSettings::IniFormat); return s.value(QStringLiteral("KDE/AnimationDurationFactor"), 1).toDouble() > 0; }
+    int entree() const { return qRound(200 * vitesse()); }
+    int sortie() const { return qRound(120 * vitesse()); }
+    bool animations() const { return vitesse() > 0; }
+    double vitesse() const { static const double v = [] { const QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals"), QSettings::IniFormat); return qBound(0., s.value(QStringLiteral("KDE/AnimationDurationFactor"), 1).toDouble(), 10.); }(); return v; }
     using QObject::QObject;
     // Lance une commande et renvoie sa sortie par le signal `fini`.
     Q_INVOKABLE void executer(const QString &id, const QStringList &cmd) { executerAvec(id, cmd, QString()); }

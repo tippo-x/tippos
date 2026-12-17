@@ -41,7 +41,7 @@ T.Button {
             width: b.taille * Commun.u
             height: width
             scale: b.down ? 0.95 : 1
-            Behavior on scale { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 120 : 0; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2; easing.type: Easing.OutCubic } }
             Verre { anchors.fill: parent; fond: b.fond; voile: b.voile; accent: b.accent; lumiere: b.down ? 0.2 : b.hovered ? 0.12 : 0 }
             Icone { anchors.centerIn: parent; nom: b.lettres || b.iconeTheme ? "" : b.icone; taille: b.tailleIcone }
             Kirigami.Icon {
@@ -66,7 +66,7 @@ T.Button {
             id: bulle
             visible: opacity > 0
             opacity: !b.legende && b.montre && !b.down ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2 } }
             width: motBulle.implicitWidth + 24 * Commun.u
             height: 30 * Commun.u
             y: -height - 10 * Commun.u

@@ -34,7 +34,7 @@ public:
     // Vitesse des animations choisie dans les réglages de KDE ; 0 = aucune animation
     Q_INVOKABLE double mouvement() const {
         const QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals"), QSettings::IniFormat);
-        return qBound(0., s.value(QStringLiteral("KDE/AnimationDurationFactor"), 1.).toDouble(), 2.);
+        return qBound(0., s.value(QStringLiteral("KDE/AnimationDurationFactor"), 1.).toDouble(), 10.);
     }
 Q_SIGNALS:
     void fini(const QString &id, int code, const QString &sortie);

@@ -91,7 +91,7 @@ Item {
             y: Math.round(parent.height * 88 / 1080)
             visible: PlasmaLogin.Settings.showClock && opacity > 0
             opacity: root.entre || (root.reveille && y + height + 12 * root.u > centre.y) ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 220 : 0 } }
+            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration } }
         }
 
         FocusScope {
@@ -102,9 +102,9 @@ Item {
             height: 202 * root.u + (compte.visible ? 58 * root.u : 0)
             readonly property real bas: parent.height - 154 * root.u - height
             y: Math.round(Keyboards.KWinVirtualKeyboard.visible ? Math.min(bas, parent.height * 0.5 - height) : bas)
-            Behavior on y { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 220 : 0; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
             opacity: root.reveille && !root.entre ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 220 : 0 } }
+            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration } }
             transform: Translate { id: decalage }
             SequentialAnimation {
                 id: refus
@@ -127,7 +127,7 @@ Item {
                 highlightRangeMode: ListView.StrictlyEnforceRange
                 preferredHighlightBegin: width / 2 - pas / 2
                 preferredHighlightEnd: preferredHighlightBegin
-                highlightMoveDuration: Kirigami.Units.longDuration > 1 ? 220 : 0
+                highlightMoveDuration: Kirigami.Units.longDuration
                 currentIndex: root.etat.userListIndex
                 onCurrentIndexChanged: if (currentIndex >= 0 && root.etat.userListIndex !== currentIndex) root.etat.userListIndex = currentIndex
                 delegate: Item {
@@ -141,14 +141,14 @@ Item {
                     width: liste.pas
                     height: liste.height
                     opacity: choisi ? 1 : survol.containsMouse ? 0.85 : 0.6
-                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2 } }
                     Avatar {
                         id: tete
                         anchors.horizontalCenter: parent.horizontalCenter
                         nom: d.nomComplet
                         image: d.model.icon || ""
                         scale: d.choisi ? 1 : 0.7
-                        Behavior on scale { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 220 : 0; easing.type: Easing.OutCubic } }
+                        Behavior on scale { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
                     }
                     Texte {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -242,7 +242,7 @@ Item {
                 height: colonne.height + 16 * root.u
                 opacity: menuSession.ouvert ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 140 } }
+                Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2 } }
                 Verre { anchors.fill: parent; rayon: 20 * root.u }
                 Column {
                     id: colonne
@@ -282,7 +282,7 @@ Item {
             enabled: !root.enCours
             opacity: root.reveille && !root.entre ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 220 : 0 } }
+            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration } }
             Batterie {}
             Disposition {}
             BoutonRond {

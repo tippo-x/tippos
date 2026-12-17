@@ -116,7 +116,7 @@ d = changer("WindowHeapDelegate.qml", d,
                 border { width: 3; color: "#6a8dff" }
                 opacity: !thumb.windowHeap.dragActive && (hoverHandler.hovered || (thumb.selected && Window.window?.activeFocusItem)) && windowHeap.effectiveOrganized ? 1 : 0
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: Math.min(120, Kirigami.Units.longDuration) } }
+                Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2 } }
             }
 '''),
     (icone, '''        Rectangle {

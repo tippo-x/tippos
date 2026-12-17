@@ -22,18 +22,18 @@ Item {
             pal: c.app.pal; glyphe: c.dessin[0]; teinte: c.dessin[1]; titre: c.app.tr(c.fiche.titre); cliquable: true
             Accessible.expandable: true; Accessible.expanded: c.ouverte
             onClic: c.app.ouverte = c.ouverte ? "" : c.fiche.id
-            IconImage { width: 18; height: 18; source: "glyphes/chevron.svg"; sourceSize: Qt.size(36, 36); color: c.app.pal.texte; opacity: .5; rotation: c.ouverte ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } } }
+            IconImage { width: 18; height: 18; source: "glyphes/chevron.svg"; sourceSize: Qt.size(36, 36); color: c.app.pal.texte; opacity: .5; rotation: c.ouverte ? 90 : 0; Behavior on rotation { NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } } }
         }
     }
     Item {
         id: corps
         anchors.top: tete.bottom; width: parent.width; clip: true
         height: c.ouverte ? contenu.height : 0
-        Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on height { NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } }
         Loader {
             id: contenu
             width: parent.width; active: c.ouverte || corps.height > 0
-            opacity: c.ouverte ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 180 } }
+            opacity: c.ouverte ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
             sourceComponent: Column {
                 leftPadding: 70; rightPadding: 16; topPadding: 2; bottomPadding: 18; spacing: 10
                 Repeater {

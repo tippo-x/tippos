@@ -31,7 +31,7 @@ Item {
     Accessible.name: titre; Accessible.description: [detail, valeur, info].filter(x => x).join(". ")
     Accessible.onPressAction: if (cliquable) clic()
     Rectangle { visible: !l.premiere; height: 1; color: Qt.alpha(l.pal.texte, .08); anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: l.avecTuile ? 70 : 16; rightMargin: 16 } }
-    Rectangle { anchors { fill: parent; margins: 5 } radius: 11; color: Qt.alpha(l.pal.texte, zone.pressed ? .10 : .06); opacity: l.activeFocus || l.cliquable && survol.hovered ? 1 : 0; border { width: l.activeFocus ? 2 : 0; color: Qt.alpha(l.pal.accent, .8) } Behavior on opacity { enabled: Systeme.animations; NumberAnimation { duration: 110 } } }
+    Rectangle { anchors { fill: parent; margins: 5 } radius: 11; color: Qt.alpha(l.pal.texte, zone.pressed ? .10 : .06); opacity: l.activeFocus || l.cliquable && survol.hovered ? 1 : 0; border { width: l.activeFocus ? 2 : 0; color: Qt.alpha(l.pal.accent, .8) } Behavior on opacity { NumberAnimation { duration: Systeme.sortie } } }
     HoverHandler { id: survol }
     MouseArea { id: zone; anchors.fill: parent; enabled: l.cliquable; cursorShape: Qt.PointingHandCursor; onClicked: l.clic() }
     ToolTip.visible: info !== "" && (survol.hovered || activeFocus); ToolTip.text: info; ToolTip.delay: 600

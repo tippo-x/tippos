@@ -75,7 +75,7 @@ Item {
                 anchors { fill: face; margins: -c.u * .12 }
                 radius: face.radius + c.u * .12; color: "#6a8dff"
                 opacity: k.allume ? .34 : 0; visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
+                Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
             }
             Rectangle {
                 id: face
@@ -83,7 +83,7 @@ Item {
                 radius: c.u * .2
                 color: Qt.alpha("white", c.sombre ? .075 : .80)
                 border { width: 1; color: c.sombre ? Qt.alpha("white", .10) : Qt.alpha(c.app.pal.texte, .13) }
-                Rectangle { anchors.fill: parent; radius: parent.radius; opacity: k.allume ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 160 } }
+                Rectangle { anchors.fill: parent; radius: parent.radius; opacity: k.allume ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
                     border { width: 1; color: Qt.alpha("white", .28) }
                     gradient: Gradient { GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } } }
                 IconImage { anchors.centerIn: parent; visible: !!k.signe; width: Math.round(c.u * .5); height: width; source: k.signe ? "glyphes/" + k.signe[0] + ".svg" : ""; sourceSize: Qt.size(width * 2, width * 2); rotation: k.signe ? k.signe[1] : 0; color: k.allume ? "white" : c.app.pal.texte; opacity: k.allume ? 1 : .8 }

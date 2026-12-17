@@ -26,9 +26,9 @@ Popup {
     function repondre(o) { repondu = true; o ? accepte() : annule(); }
     // Le voile naît sous la barre de titre, que l'appli ne peut pas assombrir : pas de coupure nette
     readonly property color voile: Qt.alpha("#080816", d.sombre ? .46 : .26)
-    Overlay.modal: Rectangle { gradient: Gradient { GradientStop { position: 0; color: Qt.alpha(d.voile, 0) } GradientStop { position: .22; color: d.voile } } Behavior on opacity { NumberAnimation { duration: 160 } } }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic } NumberAnimation { property: "scale"; from: .96; to: 1; duration: 200; easing.type: Easing.OutCubic } }
-    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 120 } }
+    Overlay.modal: Rectangle { gradient: Gradient { GradientStop { position: 0; color: Qt.alpha(d.voile, 0) } GradientStop { position: .22; color: d.voile } } Behavior on opacity { NumberAnimation { duration: Systeme.entree } } }
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Systeme.entree; easing.type: Easing.OutCubic } }
+    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Systeme.sortie } }
     background: Rectangle { radius: 24; color: d.sombre ? "#26263f" : "#fbfbff"; border { width: 1; color: Qt.alpha(d.pal.texte, d.sombre ? .18 : .10) } }
     contentItem: Column {
         spacing: 8

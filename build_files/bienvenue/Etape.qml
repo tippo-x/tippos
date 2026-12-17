@@ -19,13 +19,13 @@ Item {
     }
     SequentialAnimation {
         id: entree
-        PauseAnimation { duration: 70 }
+        PauseAnimation { duration: p.f.pal.k * 60 }          // l'ancienne page est presque partie : deux textes ne se lisent jamais l'un sur l'autre
         ParallelAnimation {
-            OpacityAnimator { target: p; from: 0; to: 1; duration: p.f.pal.k * 240; easing.type: Easing.OutCubic }
-            XAnimator { target: glisse; from: 32 * p.f.sens; to: 0; duration: p.f.pal.k * 340; easing.type: Easing.OutCubic }
+            OpacityAnimator { target: p; from: 0; to: 1; duration: p.f.pal.k * 200; easing.type: Easing.OutCubic }
+            XAnimator { target: glisse; from: 8 * p.f.sens; to: 0; duration: p.f.pal.k * 200; easing.type: Easing.OutCubic }
         }
     }
-    OpacityAnimator { id: sortie; target: p; from: 1; to: 0; duration: p.f.pal.k * 110; easing.type: Easing.OutCubic }
+    OpacityAnimator { id: sortie; target: p; from: 1; to: 0; duration: p.f.pal.k * 120; easing.type: Easing.OutCubic }
     Item {
         id: glisse
         width: parent.width; height: parent.height

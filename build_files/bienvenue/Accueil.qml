@@ -11,9 +11,6 @@ Etape {
         property int rang
         property int place
         y: place; width: parent.width
-        opacity: p.f.arrivee ? 0 : 1
-        SequentialAnimation { running: p.f.arrivee; PauseAnimation { duration: 120 + m.rang * 70 }
-            ParallelAnimation { OpacityAnimator { target: m; from: 0; to: 1; duration: 420; easing.type: Easing.OutCubic } YAnimator { target: m; from: m.place + 18; to: m.place; duration: 620; easing.type: Easing.OutCubic } } }
     }
     Item { y: -p.debut; width: parent.width; height: p.height
         Image { x: (parent.width - width) / 2; height: 2 * (196 + p.dy); width: height * 4 / 3; source: "dessins/halo.svg"; sourceSize: Qt.size(640, 480) }      // s’éteint juste avant le haut de la fenêtre
