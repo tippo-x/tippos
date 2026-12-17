@@ -27,7 +27,10 @@ fi
 if [[ "$M" = neuf* ]]; then       # grand texte, échelle 150 %
   kquitapp6 plasmashell; sleep 3; kill $K; sleep 2; pkill -u essai kwin_wayland; sleep 1
   for k in font menuFont toolBarFont; do kwriteconfig6 --file kdeglobals --group General --key $k "Google Sans Flex,15,-1,5,500,0,0,0,0,0,0,0,0,0,0,1"; done
-  ecran 1 150 8; plasmashell >>/tmp/shell.log 2>&1 & sleep 25; photo grand; places grand 5
-  souris 1200 16 clic; sleep 2; photo grand-horloge; places grand-horloge 5; souris 900 500 clic; sleep 1
+  ecran 1 100 8; plasmashell >>/tmp/shell.log 2>&1 & sleep 25
+  souris 1840 16 clic; sleep 2; photo grand-horloge; places grand-horloge 5; souris 900 500 clic; sleep 1; souris 1740 16 clic; sleep 2; photo grand-centre; souris 900 500 clic; sleep 1
+  kscreen-doctor output.1.scale.1.5 2>&1 | tail -2; sleep 6; souris 1200 16 clic; sleep 2; photo grand150-horloge; places grand150-horloge 5; souris 300 400 clic; sleep 1
+  for k in font menuFont toolBarFont; do kwriteconfig6 --file kdeglobals --group General --key $k "Google Sans Flex,10,-1,5,500,0,0,0,0,0,0,0,0,0,0,1"; done
+  kquitapp6 plasmashell; sleep 3; plasmashell >>/tmp/shell.log 2>&1 & sleep 20; souris 1200 16 clic; sleep 2; photo 150-horloge; places 150-horloge 5
 fi
 echo "## journal Plasma"; grep -iE "tippos|error|cannot|undefined|TypeError" /tmp/shell.log | sort | uniq -c | sort -rn | head -40
