@@ -23,6 +23,6 @@ G_MESSAGES_DEBUG= $LANCE & sleep 45; photo boutique-1; sleep 25; photo boutique-
 gdbus call --session -d org.freedesktop.portal.Desktop -o /org/freedesktop/portal/desktop -m org.freedesktop.portal.Settings.ReadAll "['org.freedesktop.appearance','org.gnome.desktop.interface','org.gnome.desktop.wm.preferences']" | cut -c1-900
 [ "$MODE" = avant ] && exit
 E=$(awk "BEGIN{print 1920/$ECHELLE}"); X=$(awk "BEGIN{print ($E-1180)/2}")      # fenêtre au centre de l'espace libre
-souris 900 600; for i in 1 2 3 4 5 6; do souris 900 600 molette 2>/dev/null; done
+souris 900 700
 Y=${HAUT:-150}; n=1; for p in selection bibliotheque recherche; do souris $(awk "BEGIN{print int($X+90)}") $((Y + n*34)) clic; sleep 5; photo boutique-$p; n=$((n+1)); done
 exit
