@@ -189,6 +189,11 @@ systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-
 # Message « Système de fichiers non pris en charge » à chaque clé USB : inquiétant et inutile
 systemctl --global disable ntfs-nag.service 2>/dev/null || true; rm -f /usr/lib/systemd/user/ntfs-nag.service
 
+# Barre du haut de 34 px : KDE la forçait à 44, la taille des coins ronds du Dock, alors qu'elle n'en a pas
+P=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/views/Panel.qml
+sed -i 's/readonly property int minPanelHeight: translucentItem.minimumDrawingHeight$/readonly property int minPanelHeight: panel.floating ? translucentItem.minimumDrawingHeight : Math.min(translucentItem.minimumDrawingHeight, 28)/' $P
+grep -q 'panel.floating ? translucentItem' $P || echo "::warning title=TippOS::KDE a changé Panel.qml : barre du haut de 44 px"
+
 # Démarrage : la connexion et le bureau d'abord
 bash /ctx/demarrage.sh
 ### 6. CACHES ET DÉMARRAGE ##################################################

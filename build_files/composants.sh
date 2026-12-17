@@ -49,6 +49,7 @@ compiler() { # nom dépôt révision options…
   ( set -e
     git clone -q "$repo" "/tmp/src/$nom"; cd "/tmp/src/$nom"; git checkout -q "$rev"
     [ "$nom" = darkly ] && { python3 /ctx/boutons-fenetre.py "$PWD" || alerte "Boutons de fenêtre non modifiés"; }
+    [ "$nom" = glass ] && { python3 /ctx/verre.py "$PWD" || alerte "Coins du verre non corrigés"; }
     cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF "$@"
     cmake --build build -j"$(nproc)"
     DESTDIR="/out/$nom" cmake --install build --strip

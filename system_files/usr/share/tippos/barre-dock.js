@@ -4,7 +4,7 @@ panels().forEach(function (p) { p.remove(); });
 // ---- Barre du haut : menu TippOS, fenêtre active, icônes système, heure ----
 var barre = new Panel;
 barre.location = "top";
-barre.height = 2 * Math.round(gridUnit * 1.55 / 2);
+barre.height = 2 * Math.round(gridUnit * 2.125 / 2);
 barre.floating = false;
 barre.opacity = "translucent";
 var menu = barre.addWidget("org.tippos.menu");

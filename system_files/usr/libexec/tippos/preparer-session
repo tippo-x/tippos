@@ -56,6 +56,12 @@ def zone():
         l = "hiddenItems=org.kde.plasma.clipboard,org.kde.plasma.brightness,org.kde.plasma.bluetooth,org.kde.plasma.mediacontroller,org.kde.plasma.keyboardlayout,org.kde.plasma.keyboardindicator,org.kde.plasma.manage-inputmethod,org.kde.kscreen,org.kde.plasma.weather\nshownItems=org.kde.plasma.networkmanagement,org.kde.plasma.volume\niconSpacing=3\n"
         t = t[:m.start(1)] + l + t[m.start(1):] if m else t.rstrip("\n") + "\n\n" + g + l
     if t: open(p + ".tmp", "w", encoding="utf-8").write(t); os.replace(p + ".tmp", p)
+    q = f"{os.path.dirname(C)}/plasmashellrc"                        # barre du haut : 34 px au lieu de 44 (KDE la forçait à cette hauteur)
+    try: r = open(q, encoding="utf-8").read()
+    except OSError: r = ""
+    for n in re.findall(r"(?m)^\[PlasmaViews\]\[Panel (\d+)\]\n(?:(?!\[).*\n)*?floating=0$", r) if "org.tippos.menu" in t else []:
+        r = re.sub(rf"(?m)^(\[PlasmaViews\]\[Panel {n}\]\[Defaults\]\n(?:(?!\[).*\n)*?thickness=)(?:24|44)$", r"\g<1>34", r)
+    if r: open(q + ".tmp", "w", encoding="utf-8").write(r); os.replace(q + ".tmp", q)
     os.makedirs(E, exist_ok=True); open(temoin, "w").close()
 try: zone()
 except OSError: pass
