@@ -2,7 +2,7 @@
 T=$1; E=$2; N=$T$([ "$E" = 1 ] || echo "-$E")
 export LANG=fr_FR.UTF-8 LC_ALL=fr_FR.UTF-8 LANGUAGE=fr XDG_RUNTIME_DIR=/run/user/essai LIBGL_ALWAYS_SOFTWARE=1 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland QT_QPA_PLATFORMTHEME=kde QT_FORCE_STDERR_LOGGING=1 XDG_MENU_PREFIX=plasma- XDG_CONFIG_DIRS=/etc/xdg
 set -a; . /usr/lib/environment.d/60-tippos-texte.conf; set +a
-rm -f ~/.config/kdeglobals ~/.config/kwinrc ~/.config/dolphinrc ~/.config/user-dirs.dirs; mkdir -p ~/.config
+rm -f ~/.local/state/dolphinstaterc ~/.local/share/dolphin/dolphinstaterc ~/.config/kdeglobals ~/.config/kwinrc ~/.config/dolphinrc ~/.config/user-dirs.dirs; mkdir -p ~/.config
 xdg-user-dirs-update --force >/dev/null 2>&1; rmdir ~/Modèles ~/Public 2>/dev/null; mkdir -p ~/Projets; ls ~
 for i in $(seq 60); do mkdir -p ~/Documents/Photos; echo x > ~/Documents/Photos/"Compte rendu $i.txt"; done; printf 'Bonjour,\n\nVoici la lettre promise.\nÀ bientôt.\n' > ~/Documents/lettre.txt
 kwriteconfig6 --file kwinrc --group Plugins --key sondeEnabled true

@@ -7,11 +7,11 @@ ShowFullPathInTitlebar=false
 PreviewSize=80
 IconSize=80
 UseSystemFont=false
-ViewFont=Google Sans Flex,10.5,-1,5,560,0,0,0,0,0,0,0,0,0,0,1
+ViewFont=Google Sans Flex,10.5,-1,5,530,0,0,0,0,0,0,0,0,0,0,1
 
 [DetailsMode]
 UseSystemFont=false
-ViewFont=Google Sans Flex,10.5,-1,5,560,0,0,0,0,0,0,0,0,0,0,1
+ViewFont=Google Sans Flex,10.5,-1,5,530,0,0,0,0,0,0,0,0,0,0,1
 
 [MainWindow]
 MenuBar=Disabled

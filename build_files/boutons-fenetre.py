@@ -306,8 +306,18 @@ private:
         if (b && b != m_barre) {
             b->installEventFilter(this);
             const bool droite = b->layoutDirection() == Qt::RightToLeft;
-            b->setContentsMargins(droite ? PlaceBoutons : 9, 0, droite ? 9 : PlaceBoutons, 0);
+            b->setContentsMargins(droite ? PlaceBoutons : 0, 0, droite ? 0 : PlaceBoutons, 0);
             b->setMinimumHeight(HauteurBarre);
+        }
+        if (b) {                            // la première flèche s'aligne sur les pastilles du panneau latéral (12 px)
+            if (!m_cale || !b->actions().contains(m_cale)) {
+                auto w = new QWidget;
+                w->setFixedSize(1, 1);
+                m_cale = b->insertWidget(b->actions().value(0), w);
+            }
+            m_cale->setVisible(true);
+        } else if (m_cale) {
+            m_cale->setVisible(false);
         }
         m_barre = b;
         const bool active = b;
@@ -342,6 +352,7 @@ private:
     QMainWindow *m_f;
     QWidget *m_zone;
     QPointer<QToolBar> m_barre;
+    QPointer<QAction> m_cale;
     bool m_active = false;
     bool m_dedans = false;
 };
@@ -479,7 +490,8 @@ static QFont policeLigne(const QAbstractItemView *vue)
 {
     QFont f(vue->font());
     f.setPointSizeF(f.pointSizeF() * 14.5 / 12.5);
-    f.setWeight(QFont::Weight(560));
+    f.setWeight(QFont::Weight(530));
+    f.setLetterSpacing(QFont::AbsoluteSpacing, -0.15);
     return f;
 }
 
@@ -762,6 +774,8 @@ changer(S, "    painter->setRenderHint(QPainter::Antialiasing, false);\n\n    bo
         "        return true;\n    }\n"
         "    painter->setRenderHint(QPainter::Antialiasing, false);\n\n    bool sideToolbarDolphin = false;\n")
 changer(S, "    case PM_ToolBarItemSpacing:\n        return Metrics::ToolBar_ItemSpacing;", "    case PM_ToolBarItemSpacing:\n        return widget && widget->inherits(\"QToolBar\") ? 6 : int(Metrics::ToolBar_ItemSpacing);")
+# Fichiers : l'écart entre les icônes vient de cette mesure ; cinq colonnes dans une fenêtre ordinaire
+changer(S, "    switch (metric) {\n", "    if (metric == PM_SizeGripSize && _isDolphin)\n        return 10;\n\n    switch (metric) {\n")
 # Sélection
 changer(S, "void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const\n{\n",
         "void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const\n{\n"
