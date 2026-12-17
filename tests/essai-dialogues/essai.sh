@@ -1,5 +1,6 @@
 #!/bin/bash
 # Ajoute, pour l'essai seulement, un programme qui ouvre la vraie fenêtre (QuickAuthDialog.cpp) sans service polkit
+[ "$1" = executer ] && sed -i 's/    auto item = qobject_cast<QQuickItem \*>(obj);/    for (const auto \&e : component.errors()) qWarning() << "FAUTE" << e.toString();\n&/' $2/krunner/view.cpp
 [ "$1" = motdepasse ] || exit 0
 cat > $2/essai.cpp <<'C'
 #include "QuickAuthDialog.h"

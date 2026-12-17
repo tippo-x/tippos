@@ -37,4 +37,8 @@ F=$(find "$S/build" -type f -name "$(basename "$PROG")" -perm -u+x | head -1); [
 DESTDIR="$S/pose" cmake --install "$S/build" --strip >/dev/null                      # le programme seul : le reste vient du paquet de l'image
 F=$(find "$S/pose" -type f -name "$(basename "$PROG")" -perm -u+x | head -1)
 if ldd "$F" | grep -E 'not found|no version information'; then exit 1; fi
+if [ $NOM = executer ]; then                                                         # une faute dans l'interface ne se voit pas à la compilation : elle l'arrêterait au démarrage
+  R=0; mkdir -p /tmp/essai-executer; HOME=/tmp/essai-executer XDG_RUNTIME_DIR=/tmp/essai-executer LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 timeout 10 dbus-run-session -- "$F" --daemon > /tmp/essai-executer/journal 2>&1 || R=$?
+  if [ $R != 124 ] || grep -E 'Component is not ready|(Syntax|Reference|Type)Error|is not a type' /tmp/essai-executer/journal; then echo "« Exécuter » ne s'ouvre pas (code $R)"; tail -20 /tmp/essai-executer/journal; exit 1; fi
+fi
 install -D -m755 "$F" "/out/dialogues$PROG"; echo "== fenêtre « $NOM » redessinée"

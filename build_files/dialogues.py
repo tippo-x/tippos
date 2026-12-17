@@ -64,6 +64,9 @@ T.Button {
     id: b
     property bool principal: false
     property bool nu: false
+    property string dit                     // notre texte ; sinon celui de KDE, déjà traduit
+    readonly property string affiche: (dit || text).replace(/&(?!&)/, "")
+    Accessible.name: affiche
     readonly property real echelle: Math.max(.8, Kirigami.Theme.defaultFont.pointSize / 10)
     implicitWidth: Math.max(nu ? 0 : 112 * echelle, contenu.implicitWidth + leftPadding + rightPadding)
     implicitHeight: Math.round(36 * echelle)
@@ -80,7 +83,7 @@ T.Button {
             spacing: 6 * b.echelle
             opacity: !b.enabled ? .45 : b.nu && !b.hovered ? .70 : 1
             TipposGlyphe { visible: b.nu; width: 16 * b.echelle; height: width; anchors.verticalCenter: parent.verticalCenter; rotation: b.checked ? 180 : 0; trace: "M7 10l5 5 5-5"; trait: 2.2 }
-            Text { text: b.text.replace(/&(?!&)/, ""); textFormat: Text.PlainText; font: b.font; color: b.principal ? "#ffffff" : Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: b.affiche; textFormat: Text.PlainText; font: b.font; color: b.principal ? "#ffffff" : Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
         }
     }
     background: Item {
@@ -340,7 +343,7 @@ def motdepasse():
                 Rang { nom: root.dire("Action", "Action", "操作", i18n("Action:").replace(/\s*[:：]$/, "")); valeur: root.descriptionString || root.actionDemandee }
                 Rang {
                     nom: root.dire("Account", "Compte", "アカウント", "ID"); valeur: identitiesSwitchButton.currentDisplay
-                    SwitchButton { id: identitiesSwitchButton; visible: count > 1 }
+                    SwitchButton { id: identitiesSwitchButton; visible: count > 1; text: root.dire("Change…", "Changer…", "変更…", i18n("Switch…")); font { family: Kirigami.Theme.defaultFont.family; underline: hovered; pixelSize: Math.round(13.5 * root.echelle); weight: Font.DemiBold } }
                 }
                 Rang { visible: details.checked; nom: root.dire("ID", "Identifiant", "ID", i18n("ID:").replace(/\s*[:：]$/, "")); valeur: root.actionDemandee }
                 Rang { visible: details.checked && root.programme !== ""; nom: root.dire("Program", "Programme", "プログラム", "/usr"); valeur: root.programme }
@@ -450,7 +453,7 @@ def portail():
     changer(P,
      ("import Qt5Compat.GraphicalEffects\n", ""),
      ("    flags: Qt.Dialog | Qt.WindowCloseButtonHint | Qt.WindowTitleHint | Qt.WindowSystemMenuHint\n",
-      "    flags: Qt.Dialog | Qt.FramelessWindowHint      // TippOS : verre, sans barre de titre ; on la déplace par le fond\n    color: \"transparent\"\n    background: TipposVerre {}\n    readonly property real echelle: Math.max(.8, Kirigami.Theme.defaultFont.pointSize / 10)\n    readonly property real largeur: Math.round(440 * echelle)\n"),
+      "    flags: Qt.Dialog | Qt.FramelessWindowHint      // TippOS : verre, sans barre de titre ; on la déplace par le fond\n    color: \"transparent\"\n    background: TipposVerre {}\n    readonly property real echelle: Math.max(.8, Kirigami.Theme.defaultFont.pointSize / 10)\n    readonly property real largeur: Math.round(440 * echelle)\n    property string ditOui\n    property string ditNon\n"),
      ("    readonly property real edgeSpacing: Kirigami.Units.largeSpacing\n", "    readonly property real edgeSpacing: Math.round(14 * echelle)\n"),
      ("    readonly property alias contentHeight: contentLayout.implicitHeight\n", "    readonly property alias contentHeight: contentLayout.implicitHeight\n" + DIRE))
     ecrire(P, lire(P) + tracer(r'''    // Le dessin selon ce qui est demandé ; sinon l'icône donnée par l'appli
@@ -514,16 +517,17 @@ def portail():
                     }
                 }
             }
-            QQC2.Control { padding: 0; Layout.fillWidth: true; Layout.topMargin: 16 * root.echelle; contentItem: root.headerItem; visible: root.headerItem?.visible ?? false }
+            QQC2.Control { topPadding: 0; bottomPadding: 0; leftPadding: 0; rightPadding: 0; Layout.fillWidth: true; Layout.topMargin: 16 * root.echelle; contentItem: root.headerItem; visible: root.headerItem?.visible ?? false }
 
             Component {
                 id: contentComponent
-                QQC2.Control { padding: 0; background: null; contentItem: root.mainItem }
+                QQC2.Control { topPadding: 0; bottomPadding: 0; leftPadding: 0; rightPadding: 0; background: null; contentItem: root.mainItem }
             }
             Component {
                 id: scrollComponent
                 QQC2.ScrollView {
                     contentWidth: availableWidth
+                    topPadding: 0; bottomPadding: 0; leftPadding: 0; rightPadding: Math.round(18 * root.echelle)      // la barre de défilement vit dans la marge
                     background: null
                     Loader { anchors { left: parent?.left; right: parent?.right } sourceComponent: contentComponent }
                 }
@@ -532,16 +536,17 @@ def portail():
                 id: contentsControl
                 Layout.fillWidth: true; Layout.fillHeight: true
                 Layout.topMargin: 16 * root.echelle
+                Layout.rightMargin: root.scrollable ? -Math.round(18 * root.echelle) : 0
                 sourceComponent: root.scrollable ? scrollComponent : contentComponent
                 visible: !!root.mainItem && !(root.mainItem["tipposVide"] ?? false)
             }
 
-            QQC2.Control { padding: 0; Layout.fillWidth: true; Layout.topMargin: 14 * root.echelle; contentItem: root.footerItem; visible: root.footerItem?.visible ?? false }
+            QQC2.Control { topPadding: 0; bottomPadding: 0; leftPadding: 0; rightPadding: 0; Layout.fillWidth: true; Layout.topMargin: 14 * root.echelle; contentItem: root.footerItem; visible: root.footerItem?.visible ?? false }
             RowLayout {
                 spacing: 14 * root.echelle
                 Layout.topMargin: 20 * root.echelle
                 visible: footerButtonBox.visible || gauche.visible
-                QQC2.Control { id: gauche; padding: 0; Layout.fillWidth: true; contentItem: root.dialogButtonBoxLeftItem; visible: root.dialogButtonBoxLeftItem?.visible ?? false }
+                QQC2.Control { id: gauche; topPadding: 0; bottomPadding: 0; leftPadding: 0; rightPadding: 0; Layout.fillWidth: true; contentItem: root.dialogButtonBoxLeftItem; visible: root.dialogButtonBoxLeftItem?.visible ?? false }
                 Item { Layout.fillWidth: true; visible: !gauche.visible }
                 // Refuser à gauche d'accepter, même taille, et Échap partout
                 QQC2.DialogButtonBox {
@@ -549,7 +554,10 @@ def portail():
                     padding: 0; spacing: 10 * root.echelle; background: null
                     alignment: Qt.AlignRight
                     buttonLayout: QQC2.DialogButtonBox.GnomeLayout
-                    delegate: TipposBouton { principal: QQC2.DialogButtonBox.buttonRole === QQC2.DialogButtonBox.AcceptRole }
+                    delegate: TipposBouton {
+                        principal: QQC2.DialogButtonBox.buttonRole === QQC2.DialogButtonBox.AcceptRole
+                        dit: principal ? root.ditOui : QQC2.DialogButtonBox.buttonRole === QQC2.DialogButtonBox.RejectRole ? root.ditNon : ""
+                    }
                     visible: count > 0 || root.actions.length > 0
                     standardButtons: root.standardButtons
                     onAccepted: root.accept()
@@ -573,13 +581,16 @@ def portail():
     changer("src/ScreenChooserDialog.qml",
      ("QQC2.DialogButtonBox.Ok | QQC2.DialogButtonBox.Cancel : QQC2.DialogButtonBox.NoButton", "QQC2.DialogButtonBox.Ok | QQC2.DialogButtonBox.Cancel : QQC2.DialogButtonBox.Cancel"),
      ("    width: Kirigami.Units.gridUnit * 41\n    height: Kirigami.Units.gridUnit * 41\n", "    iconName: \"ecran\"\n    width: Math.round(760 * echelle)\n    height: Math.round(Math.min(620 * echelle, Screen.desktopAvailableHeight - 80))\n"),
-     ("                font.bold: true\n                text: KI18n.i18nc(\"@label separator line label", "                opacity: .6\n                font.weight: Font.DemiBold\n                text: KI18n.i18nc(\"@label separator line label"))
+     ("                font.bold: true\n                text: KI18n.i18nc(\"@label separator line label", "                opacity: .6\n                font.weight: Font.DemiBold\n                text: root.dire(\"Windows\", \"Fenêtres\", \"ウィンドウ\", \"\") || KI18n.i18nc(\"@label separator line label"),
+     ("                Layout.fillWidth: true\n                visible: !chipsFlow.visible\n", "                visible: false\n"),
+     ("                id: searchField\n", "                id: searchField\n                Layout.fillWidth: !chipsFlow.visible\n"),
+     ("        text: KI18n.i18nc(\"@option:check\", \"Allow the application", "        text: root.dire(\"Don't ask again for this app\", \"Ne plus demander pour cette appli\", \"このアプリでは次回から確認しない\", \"\") || KI18n.i18nc(\"@option:check\", \"Allow the application"))
     changer("src/UserInfoDialog.qml", ("    width: Kirigami.Units.gridUnit * 28\n", "    iconName: \"moi\"\n    width: Kirigami.Units.gridUnit * 28\n"))
     for f in ("AccessDialog", "RemoteDesktopDialog", "InputCaptureDialog", "DynamicLauncherDialog"): changer(f"src/{f}.qml", ("    width: contentWidth\n", "    width: largeur\n"))
     changer("src/AccessDialog.qml",
      ("    ColumnLayout {\n        spacing: Kirigami.Units.smallSpacing\n        QQC2.Label {\n            id: bodyLabel\n            Layout.fillWidth: true\n",
       "    ColumnLayout {\n        readonly property bool tipposVide: bodyLabel.text === \"\" && !(root.choices?.length > 0)\n        spacing: Kirigami.Units.smallSpacing\n        QQC2.Label {\n            id: bodyLabel\n            Layout.fillWidth: true\n            visible: text !== \"\"\n            lineHeight: 1.12\n            opacity: .78\n            font { pixelSize: Math.round(14.5 * root.echelle); hintingPreference: Font.PreferNoHinting }\n"),
-     ("    Component.onCompleted: {\n        if (root.acceptLabel.length > 0) {", "    Component.onCompleted: {\n        const oui = dialogButtonBox.standardButton(QQC2.DialogButtonBox.Ok), non = dialogButtonBox.standardButton(QQC2.DialogButtonBox.Cancel);\n        oui.text = root.dire(\"Allow\", \"Autoriser\", \"許可\", oui.text);\n        non.text = root.dire(\"Deny\", \"Refuser\", \"拒否\", non.text);\n        if (root.acceptLabel.length > 0) {"))
+     ("    width: largeur\n", "    width: largeur\n    ditOui: acceptLabel || dire(\"Allow\", \"Autoriser\", \"許可\", \"\")\n    ditNon: rejectLabel || dire(\"Deny\", \"Refuser\", \"拒否\", \"\")\n"))
     # Cartes d'écrans et de fenêtres : verre clair, contour d'accent sur le choix, sans fond flouté calculé en plus
     D = "src/PipeWireDelegate.qml"
     if not lire(D).rstrip().endswith("            return defaultBackground\n        })\n    }\n}"): sys.exit(f"{D} a changé : fond des cartes")
@@ -593,7 +604,22 @@ def portail():
 }
 ''')
     changer(D, ("                level: 2\n", "                level: 4\n                font.weight: Font.DemiBold\n"), ("            font.bold: true\n            elide: Text.ElideRight\n            text: root.itemName\n", "            font.weight: Font.DemiBold\n            elide: Text.ElideRight\n            text: root.itemName\n"),
-     ("radius: Kirigami.Units.cornerRadius\n                shadow.size: 2", "radius: 12\n                shadow.size: 2"))
+     ("radius: Kirigami.Units.cornerRadius\n                shadow.size: 2", "radius: 12\n                shadow.size: 2"),
+     ("                // we want to shrink the combobox a bit but not make it look supersquished with no padding at all\n                bottomPadding: 1\n                topPadding: 1\n                implicitHeight: contentItem.contentHeight + topPadding + bottomPadding\n", "                implicitHeight: 30\n"),
+     ("            Layout.preferredHeight: Kirigami.Units.gridUnit * 8\n", "            Layout.preferredHeight: Kirigami.Units.gridUnit * 9.5\n"),
+     ("import QtQuick.Controls as QQC2\n", "import QtQuick.Controls as QQC2\nimport QtQuick.Templates as T\n"),
+     ("        QQC2.CheckBox {\n            checked: root.checked\n", """        T.CheckBox {
+            implicitWidth: 22; implicitHeight: 22
+            indicator: Rectangle {
+                width: 22; height: 22; radius: 11
+                gradient: parent.checked ? plein : null
+                color: Qt.alpha(Kirigami.Theme.textColor, parent.hovered ? .14 : .06)
+                border { width: parent.checked ? 0 : 1.5; color: Qt.alpha(Kirigami.Theme.textColor, .38) }
+                Gradient { id: plein; GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } }
+                TipposGlyphe { visible: parent.parent.checked; anchors.centerIn: parent; width: 15; height: 15; couleur: "#ffffff"; trait: 3; trace: "M5 12.5l4.5 4.5L19 7.5" }
+            }
+            checked: root.checked
+"""))
     for n, t in PIECES: ecrire(f"src/Tippos{n}.qml", t)
     changer("src/CMakeLists.txt", ("        PortalDialog.qml\n", "        PortalDialog.qml\n" + "".join(f"        Tippos{n}.qml\n" for n, _ in PIECES)))
     ecrire("src/tippos_verre.h", ENTETE)
@@ -625,7 +651,7 @@ QQC.ToolButton {
             anchors.centerIn: parent
             spacing: 8
             opacity: b.enabled ? 1 : .35
-            Kirigami.Icon { visible: b.display !== QQC.ToolButton.TextOnly && b.icon.name !== ""; width: 20; height: 20; source: b.icon.name; color: b.encre; isMask: true; anchors.verticalCenter: parent.verticalCenter }
+            Kirigami.Icon { visible: b.display !== QQC.ToolButton.TextOnly && b.icon.name !== ""; width: 20; height: 20; source: b.icon.name === "camera-photo" ? "camera-photo-symbolic" : b.icon.name; color: b.encre; isMask: true; anchors.verticalCenter: parent.verticalCenter }
             Text { visible: !b.seul; text: b.text.replace(/&(?!&)/, ""); textFormat: Text.PlainText; color: b.encre; font { family: b.font.family; pixelSize: 14; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting } anchors.verticalCenter: parent.verticalCenter }
         }
     }
@@ -799,9 +825,9 @@ T.ItemDelegate {
             implicitHeight: Math.round(44 * root.echelle)
             leftPadding: Math.round(50 * root.echelle)
             font { family: Kirigami.Theme.defaultFont.family; pixelSize: Math.round(20 * root.echelle); weight: Font.DemiBold; letterSpacing: -.2; hintingPreference: Font.PreferNoHinting }
-            background: Item {}
             TipposGlyphe { x: Math.round(14 * root.echelle); width: Math.round(22 * root.echelle); height: width; anchors.verticalCenter: parent.verticalCenter; opacity: .75; trace: "M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM16 16l4.5 4.5" }
 """),
+     ("            background.z: -2 // The fadedTextCompletion has -1, so it appears over the background\n", "            background: Item { z: -2 }\n"),
      ("                renderType: parent.renderType\n", "                renderType: parent.renderType\n                font: parent.font\n"),
      ("            id: results\n            queryString: root.query\n", "            id: results\n            highlight: " + CHOIX + "\n            delegate: TipposResultat { width: ListView.view.width; glisseur: porteur }" + GROUPE + "            queryString: root.query\n"),
      ("            highlight: PlasmaExtras.Highlight {}\n", "            highlight: " + CHOIX + "\n"),
