@@ -1,0 +1,15 @@
+/* TippOS : applis GTK 3. Rien ici ne dépend du mode clair ou sombre, qui vient du thème (adw-gtk3).
+   Copié dans ~/.config/gtk-3.0 à chaque version : pour tes propres réglages, écris dans gtk.css, à côté. */
+@define-color accent_bg_color @theme_selected_bg_color_breeze;   /* l'accent choisi dans les Réglages, écrit par KDE dans colors.css */
+@define-color accent_fg_color white;
+
+/* GTK 3 ne sait pas découper le bas d'une fenêtre : seul le haut est arrondi */
+window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.popup) > decoration { border-radius: 20px 20px 0 0; }
+window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.popup) > .titlebar { border-radius: 20px 20px 0 0; }
+
+/* Boutons de fenêtre : ronds de 28 px, 6 px entre eux, la croix rougit au survol */
+headerbar button.titlebutton, .titlebar button.titlebutton { min-width: 28px; min-height: 28px; padding: 0; margin: 0; border: none; border-radius: 14px; box-shadow: none; background-image: none; background-color: alpha(currentColor, .08); }
+headerbar button.titlebutton:hover, .titlebar button.titlebutton:hover { background-color: alpha(currentColor, .18); }
+headerbar button.titlebutton:active, .titlebar button.titlebutton:active { background-color: alpha(currentColor, .26); }
+headerbar button.titlebutton.close:hover, .titlebar button.titlebutton.close:hover { background-color: #f0505f; color: white; }
+headerbar button.titlebutton.close:active, .titlebar button.titlebutton.close:active { background-color: #d63a4a; color: white; }

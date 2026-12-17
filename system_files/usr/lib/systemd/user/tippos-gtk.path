@@ -1,0 +1,8 @@
+[Unit]
+Description=Suit le mode clair ou sombre pour les applis GTK
+
+[Path]
+PathChanged=%h/.config/gtk-3.0/settings.ini
+
+[Install]
+WantedBy=graphical-session.target

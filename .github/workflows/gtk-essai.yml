@@ -8,10 +8,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Relevé
-        run: |
-          mkdir -p captures
-          sudo docker run --rm -v "$PWD:/depot:ro" -v "$PWD/captures:/captures" ghcr.io/tippo-x/tippos-amd:essai bash /depot/essais/gtk/releve.sh > captures/releve.txt 2>&1 || true
+      - run: |
+          sudo modprobe vgem; sudo modprobe vkms; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true; sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          mkdir -p captures; chmod 777 captures
+          sudo docker pull -q ghcr.io/tippo-x/tippos-amd:essai
+          sudo docker run --rm --privileged --shm-size=2g -v "$PWD:/depot:ro" -v "$PWD/captures:/captures" ghcr.io/tippo-x/tippos-amd:essai bash /depot/essais/gtk/racine.sh 2>&1 | tee captures/journal.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: captures, path: captures }
