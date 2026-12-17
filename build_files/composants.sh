@@ -5,6 +5,8 @@
 # Résultat dans /out, copié ensuite dans l'image. Un composant qui ne compile pas n'arrête pas
 # la fabrication : l'image sort avec le flou standard de KWin, et les mises à jour continuent.
 set -uo pipefail
+# Téléchargements : une coupure du réseau ne doit pas faire rater toute l'image
+export CURL_HOME=/tmp/curl; mkdir -p $CURL_HOME; printf -- '--retry 6\n--retry-delay 5\n--retry-all-errors\n--connect-timeout 30\n' > $CURL_HOME/.curlrc
 
 GLASS_REPO=https://github.com/4v3ngR/kwin-effects-glass.git
 GLASS_REV=a589608d0

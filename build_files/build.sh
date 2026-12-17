@@ -2,6 +2,8 @@
 # Recette TippOS : ce qu'on retire, ajoute et règle par-dessus Bazzite.
 # Principe : moins de choses installées, mais tout ce qui est là est réglé d'avance.
 set -euxo pipefail
+# Téléchargements : une coupure du réseau ne doit pas faire rater toute l'image
+export CURL_HOME=/tmp/curl; mkdir -p $CURL_HOME; printf -- '--retry 6\n--retry-delay 5\n--retry-all-errors\n--connect-timeout 30\n' > $CURL_HOME/.curlrc
 
 VERSION_TIPPOS=1.6
 export NOM=${NOM:-tippos}; NOM=${NOM##*/}

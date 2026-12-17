@@ -29,7 +29,8 @@ env:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}-${{ inputs.brand_name}}-${{ inputs.stream_name }}
-  cancel-in-progress: true
+  # Sur main, jamais : une image déjà envoyée mais pas encore signée bloquerait les mises à jour de tout le monde
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build_push:

@@ -53,5 +53,27 @@ if [ "$D" = "$S" ]; then
   # Pilotes Vulkan de puces de téléphones et de cartes ARM : chaque jeu et le bureau les chargeaient tous avant de choisir le bon
   rm -f /usr/share/vulkan/icd.d/{asahi,broadcom,freedreno,gfxstream_vk,panfrost,powervr_mesa}_icd.*.json
 fi
-mkdir -p "$G/app-org.kde.kdeconnect.daemon@autostart.service.d"; printf '[Service]\nExecStartPre=/usr/bin/sleep 20\n' > "$G/app-org.kde.kdeconnect.daemon@autostart.service.d/10-tippos.conf"
+# Une minuterie, et surtout pas une attente dans le service : tant qu'un programme de la session « démarre », Plasma ignore la fermeture de session (vu dans les essais)
+cat > "$G/tippos-kdeconnect.service" <<'U'
+[Unit]
+Description=TippOS : KDE Connect (téléphone), lancé une fois le bureau affiché
+PartOf=graphical-session.target
+After=graphical-session.target
+[Service]
+Type=exec
+ExecStart=/usr/bin/kdeconnectd
+Slice=background.slice
+U
+cat > "$G/tippos-kdeconnect.timer" <<'U'
+[Unit]
+Description=TippOS : KDE Connect, 20 s après l'ouverture de la session
+PartOf=graphical-session.target
+[Timer]
+OnActiveSec=20s
+AccuracySec=1s
+[Install]
+WantedBy=plasma-workspace.target
+U
+[ "$D" = "$S" ] && rm -f /etc/xdg/autostart/org.kde.kdeconnect.daemon.desktop
+systemctl --global enable tippos-kdeconnect.timer
 rm -f /tmp/u; echo "démarrage : repoussés après le bureau :$L"
