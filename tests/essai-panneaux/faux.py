@@ -14,13 +14,13 @@ def nm():
     c = m.AddWiFiConnection(w, "c0", "Freebox-8A21", "wpa-psk"); m.AddWiFiConnection(w, "c1", "Maison_5G", "wpa-psk")
     m.AddActiveConnection(dbus.Array([w], signature="o"), c, pts[0], "a0", 2)
 def bt():
-    m = dbus.Interface(b.get_object("org.bluez", "/org/bluez"), "org.bluez.Mock"); m.AddAdapter("hci0", "PC")
+    m = dbus.Interface(b.get_object("org.bluez", "/org/bluez"), "org.bluez.Mock"); dbus.Interface(b.get_object("org.bluez", "/"), "org.freedesktop.DBus.Mock").AddObject("/org/bluez/profils", "org.bluez.ProfileManager1", {}, dbus.Array([], signature="(ssss)")); m.AddAdapter("hci0", "PC")
     for a, n, ic, on in (("11:22:33:44:55:66", "Casque du salon", "audio-headset", 1), ("11:22:33:44:55:67", "Manette sans fil", "input-gaming", 0), ("11:22:33:44:55:68", "Clavier de bureau", "input-keyboard", 0)):
         d = m.AddDevice("hci0", a, n); m.PairDevice("hci0", a)
         if on: m.ConnectDevice("hci0", a)
         dbus.Interface(b.get_object("org.bluez", d), "org.freedesktop.DBus.Mock").UpdateProperties("org.bluez.Device1", {"Icon": ic})
 def up():
     m = dbus.Interface(b.get_object("org.freedesktop.UPower", "/org/freedesktop/UPower"), "org.freedesktop.DBus.Mock")
-    m.AddAC("AC", "Secteur"); d = m.AddChargingBattery("BAT0", "Batterie", 82.0, 2520); dbus.Interface(b.get_object("org.freedesktop.UPower", d), "org.freedesktop.DBus.Mock").UpdateProperties("org.freedesktop.UPower.Device", {"Capacity": dbus.Double(97.0)})
+    m.AddAC("AC", "Secteur"); d = m.AddChargingBattery("BAT0", "Batterie", 82.0, 2520); dbus.Interface(b.get_object("org.freedesktop.UPower", d), "org.freedesktop.DBus.Mock").AddProperty("org.freedesktop.UPower.Device", "Capacity", dbus.Double(97.0))
 for n, f in (("réseau", nm), ("bluetooth", bt), ("batterie", up)): faire(n, f)
 for p in ps: p.wait()

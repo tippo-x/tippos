@@ -20,14 +20,15 @@ photo() { timeout 25 spectacle -b -n -f ${2:-} -o "$C/$M-$1.png" >/dev/null 2>&1
 presse() { gdbus call --session -d org.kde.klipper -o /klipper -m org.kde.klipper.klipper.setClipboardContents "$1" >/dev/null; sleep .4; }
 presse "sudo rpm-ostree status"; presse "明日の打ち合わせは午後六時十五分からです。"; presse "Rendez-vous jeudi à 14 h devant la gare, quai numéro 3. Pense à prendre les billets et le chargeur."; presse "https://tippo-x.github.io/tippos"
 souris 900 500; photo bureau; souris 900 400 droit; sleep 2; photo preuve-clic; souris 300 800 clic; sleep 1
-XZ=${ZONE:-"1607 1640 1674 1705"}; GRILLE="1705,1529,138 1705,1613,138 1705,1697,138 1705,1781,138 1705,1529,236"
 (pacat --client-name="Lecteur de musique" /dev/zero >/dev/null 2>&1 &)
-for x in $XZ; do souris $x 16 clic; sleep 2.5; souris $x 300; sleep .7; photo zone-$x; souris 600 600 clic; sleep 1; done
-souris 1640 16 clic; sleep 2.5; souris 1640 330; sleep .8; photo reseau-survol -p; souris 1799 258 clic; sleep 2.5; photo reseau-ouvert; souris 600 600 clic; sleep 1
-souris 1674 16 clic; sleep 2; souris 1735 112 clic; sleep 1.5; photo son-applis; souris 1580 112 clic; sleep 1; souris 600 600 clic; sleep 1
-for p in $GRILLE; do IFS=, read -r x c l <<< "$p"; souris $x 16 clic; sleep 1.5; souris $c $l clic; sleep 2.5; photo grille-$c-$l; souris 600 600 clic; sleep 1; done
-souris touches 125+ 47+ 47- 125-; sleep 3; photo win-v; souris touches 1+ 1-; sleep 1
-dolphin ~/Documents >/dev/null 2>&1 & sleep 3; dolphin ~/Téléchargements --new-window >/dev/null 2>&1 & systemsettings >/dev/null 2>&1 & tippos-versions >/dev/null 2>&1 & sleep 12
-souris touches 56+ 300 15+ 15- 3500 56- & sleep 2.5; photo alttab; wait $!; sleep 1
-for x in ${DOCK:-"858"}; do souris $x 1030; sleep 3; photo apercu-$x; souris 900 500; sleep 1.5; done
-gdbus call --session -d org.kde.kglobalaccel -o /component/kwin -m org.kde.kglobalaccel.Component.invokeShortcut "Overview" >/dev/null; sleep 3; photo vue
+dolphin ~/Documents >/dev/null 2>&1 & sleep 3; dolphin --new-window ~/Téléchargements >/dev/null 2>&1 & systemsettings >/dev/null 2>&1 & tippos-versions >/dev/null 2>&1 & sleep 12
+souris touches 56+ 300 15+ 15- 9000 56- & sleep 2.5; photo alttab; wait $!; sleep 1
+souris 824 1040; sleep 4; photo apercu -p; souris 858 1040; sleep 4; photo apercu2 -p; souris 900 420; sleep 1.5
+cle() { souris $1 16 clic; sleep 2; }; fin() { souris 100 700 clic; sleep 1; }
+cle 1607; photo batterie; fin
+cle 1640; souris 1792 341 clic; sleep 2; photo reseau-ouvert; fin
+cle 1674; souris 1730 131 clic; sleep 2; photo son-applis; fin
+cle 1705; souris 1781 138 clic; sleep 2; souris 1600 360; sleep .7; photo bluetooth; fin
+cle 1705; souris 1697 138 clic; sleep 2; souris 1600 220; sleep .7; photo presse; fin
+souris touches 125+ 47+ 47- 125-; sleep 2; photo win-v; souris touches 1+ 1-; sleep 1
+souris touches 125+ 15+ 15- 125-; sleep 3; photo vue

@@ -260,7 +260,7 @@ T.TabBar {
         currentIndex: o.currentIndex
         spacing: 0; interactive: false; orientation: ListView.Horizontal; boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: Kirigami.Units.longDuration > 1 ? 180 : 0; highlightResizeDuration: 0
-        highlight: Rectangle { radius: height / 2; color: Qt.alpha(Kirigami.Theme.textColor, .17) }
+        highlight: Rectangle { radius: height / 2; color: Kirigami.Theme.textColor.hslLightness > .5 ? Qt.alpha(Kirigami.Theme.textColor, .17) : Qt.rgba(1, 1, 1, .85) }
     }
     background: Rectangle { radius: height / 2; color: Qt.alpha(Kirigami.Theme.textColor, .08) }
 }
@@ -563,7 +563,7 @@ def zone(S):
             }
 """),
         ("abstractItem.inVisibleLayout ? root.itemSize : Kirigami.Units.iconSizes.medium\n", "abstractItem.inVisibleLayout ? root.itemSize : 22\n            Layout.topMargin: abstractItem.inHiddenLayout ? 13 : 0\n            Layout.bottomMargin: abstractItem.inHiddenLayout ? 20 : 0\n"),
-        ("        PlasmaComponents3.Label {\n            id: label\n", "        TipTexte {\n            id: label\n            px: 12.5; font.weight: 600; lineHeight: .95\n            horizontalAlignment: Text.AlignHCenter\n            Layout.fillHeight: true\n"),
+        ("        PlasmaComponents3.Label {\n            id: label\n", "        TipTexte {\n            id: label\n            px: 12.5; font.weight: 600; lineHeight: .95\n            horizontalAlignment: Text.AlignHCenter\n            Layout.fillHeight: true\n            Layout.leftMargin: 4; Layout.rightMargin: 4\n"),
         ("            verticalAlignment: Text.AlignVCenter\n", "            verticalAlignment: Text.AlignTop\n"),
         ("            textFormat: Text.PlainText\n            wrapMode: Text.Wrap\n", "            wrapMode: Text.Wrap\n"))
 
@@ -1132,6 +1132,9 @@ def presse_papiers(D):
         ("PlasmaExtras.SearchField {", "TipRecherche {"), (re.compile(r"PlasmaComponents3\.ToolButton \{\n\s*id: clearHistoryButton\n"), "TipRond {\n                    id: clearHistoryButton\n"),
         ("PlasmaComponents3.TabBar {", "TipOnglets {\n                Layout.topMargin: 8"), ("PlasmaComponents3.TabButton {", "TipOnglet {", 2),
         ("Margin: Kirigami.Units.largeSpacing\n", "Margin: 0\n", 3), ("header: Item { implicitHeight: Kirigami.Units.largeSpacing }", "header: null"), ("sourceComponent: PlasmaExtras.PlaceholderMessage {", "sourceComponent: TipVide {"))
+    changer(f"{D}/KlipperPopup.qml",          # Win+V : à la taille de son contenu, pas une demi-hauteur d'écran vide
+        ("dialogItem.implicitWidth = Math.max(Kirigami.Units.gridUnit * 15, Math.min(screenSize.width / 4, Kirigami.Units.gridUnit * 40));", "dialogItem.implicitWidth = Math.min(screenSize.width - 40, 420);"),
+        ("dialogItem.implicitHeight = Math.min(screenSize.height / 2, Kirigami.Units.gridUnit * 40);", "dialogItem.implicitHeight = Math.min(screenSize.height / 2, Math.max(230, 56 + (clipboardMenu.view as ListView).contentHeight));"))
     changer(f"{D}/ClipboardItemDelegate.qml", ("background: PlasmaExtras.Highlight {", "background: TipSurbrillance {\n        visible: hovered"))
     changer(f"{D}/TextItemDelegate.qml", (re.compile(r"PlasmaComponents3\.Label \{\n\s*id: mainLabel\n"), "TipTexte {\n        id: mainLabel\n        px: 14; lineHeight: 1.06\n"))
     changer(f"{D}/DelegateToolButtons.qml", (re.compile(r"PlasmaComponents3?\.ToolButton \{"), "TipRond {\n            cote: 28; taille: 17"), (re.compile(r"\n\s*display: [^\n]*"), ""))
@@ -1145,7 +1148,7 @@ def batterie(S):
     s = lire(f"{D}/BatteryItem.qml"); i = s.find("\nPlasmaComponents3.ItemDelegate {")
     if i < 0: sys.exit(f"{D}/BatteryItem.qml a changé : ItemDelegate introuvable")
     ecrire(f"{D}/BatteryItem.qml", s[:i + 1] + BATTERIE)
-    changer(f"{D}/PowerProfileItem.qml", (re.compile(r"    contentItem: GridLayout \{\n\s*id: grid\n.*\Z", re.S), PROFILS), ("    Keys.forwardTo: [slider]\n", """    padding: 0
+    changer(f"{D}/PowerProfileItem.qml", (re.compile(r"    contentItem: GridLayout \{\n\s*id: grid\n.*\Z", re.S), PROFILS), ("    Keys.forwardTo: [slider]\n", """    leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0; leftInset: 0; rightInset: 0
     function choisir(i: int): void {
         const p = profileData[i];
         if (p && !(p.canBeInhibited && root.inhibited) && p.profile !== root.activeProfile) root.activateProfileRequested(p.profile);
@@ -1154,7 +1157,7 @@ def batterie(S):
     Keys.onRightPressed: choisir(Math.min(2, activeProfileIndex + 1))
 """))
     changer(f"{D}/InhibitionItem.qml",
-        (re.compile(r"        Kirigami\.Icon \{\n\s*id: inhibitionIcon\n.*?\n        \}\n\n", re.S), ""), ("    highlighted: activeFocus\n", "    highlighted: activeFocus\n    padding: 0\n"),
+        (re.compile(r"        Kirigami\.Icon \{\n\s*id: inhibitionIcon\n.*?\n        \}\n\n", re.S), ""), ("    highlighted: activeFocus\n", "    highlighted: activeFocus\n    leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0; leftInset: 0; rightInset: 0\n"),
         (re.compile(r"PlasmaComponents3\.Switch \{\n\s*id: inhibitionSwitch\n"), """TipInterrupteur {
                 id: inhibitionSwitch
                 icon.name: "tippos-tasse"
@@ -1219,6 +1222,7 @@ BATTERIE = '''PlasmaComponents3.ItemDelegate {
                 id: percent
                 visible: root.batteryPluggedIn
                 objectName: "percentageLabel"
+                chiffres: false
                 px: root.batteryIsPowerSupply ? 27 : 14.5; font.weight: root.batteryIsPowerSupply ? 700 : 600
                 text: root.batteryPercentKnown ? i18nc("Placeholder is battery percentage", "%1%", root.batteryPercent) : i18nc("@info Battery percentage is unknown", "Unknown")
             }
@@ -1305,7 +1309,7 @@ PROFILS = '''    // TippOS : trois choix côte à côte au lieu d'un curseur
                 visible: root.activeProfileIndex >= 0
                 x: 3 + choix.part * (root.mirrored ? 2 - root.activeProfileIndex : root.activeProfileIndex); y: 3
                 width: choix.part; height: 30; radius: 15
-                color: Qt.alpha(Kirigami.Theme.textColor, .17)
+                color: Kirigami.Theme.textColor.hslLightness > .5 ? Qt.alpha(Kirigami.Theme.textColor, .17) : Qt.rgba(1, 1, 1, .85)
                 Behavior on x { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 180 : 0; easing.type: Easing.OutCubic } }
             }
             Row {
@@ -1320,7 +1324,7 @@ PROFILS = '''    // TippOS : trois choix côte à côte au lieu d'un curseur
                         checked: index === root.activeProfileIndex
                         enabled: !(modelData.canBeInhibited && root.inhibited)
                         opacity: enabled ? 1 : .35
-                        text: modelData.label
+                        text: index === 0 && Qt.locale().name.startsWith("fr") ? "Économie" : modelData.label          // « Économie d'énergie » ne tient pas
                         onClicked: root.choisir(index)
                     }
                 }
@@ -1367,7 +1371,8 @@ def dock(S):
     if not m: sys.exit(f"{C} a changé : qml/ToolTipInstance.qml introuvable")
     changer(C, (m[0], m[0] + "".join(f"{m[1]}qml/{x}.qml\n" for x in noms)))
     changer(f"{Q}/ToolTipInstance.qml",
-        (re.compile(r"Kirigami\.Heading \{\n\s*id: appNameHeading\n\s*level: 3\n"), "TipTexte {\n                    id: appNameHeading\n                    px: 14; font.weight: 600\n"),
+        # menus.py a pu passer avant : ses deux lignes de police laissent la place aux nôtres
+        (re.compile(r"Kirigami\.Heading \{\n\s*id: appNameHeading\n\s*level: 3\n(?:\s*font\.(?:pointSize|weight):[^\n]*\n)*"), "TipTexte {\n                    id: appNameHeading\n                    px: toolTipDelegate.isWin ? 14 : 13.5; font.weight: toolTipDelegate.isWin ? 600 : 500\n"),
         (re.compile(r"\n\s*lineHeight: toolTipDelegate\.isWin && Plasmoid\.configuration\.showToolTips \? 1 : appNameHeading\.lineHeight"), ""),
         (re.compile(r"PlasmaComponents3\.Label \{\n\s*id: winTitle\n"), "TipTexte {\n                    id: winTitle\n                    px: 13\n"),
         (re.compile(r"PlasmaComponents3\.Label \{\n\s*id: subtext\n"), "TipTexte {\n                    id: subtext\n                    px: 12.5\n"),
