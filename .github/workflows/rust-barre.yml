@@ -14,14 +14,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: rustc --version; [ -f Cargo.lock ] || cargo generate-lockfile
       - run: cargo build --release --locked && cargo clippy --release --locked
-      - run: ls -l target/release/tippos-barre; ldd target/release/tippos-barre; cargo tree -e normal --prefix none | sort -u | wc -l; mkdir -p sortie; cp target/release/tippos-barre Cargo.lock sortie/
+      - run: ls -l target/release/tippos-barre; ldd target/release/tippos-barre; cargo tree -e normal --prefix none | sort -u | wc -l; mkdir -p sortie; cp target/release/tippos-barre Cargo.lock sortie/; cargo build --release --locked --features acces; cp target/release/tippos-barre sortie/tippos-barre-acces; ls -l sortie
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: programme, path: rust/barre/sortie, retention-days: 14 }
   session:
     needs: construire
     if: "!contains(github.event.head_commit.message, '[compile]')"
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 130
     env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai", MODE: "${{ contains(github.event.head_commit.message, '[mesures]') && '--mesures' || '' }}" }
     steps:
       - run: echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"

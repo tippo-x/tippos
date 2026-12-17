@@ -27,10 +27,10 @@ fn degrade<'a>(a: Point, b: Point, arrets: &[(f32, f32)], blanc: f32) -> Paint<'
     let s = arrets.iter().map(|(o, v)| GradientStop::new(*o, Color::from_rgba(blanc, blanc, blanc, *v).unwrap())).collect();
     Paint { shader: LinearGradient::new(a, b, s, SpreadMode::Pad, Transform::identity()).unwrap(), anti_alias: true, ..Default::default() }
 }
-/// Les mêmes valeurs que desktoptheme/tippos*/widgets/panel-background.svg
+/// Les mêmes valeurs que desktoptheme/tippos*/translucent/widgets/panel-background.svg
 pub struct Verre { pub fond: f32, liseres: [f32; 3], ombre: f32 }
 pub fn verre(c: &Couleurs) -> Verre {
-    if c.clair { Verre { fond: 0.72, liseres: [0.95, 0.775, 0.6], ombre: 0.11 } } else { Verre { fond: 0.54, liseres: [0.36, 0.23, 0.1], ombre: 0.34 } }
+    if c.clair { Verre { fond: 0.48, liseres: [0.95, 0.775, 0.6], ombre: 0.11 } } else { Verre { fond: 0.30, liseres: [0.36, 0.23, 0.1], ombre: 0.34 } }
 }
 /// Fond du Dock : teinte sur le flou de KWin, liseré plus lumineux en haut.
 pub fn cadre(p: &mut PixmapMut, l: f32, h: f32, s: f32, c: &Couleurs) {

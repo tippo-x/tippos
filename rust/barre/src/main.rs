@@ -43,7 +43,7 @@ fn tampon(g: &Globaux, qh: &Qh, l: u32, h: u32) -> Tampon {
 /// Une fenêtre collée au bord de l'écran.
 struct Panneau {
     surface: wl_surface::WlSurface, couche: couche::ZwlrLayerSurfaceV1, vue: Option<wp_viewport::WpViewport>, flou: Option<flou::ExtBackgroundEffectSurfaceV1>,
-    ombre: Option<ombre::OrgKdeKwinShadow>, taille: (u32, u32), pret: bool, a_dessiner: bool, attend: bool, tampons: Vec<Tampon>, ombres: Vec<Tampon>, flou_pose: (u32, u32),
+    taille: (u32, u32), pret: bool, a_dessiner: bool, attend: bool, tampons: Vec<Tampon>, ombres: Vec<Tampon>, flou_pose: (u32, u32),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Place { Barre, Dock }
@@ -53,7 +53,7 @@ struct Fenetre { wl: fenetre::OrgKdePlasmaWindow, appli: String, titre: String, 
 struct Case { appli: Appli, cle: String, repos: Pixmap, grande: Pixmap, zoom: f32, vitesse: f32, fenetres: Vec<ObjectId> }
 
 struct App {
-    qh: Qh, g: Globaux, curseurs: Option<curseurs::WpCursorShapeManagerV1>, curseur: Option<curseur::WpCursorShapeDeviceV1>,
+    qh: Qh, g: Globaux, ombres: Option<ombres::OrgKdeKwinShadowManager>, curseurs: Option<curseurs::WpCursorShapeManagerV1>, curseur: Option<curseur::WpCursorShapeDeviceV1>,
     activation: Option<activation::XdgActivationV1>, siege: Option<wl_seat::WlSeat>, souris: Option<wl_pointer::WlPointer>,
     barre: Panneau, dock: Panneau, echelle: f32, couleurs: Couleurs, theme: String, texte: Texte, logo: Option<(Pixmap, f32)>,
     applis: Applis, epingles: Vec<Appli>, cases: Vec<Case>, fenetres: HashMap<ObjectId, Fenetre>, numero: u32,
@@ -133,7 +133,7 @@ impl App {
         if !p.pret || !p.a_dessiner || p.attend { return }
         p.a_dessiner = false;
         let bouge = place == Place::Dock && self.animer();
-        let (s, qh, g, couleurs) = (self.echelle, self.qh.clone(), self.g.clone(), self.couleurs);
+        let (s, qh, g, couleurs, ombres) = (self.echelle, self.qh.clone(), self.g.clone(), self.couleurs, self.ombres.clone());
         let p = self.panneau(place);
         let (l, h) = (((p.taille.0 as f32) * s).round() as u32, ((p.taille.1 as f32) * s).round() as u32);
         p.tampons.retain(|t| t.taille == (l, h) || { t.wl.destroy(); false });
@@ -149,7 +149,7 @@ impl App {
         if p.flou_pose != p.taille {
             p.flou_pose = p.taille;
             if let Some(f) = &p.flou { let r = region(&g, &qh, p.taille, if place == Place::Dock { 22 } else { 0 }); f.set_blur_region(Some(&r)); r.destroy() }
-            if p.ombres.is_empty() && let Some(o) = &p.ombre { p.ombres = poser_ombre(o, &g, &qh, &couleurs, place) } // KWin relit ces huit morceaux quand il veut : ils restent
+            if p.ombres.is_empty() && let Some(o) = ombres { p.ombres = poser_ombre(&o.create(&p.surface, &qh, ()), &g, &qh, &couleurs, place) } // créée avec son contenu : KWin lit l'ombre une seule fois, quand la surface l'apprend
         }
         p.surface.frame(&qh, place); // aucun autre dessin avant que KWin ait montré celui-ci
         p.attend = true;
@@ -269,7 +269,7 @@ fn ouvrir(place: Place, largeur: u32, g: &Globaux, o: &Outils, qh: &Qh) -> Panne
         Place::Dock => { c.set_anchor(A::Bottom); c.set_size(largeur, DOCK); c.set_margin(0, 0, 8, 0); c.set_exclusive_zone(DOCK as i32) }
     }
     if let Some(e) = &o.echelles { e.get_fractional_scale(&surface, qh, ()); }
-    let p = Panneau { vue: o.vues.as_ref().map(|v| v.get_viewport(&surface, qh, ())), flou: o.flous.as_ref().map(|f| f.get_background_effect(&surface, qh, ())), ombre: o.ombres.as_ref().map(|f| f.create(&surface, qh, ())),
+    let p = Panneau { vue: o.vues.as_ref().map(|v| v.get_viewport(&surface, qh, ())), flou: o.flous.as_ref().map(|f| f.get_background_effect(&surface, qh, ())),
         surface, couche: c, taille: (largeur, 0), pret: false, a_dessiner: false, attend: false, tampons: vec![], ombres: vec![], flou_pose: (0, 0) };
     p.surface.commit();
     p
@@ -304,7 +304,7 @@ fn main() {
     let mut app = App {
         barre: ouvrir(Place::Barre, 0, &g, &o, &qh), dock: ouvrir(Place::Dock, largeur, &g, &o, &qh),
         curseurs: globaux.bind(&qh, 1..=1, ()).ok(), curseur: None, activation: globaux.bind(&qh, 1..=1, ()).ok(), siege: globaux.bind(&qh, 5..=8, ()).ok(), souris: None,
-        qh: qh.clone(), g, echelle: 1., couleurs: applis::couleurs(), theme: applis::theme_icones(), texte: Texte::new(), logo: None, applis, epingles, cases: vec![], fenetres: HashMap::new(), numero: 0,
+        qh: qh.clone(), g, ombres: o.ombres.clone(), echelle: 1., couleurs: applis::couleurs(), theme: applis::theme_icones(), texte: Texte::new(), logo: None, applis, epingles, cases: vec![], fenetres: HashMap::new(), numero: 0,
         sur: None, x: 0., appui: None, dernier: Instant::now(), reste: 0., titre: String::new(), heure: applis::date(), a_lancer: None, enfants: vec![],
         debut, images: 0, annonce: false, journal: std::env::var_os("TIPPOS_JOURNAL").is_some(),
     };

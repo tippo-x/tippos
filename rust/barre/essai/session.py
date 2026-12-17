@@ -9,6 +9,9 @@ from vm import VM, Echec, attendre, LARGEUR, HAUTEUR
 p = argparse.ArgumentParser(); p.add_argument("--disque", required=True); p.add_argument("--programme", required=True); p.add_argument("--sortie", required=True); p.add_argument("--mesures", action="store_true"); o = p.parse_args()
 COMPTE, REPOS, vm, R = "essai", (330, 620), VM("/tmp/barre", o.sortie), {}
 CFG = f"/home/{COMPTE}/.config/plasma-org.kde.plasma.desktop-appletsrc"
+RC = f"/home/{COMPTE}/.config/plasmashellrc"          # la taille des barres est ici : sans lui, Plasma revient à un Dock pleine largeur
+def sauver(f): vm.sh(f"cp -p {CFG} {f}; cp -p {RC} {f}.rc")
+def remettre(f): vm.sh(f"cp -p {f} {CFG}; cp -p {f}.rc {RC}")
 PREPARER = f"""systemctl disable --now uupd.timer tippos-maj-notif.timer 2>/dev/null; mkdir -p /etc/plasmalogin.conf.d /etc/tippos /var/tmp/barre; chmod 755 /var/tmp/barre
 useradd -m -G wheel -c 'Compte essai' {COMPTE}; install -d -o {COMPTE} -g {COMPTE} /home/{COMPTE}/.local /home/{COMPTE}/.local/state /home/{COMPTE}/.local/state/tippos /home/{COMPTE}/.local/share /home/{COMPTE}/.local/share/applications; install -o {COMPTE} -g {COMPTE} /dev/null /home/{COMPTE}/.local/state/tippos/bienvenue
 echo fr:oss > /etc/tippos/clavier; ln -sf ../usr/share/zoneinfo/Europe/Paris /etc/localtime; localectl set-locale LANG=fr_FR.UTF-8
@@ -34,11 +37,11 @@ def plasma(v):
     js, n = VARIANTES[v]; f = f"/var/tmp/barre/{list(VARIANTES).index(v)}.cfg"
     dans_session("systemctl --user stop plasma-plasmashell", 60)
     if not vm.sh(f"ls {f} 2>/dev/null"):
-        vm.sh(f"cp -p /var/tmp/barre/0.cfg {CFG}"); dans_session("systemctl --user start plasma-plasmashell", 60); attendre(lambda: panneaux() == 2, 90, "plasmashell", 1); time.sleep(3); script(js); time.sleep(6); dans_session("systemctl --user stop plasma-plasmashell", 60); vm.sh(f"cp -p {CFG} {f}")
-    vm.sh(f"cp -p {f} {CFG}"); 
+        remettre("/var/tmp/barre/0.cfg"); dans_session("systemctl --user start plasma-plasmashell", 60); attendre(lambda: panneaux() == 2, 90, "plasmashell", 1); time.sleep(3); script(js); time.sleep(6); dans_session("systemctl --user stop plasma-plasmashell", 60); sauver(f)
+    remettre(f)
     for essai in range(3):          # une relance refusée ou bloquée ne doit pas arrêter toute la visite
         dans_session("systemctl --user reset-failed plasma-plasmashell; :"); dans_session("systemctl --user start plasma-plasmashell", 60)
-        try: return attendre(lambda: panneaux() == n, 60, f"plasmashell, {v}", 1)
+        try: attendre(lambda: panneaux() == n, 60, f"plasmashell, {v}", 1); time.sleep(4); return
         except Echec as e: print("  ", e, panneaux(), dans_session("systemctl --user status plasma-plasmashell --no-pager -n 15"), flush=True); dans_session("systemctl --user stop plasma-plasmashell", 90)
     raise Echec(f"plasmashell, {v}")
 LANCER = "systemd-run --user --collect --quiet --unit=tippos-barre -E TIPPOS_JOURNAL=1 {}/var/tmp/barre/tippos-barre"
@@ -58,25 +61,25 @@ def vues():
     lancer("tippos-jeux", "jeux"); lancer("systemsettings", "reglages"); time.sleep(12); garder("fenetres-rust"); vm.clic(824, 1040); time.sleep(2); vm.souris(*REPOS); garder("activee-rust")
     print(dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 30"), flush=True)
     rust_stop(); plasma("complet"); vm.souris(*REPOS); garder("fenetres-kde"); vm.sh("pkill -u essai dolphin; pkill -u essai -f tippos-jeux; pkill -u essai systemsettings; pkill -u essai -f chrome"); time.sleep(1); vm.souris(892, 1040); time.sleep(1.5); garder("loupe-kde"); vm.souris(*REPOS)
-    ecr = re.search(r"Output: \d+ (\S+)", re.sub(r"\x1b\[[0-9;]*m", "", dans_session("kscreen-doctor -o") or "")); ecr = ecr[1] if ecr else "Virtual-1"
-    for e in ("1.25", "1.5"): print(dans_session(f"kscreen-doctor output.{ecr}.scale.{e}"), flush=True); time.sleep(3); kde_puis_rust(f"echelle-{e}"); rust_stop()
-    dans_session(f"kscreen-doctor output.{ecr}.scale.1"); time.sleep(3)
+    ecr = re.search(r"Output: \d+ (\S+)", re.sub(r"\x1b\[[0-9;]*m", "", dans_session("systemd-run --user --pipe --wait --collect --quiet kscreen-doctor -o") or "")); ecr = ecr[1] if ecr else "Virtual-1"
+    for e in ("1.25", "1.5"): print(dans_session(f"systemd-run --user --pipe --wait --collect --quiet kscreen-doctor output.{ecr}.scale.{e}"), flush=True); time.sleep(3); kde_puis_rust(f"echelle-{e}"); rust_stop()
+    dans_session(f"systemd-run --user --pipe --wait --collect --quiet kscreen-doctor output.{ecr}.scale.1"); time.sleep(3)
     plasma("sans barre ni Dock"); rust("-E LANG=ja_JP.UTF-8 -E LC_ALL=ja_JP.UTF-8 "); time.sleep(1); garder("japonais-rust"); rust_stop()
     dans_session("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence clair", 60); time.sleep(4); kde_puis_rust("clair"); rust_stop()
     dans_session("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence sombre", 60); time.sleep(4)
 
-def zones(a): return np.concatenate([a[:34, :400].reshape(-1, 3), a[:34, 1760:].reshape(-1, 3), a[1010:1072, 780:1141].reshape(-1, 3)])
+def zones(a): return np.concatenate([a[:34, :400].reshape(-1, 3), a[:34, 1760:].reshape(-1, 3), a[1010:1072, 746:1175].reshape(-1, 3)])
 def apparition(arreter, demarrer):
     """Temps entre la demande de lancement et la barre et le Dock complets à l'écran, vu de l'extérieur."""
     fin = zones(calme()).astype(np.int16); arreter(); time.sleep(3); calme(5); t = time.monotonic(); vm.envoyer(demarrer)
     while time.monotonic() - t < 60:
         i = zones(ecran()); quand = time.monotonic() - t
         if float((np.abs(fin - i).max(1) > 14).mean()) < .012: return round(quand * 1000)
-def loupe(*noms):
+def loupe(nom, *noms):
     """Huit secondes d'allers-retours sur le Dock, comme une souris à 60 positions par seconde."""
-    vm.souris(800, 1040); time.sleep(1); a = pese(0, 0, *noms); t = time.monotonic(); n = 0
+    repos = ecran(); vm.souris(800, 1040); time.sleep(1); a = pese(0, 0, *noms); t = time.monotonic(); n = 0
     while (d := time.monotonic() - t) < 8: vm.souris(round(960 + 160 * np.sin(d * 3)), 1040); n += 1; time.sleep(max(0, n / 60 - (time.monotonic() - t)))
-    b = pese(0, 0, *noms); d = time.monotonic() - t; vm.souris(*REPOS); return {k: round(100 * (b[k]["calcul"] - a[k]["calcul"]) / d, 2) for k in a if k in b and k != "utilise"}
+    b = pese(0, 0, *noms); d = time.monotonic() - t; i = ecran(); Image.fromarray(i).save(f"{o.sortie}/pendant-loupe-{nom}.png"); e = ecart(repos[1010:1072, 746:1175], i[1010:1072, 746:1175]); print(f"   loupe, {nom} : {e:.1%} du Dock a changé", flush=True); vm.souris(*REPOS); return {k: round(100 * (b[k]["calcul"] - a[k]["calcul"]) / d, 2) for k in a if k in b and k != "utilise"}
 def session(c): return f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env HOME=/home/{COMPTE} XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus {c}"
 def mesures():
     m = {v: [] for v in [*VARIANTES, "prototype", "prototype et AccessKit"]}; noms = ("plasmashell", "kwin_wayland", "tippos-barre")
@@ -86,13 +89,14 @@ def mesures():
                 rust_stop(); vm.souris(*REPOS)
                 if v.startswith("prototype"): plasma("sans barre ni Dock"); rust(fin="-acces" if "Access" in v else "")
                 else: plasma(v)
-                r = pese(40, 60, *noms)
+                if not tour: garder(f"mesure-{list(m).index(v)}")
+                r = pese(40, 60, *noms); assert not v.startswith("prototype") or "tippos-barre" in r, "le prototype ne tourne pas"
                 if v == "prototype":
-                    r["loupe"] = loupe(*noms); r["apres_loupe"] = pese(5, 0, *noms)["tippos-barre"]["pss"]; r["apparition"] = apparition(rust_stop, session(LANCER.format(""))); r["journal"] = dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 12")
+                    r["loupe"] = loupe("rust", *noms); r["apres_loupe"] = pese(5, 0, *noms)["tippos-barre"]["pss"]; r["apparition"] = apparition(rust_stop, session(LANCER.format(""))); r["journal"] = dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 12")
                 elif v == "complet":
-                    r["loupe"] = loupe(*noms); r["apparition"] = apparition(lambda: dans_session("systemctl --user stop plasma-plasmashell", 60), session("systemctl --user start plasma-plasmashell"))
+                    r["loupe"] = loupe("kde", *noms); r["apparition"] = apparition(lambda: dans_session("systemctl --user stop plasma-plasmashell", 60), session("systemctl --user start plasma-plasmashell"))
                 m[v].append(r); print(f"── {tour + 1}, {v} : " + " ; ".join(f"{k} {x['pss']:.1f} Mo, {x['cpu'] / .6:.2f} %, {x['reveils']} réveils" if isinstance(x, dict) and "pss" in x else f"{k} {x}" for k, x in r.items()), flush=True)
-            except Echec as e: print(f"── {tour + 1}, {v} : MANQUÉ, {e}", flush=True)
+            except (Echec, AssertionError) as e: print(f"── {tour + 1}, {v} : MANQUÉ, {e}", flush=True)
             json.dump(m, open(f"{o.sortie}/mesures.json", "w"), ensure_ascii=False, indent=1)
     med = lambda v, f: statistics.median(f(r) for r in m[v]) if m[v] else float("nan"); vide = med("sans barre ni Dock", lambda r: r["plasmashell"]["pss"]); videu = med("sans barre ni Dock", lambda r: r["utilise"])
     l = ["| Disposition | plasmashell, PSS | part en plus | barre Rust, PSS | KWin, PSS | mémoire du système en plus | processeur au repos | réveils/min |", "|---|---|---|---|---|---|---|---|"]
@@ -110,7 +114,7 @@ def tout():
     attendre(lambda: vm.sh(f"ls /run/user/$(id -u {COMPTE})/tippos-bureau-pret", 8) and not vm.sh("pgrep -x ksplashqml", 8), 300, "bureau", 1); attendre(lambda: panneaux() == 2, 90, "barre et Dock", 1); print("bureau prêt", flush=True)
     try: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), 480, "applis de base", 3)
     except Echec as e: print(e, flush=True)
-    time.sleep(10); dans_session("kbuildsycoca6 2>/dev/null", 60); dans_session("systemctl --user stop plasma-plasmashell", 60); vm.sh(f"cp -p {CFG} /var/tmp/barre/0.cfg")
+    time.sleep(10); dans_session("kbuildsycoca6 2>/dev/null", 60); dans_session("systemctl --user stop plasma-plasmashell", 60); sauver("/var/tmp/barre/0.cfg"); print(vm.sh(f"cat {RC}"), flush=True)
     try: vues()
     except Exception: traceback.print_exc()
     if o.mesures: mesures()
