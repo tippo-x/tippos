@@ -1,0 +1,20 @@
+name: Essai vue (temporaire)
+on: { push: { branches: [ui-vue], paths: ['tests/essai-vue/**', '.github/workflows/essai-vue.yml'] } }
+permissions: { contents: read }
+concurrency: { group: essai-vue, cancel-in-progress: true }
+jobs:
+  essai:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/cache@v4
+        with: { path: sortie, key: "vue-${{ github.run_id }}", restore-keys: vue- }
+      - name: Compiler et photographier dans l'image
+        run: |
+          mkdir -p captures sortie; sudo apt-get update -q >/dev/null; sudo apt-get install -yq "linux-modules-extra-$(uname -r)" >/dev/null || true
+          sudo modprobe vgem || true; ls -l /dev/dri || true; G=; [ -d /dev/dri ] && G="--device /dev/dri"
+          sudo docker run --rm --privileged $G --shm-size 1g -v "$PWD:/src" -v "$PWD/captures:/captures" -v "$PWD/sortie:/sortie" ghcr.io/tippo-x/tippos-amd:essai bash /src/tests/essai-vue/essai.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: captures, path: captures }
