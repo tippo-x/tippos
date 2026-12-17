@@ -1,5 +1,0 @@
-/* Onglets du terminal : visibles seulement à partir de deux, arrondis, sans trait. Gris bleuté transparent : juste en clair comme en sombre. */
-QTabBar { background: transparent; border: none; qproperty-drawBase: 0; }
-QTabBar::tab { background: transparent; border: none; border-radius: 10px; margin: 2px 3px 6px 3px; padding: 7px 14px; min-width: 130px; max-width: 260px; font-weight: 600; }
-QTabBar::tab:hover:!selected { background: rgba(130, 142, 200, 28); }
-QTabBar::tab:selected { background: rgba(130, 142, 200, 66); }

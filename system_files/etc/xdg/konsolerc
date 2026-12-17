@@ -24,6 +24,4 @@ Hidden=true
 NewTabButton=false
 SearchTabsButton=HideSearchTabsButton
 TabBarPosition=Top
-TabBarUseUserStyleSheet=true
-TabBarUserStyleSheetFile=file:///usr/share/konsole/tippos-onglets.css
 TabBarVisibility=ShowTabBarWhenNeeded
