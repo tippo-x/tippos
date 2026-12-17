@@ -130,6 +130,7 @@ macro_rules! interface { ($type:ident, $nom:tt) => {
     impl $type {
         async fn hold_profile(&self, profile: String, reason: String, application_id: String, #[zbus(header)] h: Header<'_>) -> fdo::Result<u32> { self.0.bloquer(&profile, reason, application_id, h, $nom).await }
         async fn release_profile(&self, cookie: u32, #[zbus(header)] h: Header<'_>) -> fdo::Result<()> { self.0.liberer(cookie, h, $nom).await }
+        #[allow(dead_code)]                                  // décrit le signal ; il est envoyé par `annoncer`, sur les deux interfaces à la fois
         #[zbus(signal)]
         async fn profile_released(emitter: &SignalEmitter<'_>, cookie: u32) -> zbus::Result<()>;
         #[zbus(property)]

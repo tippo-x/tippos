@@ -137,7 +137,7 @@ impl Machine {
 
     fn ecrire(&self, c: &str, x: &str) {
         if self.lire(c).as_deref() == Some(x) { return; }
-        match fs::OpenOptions::new().write(true).open(self.chemin(c)).and_then(|mut f| io::Write::write_all(&mut f, x.as_bytes())) {
+        match fs::OpenOptions::new().write(true).truncate(true).open(self.chemin(c)).and_then(|mut f| io::Write::write_all(&mut f, x.as_bytes())) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => eprintln!("<4>{c} : « {x} » refusé ({e})"), _ => {}
         }
     }
