@@ -146,6 +146,8 @@ def tout_filmer():
         x, y = tache(1); vm.souris(x, y); time.sleep(.6)
         filmer("fen-lancer", "Lancer Fichiers depuis le Dock", lambda: clic(x, y), duree=5, maxi=25); coin(); calme()
         filmer("fen-agrandir", "Agrandir", lambda: rac("Window Maximize")); filmer("fen-restaurer", "Taille d'avant", lambda: rac("Window Maximize")); calme()
+        filmer("fen-moitie", "Moitié d'écran à gauche", lambda: rac("Window Quick Tile Left"), duree=1); filmer("fen-moitie-droite", "Puis à droite", lambda: rac("Window Quick Tile Right"), duree=1); rac("Window Quick Tile Right"); time.sleep(1)
+        filmer("ranger-ouvre", "Ranger les fenêtres : le panneau", lambda: rac("TipposRanger"), duree=1); filmer("ranger-place", "Ranger : deux tiers", lambda: rac("Ranger-2"), duree=1.5); vm.touche("esc"); time.sleep(1); calme()
         filmer("fen-reduire", "Réduire", lambda: rac("Window Minimize")); filmer("fen-retablir", "Rétablir (clic dans le Dock)", lambda: clic(x, y)); coin(); calme()
         vm.souris(x, y - 200); time.sleep(.3); filmer("dock-apercu", "Aperçu d'une fenêtre dans le Dock", lambda: vm.souris(x, y), duree=2.5); filmer("dock-apercu-ferme", "Aperçu : départ", coin, duree=1.5)
         filmer("fen-menu", "Menu d'une appli (clic droit dans Fichiers)", lambda: R.clic_droit(1000, 600)); filmer("fen-menu-ferme", "Menu d'une appli : fermeture", lambda: vm.touche("esc"))

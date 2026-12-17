@@ -137,9 +137,10 @@ class MouvementTippOS {
     // Barre ou Dock masqués automatiquement : ils sortent par leur bord, en entier.
     suivre(w) {
         if (!w.dock) {
+            w.tipposPosee = Date.now();                        // une fenêtre qui vient de s'ouvrir choisit encore sa taille
             w.windowMaximizedStateAboutToChange.connect(this.avantTaille.bind(this));
             w.windowMaximizedStateChanged.connect(this.apresTaille.bind(this));
-            w.windowFrameGeometryChanged.connect(this.tailleForcee.bind(this));
+            w.windowFrameGeometryChanged.connect(this.deplacer.bind(this));
             return;
         }
         w.windowHiddenChanged.connect(d => {
@@ -159,6 +160,7 @@ class MouvementTippOS {
 
     // ─── Agrandir, reprendre sa taille (d'après l'effet « maximize » de KWin) ───
     avantTaille(w) {
+        w.tipposMaxi = true;
         if (!w.visible || this.ouverture < 1) {
             return;
         }
@@ -168,10 +170,15 @@ class MouvementTippOS {
     }
 
     apresTaille(w) {
+        w.tipposMaxi = false;
         if (!w.visible || !w.tipposAvant || this.ouverture < 1) {
             return;
         }
-        const a = w.tipposAvant, b = w.geometry;
+        this.glisserTaille(w, w.tipposAvant);
+    }
+
+    glisserTaille(w, a) {
+        const b = w.geometry;
         w.setData(Effect.WindowForceBlurRole, true);
         w.tipposTaille = animate({
             window: w, duration: this.ouverture, curve: QEasingCurve.OutCubic,
@@ -182,13 +189,24 @@ class MouvementTippOS {
         });
     }
 
-    // Tirée à la souris pendant l'animation : elle suit la main tout de suite.
-    tailleForcee(w, avant) {
-        if (!w.tipposTaille || !w.tipposAvant || (w.geometry.width == avant.width && w.geometry.height == avant.height)
-            || (w.tipposAvant.width == avant.width && w.tipposAvant.height == avant.height)) {
+    // Rangée d'un coup à une autre place (moitié d'écran, « Ranger les fenêtres ») : même geste que pour agrandir. Le programme de rangement pose la place
+    // finale en une fois : demander à l'appli douze tailles intermédiaires la faisait trembler.
+    deplacer(w, avant) {
+        if (w.tipposMaxi) {
+            return;                                            // c'est apresTaille qui anime
+        }
+        const b = w.geometry, e = w.screen.geometry;
+        const plein = g => g.width >= e.width && g.height >= e.height;
+        if (w.tipposTaille && (b.width != avant.width || b.height != avant.height)) {
+            this.arreterTaille(w);                             // tirée à la souris pendant l'animation : elle suit la main tout de suite
+        }
+        if (this.ouverture < 1 || !w.visible || w.move || w.resize || w.fullScreen || effects.hasActiveFullScreenEffect || !(w.normalWindow || w.dialog)
+            || w.popupWindow || !w.tipposPosee || Date.now() - w.tipposPosee < 1000 || plein(avant) || plein(b)
+            || Math.max(Math.abs(b.x - avant.x), Math.abs(b.y - avant.y), Math.abs(b.width - avant.width), Math.abs(b.height - avant.height)) < 80) {
             return;
         }
         this.arreterTaille(w);
+        this.glisserTaille(w, avant);
     }
 
     arreterTaille(w) {
