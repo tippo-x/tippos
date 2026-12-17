@@ -50,7 +50,7 @@ Le cadre garde son format ; une image d'un autre format est rognée (le haut res
 :root {
   --nuit: #0b0c20; --blanc: #fff; --doux: rgba(255,255,255,.70); --trait: rgba(255,255,255,.12);
   --lien: #a9bcff; --ok: #6fe3b0; --attente: #ffb59c;
-  --accent: linear-gradient(#5b7cf5, #4460ee);
+  --accent: linear-gradient(#4969ea, #3f5be6);
   --verre: rgba(28,28,48,.58); --lisere: 0 0 0 .5px rgba(255,255,255,.20) inset, 0 1px 0 rgba(255,255,255,.14) inset;
   --ombre: 0 24px 60px rgba(0,0,20,.42), 0 2px 8px rgba(0,0,20,.25);
   --marge: clamp(20px, 5vw, 64px); --air: clamp(112px, 15vw, 216px);
@@ -68,13 +68,15 @@ a:hover { color: var(--blanc); }
 :focus-visible { outline: 3px solid var(--lien); outline-offset: 3px; border-radius: 10px; }
 ::selection { background: #4f6dff; color: #fff; }
 h1, h2 { font-weight: 700; letter-spacing: -.028em; line-height: 1.04; text-wrap: balance; }
-h1 { font-size: clamp(2.875rem, 8.2vw, 7rem); letter-spacing: -.036em; line-height: .98; }
+h1 { font-size: min(clamp(2.875rem, 8.2vw, 7rem), 11.6vw); letter-spacing: -.036em; line-height: .98; }
 h2 { font-size: clamp(2.125rem, 5vw, 4rem); }
 h3 { font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; line-height: 1.4; }
 h1:lang(ja), h2:lang(ja), html:lang(ja) h1, html:lang(ja) h2 { letter-spacing: -.01em; line-height: 1.28; word-break: auto-phrase; }
 html:lang(ja) h1 { font-size: clamp(2.375rem, 6.6vw, 5.5rem); }
 html:lang(ja) h2 { font-size: clamp(1.875rem, 4.2vw, 3.375rem); }
-p { text-wrap: pretty; }
+p, dd { text-wrap: pretty; }
+html:lang(ja) :is(p, dd, h3, summary, li) { word-break: auto-phrase; }
+:is(.centre .texte, .accueil, .fonds) p, h3, summary { text-wrap: balance; }
 .doux, .texte p { color: var(--doux); }
 .texte p { font-size: clamp(1.125rem, 1.5vw, 1.3125rem); margin-top: 24px; max-width: 34em; }
 .texte p.note { font-size: 1rem; margin-top: 16px; }
@@ -142,12 +144,12 @@ figure img { aspect-ratio: var(--format); object-fit: cover; object-position: 50
 }
 
 /* Fonds d'écran : une bande, cinq boutons radio, aucun script */
-.fonds { display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 48px; min-height: min(92svh, 1000px); margin-top: var(--air); padding: clamp(72px, 9vw, 136px) var(--marge) clamp(28px, 4vw, 56px); text-align: center; background: url(images/fond-tippos.webp) 50% 50% / cover #14163a; }
+.fonds { display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 48px; min-height: min(92svh, 1000px); margin-top: var(--air); padding: clamp(72px, 9vw, 136px) var(--marge) clamp(28px, 4vw, 56px); text-align: center; --f: url(images/fond-tippos.webp); background: linear-gradient(rgba(8,9,34,.42), rgba(8,9,34,.30) 34%, rgba(8,9,34,0) 60%), var(--f) 50% 50% / cover #14163a; }
 .fonds > div { margin: 0; }
-.fonds:has(#f-braise:checked) { background-image: url(images/fond-braise.webp); }
-.fonds:has(#f-encre:checked) { background-image: url(images/fond-encre.webp); }
-.fonds:has(#f-graphite:checked) { background-image: url(images/fond-graphite.webp); }
-.fonds:has(#f-lagon:checked) { background-image: url(images/fond-lagon.webp); }
+.fonds:has(#f-braise:checked) { --f: url(images/fond-braise.webp); }
+.fonds:has(#f-encre:checked) { --f: url(images/fond-encre.webp); background-size: cover, auto 135%; background-position: 0 0, 30% 0; }
+.fonds:has(#f-graphite:checked) { --f: url(images/fond-graphite.webp); }
+.fonds:has(#f-lagon:checked) { --f: url(images/fond-lagon.webp); }
 .fonds .texte p { color: rgba(255,255,255,.88); }
 .fonds fieldset { border: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 6px; border-radius: 30px; }
 .fonds label { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 22px; font-size: 1rem; font-weight: 600; color: rgba(255,255,255,.86); cursor: pointer; }
@@ -157,6 +159,8 @@ figure img { aspect-ratio: var(--format); object-fit: cover; object-position: 50
 .fonds input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; width: 100%; height: 100%; }
 .nb { white-space: nowrap; }
 .cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 620px) { .fonds label { padding: 0 13px; font-size: .9375rem; } .bouton { padding: 0 21px; } }
 
 /* Listes simples, séparées par un trait */
 .liste { max-width: 860px; margin: clamp(48px, 6vw, 80px) auto 0; padding: 0; }
@@ -209,8 +213,9 @@ summary { list-style: none; cursor: pointer; display: flex; align-items: center;
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 6px; border: solid rgba(255,255,255,.7); border-width: 0 1.9px 1.9px 0; transform: translateY(-3px) rotate(45deg); transition: transform .18s ease-out; }
 details[open] summary::after { transform: translateY(2px) rotate(225deg); }
-details p, details pre { color: var(--doux); margin-bottom: 20px; max-width: 42em; }
-pre { overflow-x: auto; padding: 16px 18px; border-radius: 14px; background: rgba(255,255,255,.06); color: #fff !important; }
+details p { color: var(--doux); }
+details p, details pre { margin-bottom: 20px; max-width: 42em; }
+pre { overflow-x: auto; padding: 16px 18px; border-radius: 14px; background: rgba(255,255,255,.06); color: #fff; }
 pre:focus-visible { border-radius: 14px; }
 
 footer { max-width: 988px; margin: var(--air) auto 0; padding: 40px var(--marge) 56px; font-size: .9375rem; color: var(--doux); display: grid; gap: 12px; }
@@ -218,7 +223,7 @@ footer { max-width: 988px; margin: var(--air) auto 0; padding: 40px var(--marge)
 /* Mouvement : court, une seule fois, et seulement si le système le permet */
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  .fonds { transition: background-image .5s ease-out; }
+  .fonds { transition: background .5s ease-out; }
   @supports (animation-timeline: view()) {
     figure { animation: monter linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
     @keyframes monter { from { opacity: .4; transform: translateY(32px); } }
@@ -245,7 +250,7 @@ footer { max-width: 988px; margin: var(--air) auto 0; padding: 40px var(--marge)
 <main id="contenu">
 <div class="accueil" id="haut">
   <div>
-    <h1><span class="t" lang="fr">Ton PC, en plus beau.</span><span class="t" lang="en">Your PC, made beautiful.</span><span class="t" lang="ja">いつもの PC を、もっと美しく。</span></h1>
+    <h1><span class="t" lang="fr">Ton PC, <span class="nb">en plus beau.</span></span><span class="t" lang="en">Your PC, <span class="nb">made beautiful.</span></span><span class="t" lang="ja">いつもの PC を、もっと美しく。</span></h1>
     <p class="chapo"><span class="t" lang="fr">TippOS est un système gratuit qui prend la place de celui de ton PC. Pour jouer, pour tous les jours, pour le code et l’IA.</span><span class="t" lang="en">TippOS is a free system that takes the place of the one on your PC. For games, for every day, for code and AI.</span><span class="t" lang="ja">TippOS は、今の PC の OS と入れ替えて使う無料の OS です。ゲームにも、毎日の作業にも、開発や AI にも。</span></p>
     <div class="boutons">
       <a class="bouton plein" href="https://github.com/tippo-x/tippos/releases/tag/iso"><span class="t" lang="fr">Télécharger</span><span class="t" lang="en">Download</span><span class="t" lang="ja">ダウンロード</span></a>
@@ -349,7 +354,7 @@ footer { max-width: 988px; margin: var(--air) auto 0; padding: 40px var(--marge)
   <div class="texte">
     <h2><span class="t" lang="fr">Du code, de l’IA, et rien d’imposé.</span><span class="t" lang="en">Code, AI, and nothing forced on you.</span><span class="t" lang="ja">開発も AI も、必要なものだけ。</span></h2>
     <p><span class="t" lang="fr">L’Atelier installe en un clic un éditeur, un espace prêt pour Python, le web, C et C++ ou Rust, ou une IA qui tourne sur ta machine. Rien n’arrive tant que tu ne le demandes pas.</span><span class="t" lang="en">The Workshop installs in one click an editor, a space ready for Python, the web, C and C++ or Rust, or an AI that runs on your machine. Nothing comes in until you ask.</span><span class="t" lang="ja">「ワークショップ」では、エディター、Python・Web・C/C++・Rust の開発スペース、PC 上で動く AI を、ワンクリックで追加できます。自分で選ぶまで、何も入りません。</span></p>
-    <p class="note"><span class="t" lang="fr">L’IA locale marche sans compte et garde tes échanges sur ton PC. Il lui faut au moins 6 Go de mémoire environ.</span><span class="t" lang="en">The local AI needs no account and keeps your chats on your PC. It needs about 6 GB of memory at least.</span><span class="t" lang="ja">PC 上の AI はアカウント不要で、会話は PC の外に出ません。メモリは 6 GB 程度以上が必要です。</span></p>
+    <p class="note"><span class="t" lang="fr">L’IA locale marche sans compte et garde tes échanges sur ton PC. Il lui faut au moins 6 Go de mémoire environ.</span><span class="t" lang="en">The local AI needs no account and keeps your chats on your PC. It needs about 6 GB of memory at least.</span><span class="t" lang="ja">PC 上の AI はアカウント不要で、会話は PC の外に出ません。メモリは 6 GB 程度以上が必要です。</span></p>
   </div>
   <figure class="f56"><img src="images/atelier.webp" width="1200" height="1440" loading="lazy" decoding="async" alt="L’appli Atelier : éditeurs de code et espaces de code à installer." data-alt="L’appli Atelier : éditeurs de code et espaces de code à installer.||The Workshop app: code editors and code spaces to install.||「ワークショップ」アプリ。コードエディターと開発スペースが並んでいる。"></figure>
 </div></section>
@@ -357,9 +362,9 @@ footer { max-width: 988px; margin: var(--air) auto 0; padding: 40px var(--marge)
 <section id="clavier"><div class="cote">
   <div class="texte" id="jis" data-etat="attente">
     <h2><span class="t" lang="fr">Une touche, et ton clavier est reconnu.</span><span class="t" lang="en">One key, and your keyboard is recognized.</span><span class="t" lang="ja">キーをひとつ押すだけで、キーボードを判別。</span></h2>
-    <p><span class="t" lang="fr">L’installateur te demande la touche à droite de la barre d’espace. Si c’est 変換, le clavier et la saisie du japonais se règlent tout seuls. Le coréen est prévu aussi.</span><span class="t" lang="en">The installer asks for the key to the right of the space bar. If it is 変換, the keyboard and Japanese input set themselves up. Korean is covered too.</span><span class="t" lang="ja">インストール中に、スペースキーの右にあるキーを押します。それが「変換」なら、キーボードの配列と日本語入力が自動で設定されます。韓国語の入力にも対応しています。</span></p>
+    <p><span class="t" lang="fr">L’installateur te demande la touche à droite de la barre d’espace. Si c’est <span class="nb" lang="ja">変換</span>, le clavier et la saisie du japonais se règlent tout seuls. Le coréen est prévu aussi.</span><span class="t" lang="en">The installer asks for the key to the right of the space bar. If it is <span class="nb" lang="ja">変換</span>, the keyboard and Japanese input set themselves up. Korean is covered too.</span><span class="t" lang="ja">インストール中に、スペースキーの右にあるキーを押します。それが「変換」なら、キーボードの配列と日本語入力が自動で設定されます。韓国語の入力にも対応しています。</span></p>
     <div class="touche"><i aria-hidden="true"></i><button type="button" id="henkan" lang="ja">変換</button></div>
-    <p class="reponse" aria-live="polite"><span class="attente"><span class="t" lang="fr">Essaie ici : appuie sur cette touche de ton clavier, ou sur 変換.</span><span class="t" lang="en">Try it here: press that key on your keyboard, or press 変換.</span><span class="t" lang="ja">ここで試せます。お使いのキーボードのキーか、上の「変換」を押してください。</span></span><span class="jis"><span class="t" lang="fr">Clavier japonais reconnu. Dans TippOS, il serait déjà réglé.</span><span class="t" lang="en">Japanese keyboard recognized. In TippOS, it would already be set up.</span><span class="t" lang="ja">日本語キーボードです。TippOS なら、これで設定は完了です。</span></span><span class="autre"><span class="t" lang="fr">Ce n’est pas un clavier japonais. TippOS te propose alors AZERTY, QWERTY, QWERTZ…</span><span class="t" lang="en">Not a Japanese keyboard. TippOS then offers QWERTY, AZERTY, QWERTZ…</span><span class="t" lang="ja">日本語キーボードではありません。TippOS では、このあと QWERTY や AZERTY などから選べます。</span></span></p>
+    <p class="reponse" aria-live="polite"><span class="attente"><span class="t" lang="fr">Essaie ici : appuie sur cette touche de ton clavier, ou sur <span class="nb" lang="ja">変換</span>.</span><span class="t" lang="en">Try it here: press that key on your keyboard, or press <span class="nb" lang="ja">変換</span>.</span><span class="t" lang="ja">ここで試せます。お使いのキーボードのキーか、上の「変換」を押してください。</span></span><span class="jis"><span class="t" lang="fr">Clavier japonais reconnu. Dans TippOS, il serait déjà réglé.</span><span class="t" lang="en">Japanese keyboard recognized. In TippOS, it would already be set up.</span><span class="t" lang="ja">日本語キーボードです。TippOS なら、これで設定は完了です。</span></span><span class="autre"><span class="t" lang="fr">Ce n’est pas un clavier japonais. TippOS te propose alors AZERTY, QWERTY, QWERTZ…</span><span class="t" lang="en">Not a Japanese keyboard. TippOS then offers QWERTY, AZERTY, QWERTZ…</span><span class="t" lang="ja">日本語キーボードではありません。TippOS では、このあと QWERTY や AZERTY などから選べます。</span></span></p>
   </div>
   <figure class="f1514"><img src="images/japonais.webp" width="1200" height="1120" loading="lazy" decoding="async" alt="L’assistant de TippOS après la détection d’un clavier japonais, avec les propositions de conversion de « nihongo »." data-alt="L’assistant de TippOS après la détection d’un clavier japonais, avec les propositions de conversion de « nihongo ».||The TippOS assistant after detecting a Japanese keyboard, showing conversion candidates for “nihongo”.||日本語キーボードを判別したあとの設定画面。「にほんご」の変換候補が表示されている。"></figure>
 </div></section>
@@ -406,14 +411,14 @@ footer { max-width: 988px; margin: var(--air) auto 0; padding: 40px var(--marge)
 <section class="installer" id="installer"><div class="verre">
   <div class="texte">
     <h2><span class="t" lang="fr">Essaie TippOS.</span><span class="t" lang="en">Try TippOS.</span><span class="t" lang="ja">TippOS を試す。</span></h2>
-    <p><span class="t" lang="fr">Il te faut un PC 64 bits (x86), un disque d’au moins 60 Go, une clé USB d’au moins 2 Go et Internet.</span><span class="t" lang="en">You need a 64-bit (x86) PC, a disk of at least 60 GB, a USB drive of at least 2 GB and an Internet connection.</span><span class="t" lang="ja">64 ビット（x86）の PC、60 GB 以上のディスク、2 GB 以上の USB メモリ、インターネット接続をご用意ください。</span></p>
+    <p><span class="t" lang="fr">Il te faut un PC 64 bits (x86), un disque d’au moins 60 Go, une clé USB d’au moins 2 Go et Internet.</span><span class="t" lang="en">You need a 64-bit (x86) PC, a disk of at least 60 GB, a USB drive of at least 2 GB and an Internet connection.</span><span class="t" lang="ja">64 ビット（x86）の PC、60 GB 以上のディスク、2 GB 以上の USB メモリ、インターネット接続をご用意ください。</span></p>
   </div>
   <div class="alerte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.500H3z"/><path d="M12 10v4.500M12 17v.01"/></svg><p><b><span class="t" lang="fr">Le disque choisi est entièrement effacé.</span><span class="t" lang="en">The disk you choose is completely erased.</span><span class="t" lang="ja">選んだディスクの内容は、すべて消去されます。</span></b> <span class="t" lang="fr">Copie tes fichiers ailleurs avant de commencer. Les autres disques ne sont pas modifiés.</span><span class="t" lang="en">Copy your files somewhere else first. Other disks are left alone.</span><span class="t" lang="ja">始める前に、大切なファイルを別の場所にコピーしてください。ほかのディスクは変更されません。</span></p></div>
   <ol>
-    <li><h3><span class="t" lang="fr">Télécharge l’installateur</span><span class="t" lang="en">Download the installer</span><span class="t" lang="ja">インストーラーをダウンロード</span></h3><p><span class="t" lang="fr">TippOS-installation.iso, environ 1,3 Go.</span><span class="t" lang="en">TippOS-installation.iso, about 1.3 GB.</span><span class="t" lang="ja">TippOS-installation.iso（約 1.3 GB）です。</span></p></li>
+    <li><h3><span class="t" lang="fr">Télécharge l’installateur</span><span class="t" lang="en">Download the installer</span><span class="t" lang="ja">インストーラーをダウンロード</span></h3><p><span class="t" lang="fr">TippOS-installation.iso, environ 1,3 Go.</span><span class="t" lang="en">TippOS-installation.iso, about 1.3 GB.</span><span class="t" lang="ja">TippOS-installation.iso（約 1.3 GB）です。</span></p></li>
     <li><h3><span class="t" lang="fr">Écris-le sur la clé USB</span><span class="t" lang="en">Write it to the USB drive</span><span class="t" lang="ja">USB メモリに書き込む</span></h3><p><span class="t" lang="fr">Avec Fedora Media Writer ou Rufus. La clé sera effacée.</span><span class="t" lang="en">Use Fedora Media Writer or Rufus. The drive will be erased.</span><span class="t" lang="ja">Fedora Media Writer または Rufus を使います。USB メモリの中身は消去されます。</span></p></li>
     <li><h3><span class="t" lang="fr">Démarre le PC sur la clé</span><span class="t" lang="en">Start the PC from the drive</span><span class="t" lang="ja">USB メモリから起動</span></h3><p><span class="t" lang="fr">Choisis ta langue, ton clavier, le disque et ton compte. Le compte reste sur le PC.</span><span class="t" lang="en">Choose your language, keyboard, disk and account. The account stays on the PC.</span><span class="t" lang="ja">言語、キーボード、ディスク、アカウントを選びます。アカウントはこの PC の中だけのものです。</span></p></li>
-    <li><h3><span class="t" lang="fr">Laisse-le s’installer, puis redémarre</span><span class="t" lang="en">Let it install, then restart</span><span class="t" lang="ja">完了したら再起動</span></h3><p><span class="t" lang="fr">Le système est téléchargé à ce moment-là, 4 à 5 Go : il est à jour dès le départ.</span><span class="t" lang="en">The system is downloaded at this point, 4 to 5 GB, so it is up to date from the start.</span><span class="t" lang="ja">この段階でシステム本体（4～5 GB）をダウンロードするので、最初から最新の状態です。</span></p></li>
+    <li><h3><span class="t" lang="fr">Laisse-le s’installer, puis redémarre</span><span class="t" lang="en">Let it install, then restart</span><span class="t" lang="ja">完了したら再起動</span></h3><p><span class="t" lang="fr">Le système est téléchargé à ce moment-là, 4 à 5 Go : il est à jour dès le départ.</span><span class="t" lang="en">The system is downloaded at this point, 4 to 5 GB, so it is up to date from the start.</span><span class="t" lang="ja">この段階でシステム本体（4～5 GB）をダウンロードするので、最初から最新の状態です。</span></p></li>
   </ol>
   <div class="boutons"><a class="bouton plein" href="https://github.com/tippo-x/tippos/releases/tag/iso"><span class="t" lang="fr">Télécharger l’installateur</span><span class="t" lang="en">Download the installer</span><span class="t" lang="ja">インストーラーをダウンロード</span></a></div>
 </div></section>
