@@ -197,6 +197,9 @@ fc-cache -f
 update-desktop-database /usr/share/applications || true
 glib-compile-schemas /usr/share/glib-2.0/schemas || true
 # L'image de démarrage contient l'écran de boot : on la refait pour y mettre le logo TippOS.
+# Un seul logo, au centre, du démarrage jusqu'au bureau. Les petites images des fenêtres (mot de passe du disque chiffré) viennent du thème « spinner ».
+T=/usr/share/plymouth/themes; for i in bullet capslock entry keyboard keymap-render lock box; do [ -f $T/spinner/$i.png ] && [ ! -f $T/tippos/$i.png ] && cp $T/spinner/$i.png $T/tippos/; done
+plymouth-set-default-theme tippos; [ "$(plymouth-set-default-theme)" = tippos ] || { echo "::error::Thème de démarrage absent"; exit 1; }
 KV=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | tail -1)
 export DRACUT_NO_XATTR=1; mkdir -p "$(realpath -m /root)"
 dracut --force --no-hostonly --reproducible --zstd --kver "$KV" --add "ostree fido2" "/usr/lib/modules/$KV/initramfs.img"
