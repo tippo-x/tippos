@@ -37,7 +37,7 @@ jobs:
     name: Build and push image
     if: github.event_name != 'pull_request' || github.head_ref != 'installateur'      # déjà fabriquée par le push
     runs-on: ubuntu-26.04
-    # Trois variantes : TippOS choisit la bonne au premier démarrage (/usr/libexec/tippos/variante).
+    # Quatre variantes : l'installateur choisit la bonne, puis TippOS suit la carte graphique (/usr/libexec/tippos/variante).
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +48,9 @@ jobs:
             base: bazzite-nvidia
           - nom: tippos-amd             # AMD et Intel
             base: bazzite
+          - nom: tippos-amd-secureboot  # AMD et Intel, Secure Boot activé
+            base: bazzite
+            noyau: ghcr.io/ublue-os/akmods:main-45   # noyau signé par Fedora, pour la même version de Fedora que la base
     env:
       BASE: ghcr.io/ublue-os/${{ matrix.base }}:stable
 
@@ -100,6 +103,10 @@ jobs:
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}
 
+      - name: Poser le noyau signé par Fedora
+        if: matrix.noyau
+        run: bash tests/noyau-signe.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "${{ matrix.noyau }}"
+
       # This is optional, this provides smaller delta updates
       - name: Rechunk with rpm-ostree
         id: rechunk
@@ -117,6 +124,14 @@ jobs:
       #    just rechunk \
       #      ${IMAGE_NAME} \
       #      ${DEFAULT_TAG}
+
+      # Cette image démarre avec Secure Boot activé, sans clé à enregistrer : prouvé avant chaque publication
+      - name: Démarrer avec Secure Boot
+        if: matrix.noyau
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf mtools dosfstools cpio
+          sudo chmod 666 /dev/kvm
+          bash tests/secure-boot.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "${BASE}" "$RUNNER_TEMP/journaux"
 
       - name: Generate Build Tags
         id: gen-build-tags
@@ -192,3 +207,7 @@ jobs:
           # use old bundle format, so we can use newer cosign 3.X.X instead of 2.X.X
           cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY ${IMAGE_REGISTRY}/${IMAGE_NAME}@${DIGEST}
 
+      # Un paquet neuf peut naître privé sur ghcr.io : l'installateur ne pourrait pas le télécharger
+      - name: Vérifier que tout le monde peut télécharger l'image
+        if: matrix.noyau && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/installateur')
+        run: bash essais/publique.sh "${IMAGE_NAME}" "${{ github.ref == 'refs/heads/main' && 'latest' || 'essai' }}"

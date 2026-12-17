@@ -17,7 +17,8 @@ DOCK = 1012, 1070; ICONE = 954, 1041; CARTE_PIN = 960, 400; ZONE_PIN = 820, 330,
 PIEGES = {"jp": ["bracket_left"], "fr": ["q", "w"]}
 
 p = argparse.ArgumentParser(); p.add_argument("--iso", required=True); p.add_argument("--sortie", required=True); p.add_argument("--travail", default="/tmp/essais")
-p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--coupure", action="store_true", help="coupe Internet 4 min pendant le téléchargement"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai"); o = p.parse_args()
+p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--coupure", action="store_true", help="coupe Internet 4 min pendant le téléchargement"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai")
+p.add_argument("--secure-boot", action="store_true"); p.add_argument("--registre", help="registre local qui remplace ghcr.io/tippo-x, pour une image pas encore publiée"); o = p.parse_args()
 
 alea = random.SystemRandom(); secret = [alea.choice("bcdefghijklnoprstuvxy") for _ in range(12)]
 for t in PIEGES[o.clavier]: secret.insert(alea.randrange(len(secret)), t)
@@ -28,7 +29,8 @@ def code():
         if len({b - a for a, b in zip(n, n[1:])}) > 2: return [f"{CHIFFRE[o.clavier]}{x}" for x in n]
 pin, faux = code(), code()
 while faux == pin: faux = code()
-vm = VM(o.travail, o.sortie); disque = f"{o.travail}/tippos.raw"; subprocess.run(["truncate", "-s", "64G", disque], check=True)
+VARIANTE = "tippos-amd-secureboot" if o.secure_boot else "tippos-amd"          # dans une machine virtuelle, l'installateur ne choisit qu'entre ces deux-là
+vm = VM(o.travail, o.sortie, o.secure_boot); disque = f"{o.travail}/tippos.raw"; subprocess.run(["truncate", "-s", "64G", disque], check=True)
 disques = [(disque, "DisqueVide")] + ([(o.voisin, "DisqueWindows")] if o.voisin else [])
 etapes, constats = [], []
 
@@ -69,6 +71,7 @@ def voisin_intact():
 def installer():
     with etape("L'installateur s'ouvre"):
         vm.demarrer(disques, iso=o.iso); insister(*FRANCAIS, 300, "choix de la langue"); vm.capture("clavier")
+        if o.registre: vm.sh(f"""printf '[[registry]]\\nprefix="ghcr.io/tippo-x"\\nlocation="{o.registre}"\\ninsecure=true\\n' > /etc/containers/registries.conf.d/essai.conf"""); note("Registre local", "cat /etc/containers/registries.conf.d/essai.conf")
     with etape("Clavier, disque, compte"):
         if o.clavier == "jp": vm.touche("henkan"); time.sleep(2); vm.capture("clavier-japonais")
         suivant(); attendre(lambda: not bleu(), 20, "page du disque", 1); time.sleep(5); vm.capture("disques")
@@ -184,6 +187,13 @@ def utiliser():
     with etape("Image installée", vital=False):
         r = vm.sh("bootc status --json 2>/dev/null") or "{}"; image = json.loads(r)["status"]["booted"]["image"]; print(f"   {image['image']['image']} {image['imageDigest']}", flush=True)
         if not image["image"]["image"].endswith(f":{o.image}"): raise Echec(f"c'est {image['image']['image']} qui est installée, pas la version « {o.image} »")
+        v = vm.sh("cat /usr/share/tippos/variante; uname -r"); print(f"   {v}", flush=True)
+        if (v or "?").split()[0] != VARIANTE or f"/{VARIANTE}:" not in image["image"]["image"]: raise Echec(f"variante {v} au lieu de {VARIANTE}")
+    if o.secure_boot:
+        with etape("Secure Boot actif, aucune clé ajoutée", vital=False):
+            r = note("Secure Boot", "mokutil --sb-state; mokutil --list-enrolled --short; mokutil --list-new; cat /sys/kernel/security/lockdown; grep Variant= /etc/xdg/kcm-about-distrorc; systemctl status tippos-variante --no-pager | tail -n 5")
+            if "SecureBoot enabled" not in r or "[integrity]" not in r: raise Echec("Secure Boot n'est pas actif dans le système installé")
+            if "ublue" in r.lower(): raise Echec("une clé a été enregistrée dans le PC")
     with etape("État du système"):
         note("Système", "bootc status; uname -r; uptime; systemd-analyze; systemd-analyze blame | head -n 15; journalctl --list-boots --no-pager; timedatectl; free -m; df -h / /var /boot; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL,MOUNTPOINTS")
         demarrage = note("Menu de démarrage du PC", "efibootmgr")

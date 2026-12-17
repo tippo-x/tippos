@@ -85,6 +85,9 @@ jobs:
           - nom: azerty
             titre: Clavier AZERTY, Internet coupé pendant l'installation
             options: --clavier fr --coupure
+          - nom: secure-boot
+            titre: Secure Boot activé, disque vide
+            options: --clavier fr --secure-boot
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -104,7 +107,15 @@ jobs:
         with:
           name: iso-essais
           path: iso-essais
+      - name: L'image Secure Boot est-elle publiée ?
+        id: image
+        if: contains(matrix.options, '--secure-boot')
+        run: |
+          bash essais/publique.sh tippos-amd-secureboot ${{ inputs.version == 'publiée' && 'latest' || 'essai' }} && exit 0
+          [ "${{ github.event_name }}" = pull_request ] || exit 1
+          echo "::warning title=Secure Boot::Essai sauté : l'image sera publiée après la fusion"; echo "absente=oui" >> "$GITHUB_OUTPUT"
       - name: Installer, redémarrer, se connecter
+        if: steps.image.outputs.absente != 'oui'
         run: python3 -B essais/installer.py --iso iso-essais/TippOS-installation.iso --sortie captures --image ${{ inputs.version == 'publiée' && 'latest' || 'essai' }} --titre "${{ matrix.titre }}" ${{ matrix.options }}
       - name: Garder les captures
         if: always()
