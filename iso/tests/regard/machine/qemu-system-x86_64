@@ -1,0 +1,4 @@
+#!/usr/bin/bash
+# Placé avant QEMU dans le PATH : la machine photographiée se présente comme une machine d'essai, jamais comme le PC ou le serveur de quelqu'un.
+exec /usr/bin/qemu-system-x86_64 "$@" -cpu "host,model-id=Processeur d'essai" \
+  -smbios "type=1,manufacturer=TippOS,product=Machine d'essai,version=1,serial=ESSAI" -smbios "type=2,manufacturer=TippOS,product=Carte d'essai" -smbios "type=3,manufacturer=TippOS"
