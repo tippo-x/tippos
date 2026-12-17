@@ -229,7 +229,19 @@ mkdir -p {TRAVAIL}; touch {TRAVAIL}/erreur
 if [ -d /run/install/repo/applis/objects ]; then
   V=$(ls -d /mnt/sysroot/ostree/deploy/*/var | head -n1); E=$(ls -d /mnt/sysroot/ostree/deploy/*/deploy/*.0/etc | head -n1)
   if [ -n "$V" ] && [ -n "$E" ]; then
-    mkdir -p "$V/lib/flatpak/sideload-repos" "$E/systemd/system/tippos-applis.service.d" && cp -r /run/install/repo/applis "$V/lib/flatpak/sideload-repos/tippos" && printf '%s\\n' '[Service]' "ExecStopPost=/usr/bin/bash -c 'grep -qx 1 /var/lib/tippos/applis && rm -rf /var/lib/flatpak/sideload-repos/tippos; true'" > "$E/systemd/system/tippos-applis.service.d/depot-cle.conf" || rm -rf "$V/lib/flatpak/sideload-repos/tippos"
+    mkdir -p "$V/lib/flatpak/sideload-repos" "$E/tippos" "$E/systemd/system/tippos-applis.service.d" && cp -r /run/install/repo/applis "$V/lib/flatpak/sideload-repos/tippos" || rm -rf "$V/lib/flatpak/sideload-repos/tippos"
+    if [ -d "$V/lib/flatpak/sideload-repos/tippos" ]; then
+      cat > "$E/tippos/applis-cle.sh" <<'FIN'
+#!/usr/bin/bash
+# Premier démarrage : installe depuis la copie de la clé, sans Internet, celles des applis de base qui y sont. Le reste (Chrome...) vient ensuite d'Internet, comme d'habitude.
+D=/var/lib/flatpak/sideload-repos/tippos; [ -f $D/tippos-liste.txt ] || exit 0
+mapfile -t L < $D/tippos-liste.txt
+flatpak remote-add --if-not-exists --system flathub /etc/flatpak/remotes.d/flathub.flatpakrepo
+flatpak remote-modify --system --collection-id=org.flathub.Stable flathub
+flatpak install --system -y --noninteractive --or-update flathub "${{L[@]}}"
+FIN
+      printf '%s\\n' '[Service]' 'ExecStartPre=-/usr/bin/bash /etc/tippos/applis-cle.sh' "ExecStopPost=/usr/bin/bash -c 'grep -qx 1 /var/lib/tippos/applis && rm -rf /var/lib/flatpak/sideload-repos/tippos; true'" > "$E/systemd/system/tippos-applis.service.d/depot-cle.conf"
+    fi
   fi
 fi
 sync; mkdir -p {TRAVAIL}; touch {TRAVAIL}/fini
