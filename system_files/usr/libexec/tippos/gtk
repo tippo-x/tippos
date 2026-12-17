@@ -18,5 +18,6 @@ case "$(lire gtk-theme-name)" in
   adw-gtk3) ;;
   *) exit 0 ;;
 esac
-case "$(lire gtk-application-prefer-dark-theme)" in false|0) t=adw-gtk3 ;; *) t=adw-gtk3-dark ;; esac
-[ "$(gsettings get org.gnome.desktop.interface gtk-theme)" = "'$t'" ] || gsettings set org.gnome.desktop.interface gtk-theme $t
+# Le mode passe par le nom du thème, que GTK 3 relit en direct. La ligne de KDE, lue seulement à l'ouverture d'une appli, la bloquerait dans ce mode : on la retire une fois lue.
+case "$(lire gtk-application-prefer-dark-theme)" in '') exit 0 ;; false|0) t=adw-gtk3 ;; *) t=adw-gtk3-dark ;; esac
+gsettings set org.gnome.desktop.interface gtk-theme $t && sed -i '/^gtk-application-prefer-dark-theme=/d' "$I"

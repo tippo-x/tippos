@@ -1,6 +1,6 @@
 /* TippOS : applis GTK 4 et libadwaita. Seulement des couleurs prévues pour être changées, l'arrondi et les boutons de fenêtre.
    Copié dans ~/.config/gtk-4.0 à chaque version : pour tes propres réglages, écris dans gtk.css, à côté. */
-@define-color accent_bg_color @theme_selected_bg_color_breeze;   /* l'accent choisi dans les Réglages, écrit par KDE dans colors.css */
+@define-color accent_bg_color @theme_button_decoration_focus_breeze;   /* l'accent des Réglages, écrit par KDE dans colors.css. Pas la couleur de sélection : KDE la ternit. */
 @define-color accent_fg_color white;
 
 /* Un bloc par mode : l'appli ouverte change toute seule. Avant GTK 4.20, ces blocs sont ignorés et libadwaita garde ses couleurs. */
@@ -55,8 +55,10 @@ window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.til
 
 /* Boutons de fenêtre : ronds de 28 px, 6 px entre eux, la croix rougit au survol */
 windowcontrols { border-spacing: 6px; }
+windowcontrols.end:not(.empty) { margin-right: 5px; }
+windowcontrols.start:not(.empty) { margin-left: 5px; }
 windowcontrols > button { min-width: 28px; min-height: 28px; padding: 0; margin: 0; }
-windowcontrols > button > image { min-width: 28px; min-height: 28px; padding: 0; border-radius: 14px; -gtk-icon-size: 14px; background-color: alpha(currentColor, .08); }
+windowcontrols > button > image { min-width: 28px; min-height: 28px; padding: 0; border-radius: 14px; -gtk-icon-size: 16px; background-color: alpha(currentColor, .08); }
 windowcontrols > button:hover > image { background-color: alpha(currentColor, .18); }
 windowcontrols > button:active > image { background-color: alpha(currentColor, .26); }
 windowcontrols > button.close:hover > image { background-color: #f0505f; color: white; }

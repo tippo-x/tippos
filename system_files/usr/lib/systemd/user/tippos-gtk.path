@@ -1,8 +1,9 @@
 [Unit]
 Description=Suit le mode clair ou sombre pour les applis GTK
+Before=plasma-kded6.service
 
 [Path]
 PathChanged=%h/.config/gtk-3.0/settings.ini
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=graphical-session-pre.target

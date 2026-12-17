@@ -7,8 +7,8 @@ couleurs() { # fichier fenêtre texte contenu colonne carte bulle erreur
   cat >> "$1" <<C
 
 /* TippOS */
-@define-color theme_selected_bg_color_breeze #4f7cff;
-@define-color accent_bg_color @theme_selected_bg_color_breeze;
+@define-color theme_button_decoration_focus_breeze #4f7cff;
+@define-color accent_bg_color @theme_button_decoration_focus_breeze;
 @define-color window_bg_color $2;
 @define-color window_fg_color $3;
 @define-color view_bg_color $4;
