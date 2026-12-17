@@ -1,6 +1,6 @@
 #!/bin/bash
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 DESKTOP_SESSION=plasma XDG_CONFIG_DIRS=$HOME/.config/kdedefaults:/etc/xdg XDG_DATA_DIRS=/usr/local/share:/usr/share
-export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGGING=1
+export KWIN_EFFECTS_FORCE_ANIMATIONS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGGING=1
 mkdir -p ~/.config; C=/captures
 /usr/libexec/tippos/preparer-session
 (pipewire & wireplumber & pipewire-pulse &) >/dev/null 2>&1
@@ -27,7 +27,7 @@ photo depart; place 6; D=$(grep PLACE /tmp/kwin.log | awk '$(NF-2)>900 && $NF<12
 XM=$(( ${1:-700} + 44 )); YM=$(( ${2:-1000} + ${4:-60} / 2 )); XC=${XC:-1736}
 tout sombre
 etat() { echo "== $1"; for k in "kdeglobals General ColorScheme" "kdeglobals Icons Theme" "plasmarc Theme name" "kdeglobals KDE LookAndFeelPackage" "kdeglobals KDE AutomaticLookAndFeel" "kdeglobals Colors:Window BackgroundNormal" "ksplashrc KSplash Theme"; do set -- $k; echo "$1/$2/$3 = $(kreadconfig6 --file $1 --group $2 --key $3)"; done; echo "gtk : $(gsettings get org.gnome.desktop.interface color-scheme 2>&1) $(gsettings get org.gnome.desktop.interface gtk-theme 2>&1)"; ls ~/.config ~/.config/kdedefaults | tr '\n' ' '; echo; }
-etat sombre; busctl --user introspect org.kde.KWin /org/kde/KWin/BlendChanges; busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects; date +%s.%N; /usr/libexec/tippos/apparence clair; echo "fin : $?"; date +%s.%N; for i in 1 2 3 4; do photo bascule-$i; date +%s.%N; done; sleep 2; etat clair
+etat sombre; busctl --user introspect org.kde.KWin /org/kde/KWin/BlendChanges; busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects; busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects listOfEffects | tr " " "\n" | grep blend; date +%s.%N; /usr/libexec/tippos/apparence clair; echo "fin : $?"; date +%s.%N; for i in 1 2 3 4; do photo bascule-$i; date +%s.%N; done; sleep 2; etat clair
 tout clair
 fond /usr/share/wallpapers/TippOS/contents/images_dark/3840x2160.jpg; tout clairfondsombre
 fond /usr/share/wallpapers/TippOS/; /usr/libexec/tippos/apparence sombre; photo retour-1; photo retour-2; sleep 3; etat retour; tout retour
