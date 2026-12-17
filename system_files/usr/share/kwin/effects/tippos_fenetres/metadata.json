@@ -3,9 +3,9 @@
     "KPlugin": {
         "Authors": [{ "Name": "Vlad Zahorodnii, TippOS" }],
         "Category": "Window Open/Close Animation",
-        "Description": "Windows open with a spring and close quickly",
-        "Description[fr]": "Les fenêtres s'ouvrent avec un léger ressort et se ferment vite",
-        "Description[ja]": "ウィンドウがばねのように開き、すばやく閉じます",
+        "Description": "Everything appears and leaves with the same short slide",
+        "Description[fr]": "Tout apparaît et disparaît du même geste court",
+        "Description[ja]": "すべてが同じ短い動きで現れ、消えます",
         "EnabledByDefault": true,
         "Icon": "preferences-system-windows-effect-scale",
         "Id": "tippos_fenetres",

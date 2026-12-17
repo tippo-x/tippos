@@ -97,20 +97,14 @@ Item {
         if (w && !w.deleted) Workspace.activeWindow = w;
     }
 
-    // ---- placement animé
-    property var travaux: []
+    // ---- placement
     function placer(w, r) {
         if (!w || w.deleted || !eligible(w)) return false;
         if (w.tile) w.tile = null;
         if (w.maximizable !== false) w.setMaximize(false, false);
         var fin = Qt.rect(r.x, r.y, r.width, r.height);
         racine.dire("tippos_ranger: place '" + w.caption + "' -> " + Math.round(r.x) + "," + Math.round(r.y) + " " + Math.round(r.width) + "x" + Math.round(r.height));
-        var duree = dureeAnim;
-        var dep = w.frameGeometry;
-        travaux = travaux.filter(function (j) { return j.w !== w; });
-        if (duree === 0) { finir(w, fin); return true; }
-        travaux.push({ w: w, de: Qt.rect(dep.x, dep.y, dep.width, dep.height), a: fin, t0: Date.now(), duree: duree });
-        horloge.start();
+        finir(w, fin);           // en une fois : c'est l'effet tippos_fenetres qui fait glisser la fenêtre
         return true;
     }
     Loader { id: dureeL; source: "Duree.qml" }
@@ -138,25 +132,6 @@ Item {
             racine.dire("tippos_ranger: geometrie '" + w.caption + "' " + Math.round(w.frameGeometry.x) + "," + Math.round(w.frameGeometry.y) + " " + Math.round(w.frameGeometry.width) + "x" + Math.round(w.frameGeometry.height));
         }
     }
-    Timer {
-        id: horloge
-        interval: 16; repeat: true
-        onTriggered: {
-            var now = Date.now(), restes = [];
-            for (var i = 0; i < travaux.length; i++) {
-                var j = travaux[i];
-                if (!j.w || j.w.deleted) continue;
-                var p = Math.min(1, (now - j.t0) / j.duree), e = 1 - Math.pow(1 - p, 3);
-                if (p >= 1) { finir(j.w, j.a); continue; }
-                j.w.frameGeometry = Qt.rect(Math.round(j.de.x + (j.a.x - j.de.x) * e), Math.round(j.de.y + (j.a.y - j.de.y) * e),
-                                            Math.round(j.de.width + (j.a.width - j.de.width) * e), Math.round(j.de.height + (j.a.height - j.de.height) * e));
-                restes.push(j);
-            }
-            travaux = restes;
-            if (restes.length === 0) stop();
-        }
-    }
-
     // ---- actions
     function choisir(d, z) {   // une zone du panneau
         dispo = toutes[d];
@@ -307,7 +282,7 @@ Item {
                                     width: r[2] * mini.width - 6; height: r[3] * mini.height - 6
                                     radius: 6
                                     color: actif ? racine.accent : (racine.clair ? "#33000000" : "#40ffffff")
-                                    Behavior on color { ColorAnimation { duration: 90 } }
+                                    Behavior on color { ColorAnimation { duration: racine.dureeAnim / 2 } }
                                     MouseArea {
                                         anchors.fill: parent; hoverEnabled: true
                                         onEntered: racine.courant = parent.flatIndex

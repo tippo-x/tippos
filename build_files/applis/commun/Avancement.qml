@@ -14,5 +14,5 @@ Item {
         NumberAnimation { from: 0; to: 1; duration: 1100; easing.type: Easing.InOutSine } NumberAnimation { to: 0; duration: 1100; easing.type: Easing.InOutSine } }
     Rectangle { radius: 3; height: parent.height; color: a.couleur; visible: a.occupe || a.valeur > 0
         width: a.occupe ? a.width * .3 : Math.max(height, a.width * Math.min(1, a.valeur)); x: a.occupe ? a.va * a.width * .7 : 0
-        Behavior on width { enabled: !a.occupe; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } } }
+        Behavior on width { enabled: !a.occupe; NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } } }
 }

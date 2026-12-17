@@ -3,8 +3,16 @@ glassEnabled=true
 blurEnabled=false
 contrastEnabled=false
 magiclampEnabled=true
-scaleEnabled=false
+# Un seul effet anime tout ce qui apparaît et disparaît (règle : kwin/effects/tippos_fenetres/contents/code/main.js). Ceux-ci faisaient la même chose avec
+# d'autres durées (menus : 150 ms pour venir, 600 pour partir ; panneaux : 160 px de course, coupés net sous la barre) ou par-dessus nos propres fondus.
 tippos_fenetresEnabled=true
+scaleEnabled=false
+fadingpopupsEnabled=false
+slidingpopupsEnabled=false
+slidingnotificationsEnabled=false
+loginEnabled=false
+logoutEnabled=false
+maximizeEnabled=false
 tippos_rangerEnabled=true
 # Assombrissait le Dock et la barre dès qu'un de leurs panneaux s'ouvrait
 dialogparentEnabled=false
@@ -42,7 +50,7 @@ EdgeLighting=false
 EdgeLightingDock=false
 
 [Effect-magiclamp]
-AnimationDuration=280
+AnimationDuration=250
 
 [Windows]
 BorderlessMaximizedWindows=false
@@ -60,3 +68,5 @@ BorderSizeAuto=false
 
 [TabBox]
 LayoutName=org.tippos.alttab
+# Effaçait et ramenait les fenêtres entières derrière Alt+Tab : deux fenêtres se lisaient l'une sur l'autre. Les vignettes suffisent.
+HighlightWindows=false

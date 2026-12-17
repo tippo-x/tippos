@@ -46,8 +46,8 @@ changer(f"{N}/NotificationPopup.qml",
  ("    property int popupWidth\n", """    property int popupWidth
     property real tipposY: 0        // place visée (y peut être en train de glisser vers elle)
     Behavior on y {
-        enabled: notificationPopup.visible && Kirigami.Units.longDuration > 1
-        NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+        enabled: notificationPopup.visible
+        NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
     }
 """),
  ("topMargin: notificationPopup.modelInterface.closable || notificationPopup.modelInterface.dismissable || notificationPopup.modelInterface.configurable ? -notificationPopup.topPadding : 0", "topMargin: 0"))
@@ -518,7 +518,7 @@ Item {
         readonly property bool ranger: bulle.travail && !bulle.fini          // un travail en cours se range, il ne s'arrête pas
         visible: opacity > 0 && (ranger ? bulle.modelInterface.dismissable : bulle.modelInterface.closable)
         opacity: survol.hovered || visualFocus ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2; easing.type: Easing.OutCubic } }
         x: bulle.large - width + 5
         y: Math.round(-5 * bulle.e)
         echelle: bulle.e

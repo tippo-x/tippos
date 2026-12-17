@@ -319,7 +319,7 @@ ApplicationWindow {
     function toucheRelachee(e) { if (e.isAutoRepeat) return; const x = Object.assign({}, tenues); delete x[nomTouche(e)]; tenues = x; }
 
     SequentialAnimation { id: seq
-        ScriptAction { script: f.cote = "g" } PauseAnimation { duration: 500 } ScriptAction { script: f.cote = "" } PauseAnimation { duration: 200 }
+        ScriptAction { script: f.cote = "g" } PauseAnimation { duration: 500 } ScriptAction { script: f.cote = "" } PauseAnimation { duration: Systeme.entree }
         ScriptAction { script: f.cote = "d" } PauseAnimation { duration: 500 } ScriptAction { script: { f.cote = ""; f.joue = false; } } }
     Timer { interval: 60; repeat: true; running: f.ecoute && !f.microOccupe && !f.demo; onTriggered: { f.microOccupe = true; Systeme.executer("micro", [f.outil, "micro"]); } }
 
@@ -359,7 +359,7 @@ ApplicationWindow {
         property string lettre
         property bool allume: false
         width: 34; height: 34; radius: 17; color: allume ? "#5f80ff" : Qt.alpha(f.pal.texte, .07); border { width: 1; color: Qt.alpha(f.pal.texte, .10) }
-        Behavior on color { ColorAnimation { duration: 80 } }
+        Behavior on color { ColorAnimation { duration: Systeme.sortie } }
         Text { anchors.centerIn: parent; text: parent.lettre; color: parent.allume ? "white" : Qt.alpha(f.pal.texte, .7); font { pixelSize: 13; weight: Font.Bold; hintingPreference: Font.PreferNoHinting } }
     }
     component Page: Column { width: parent.width; spacing: 10 }

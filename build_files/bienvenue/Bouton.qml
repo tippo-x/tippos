@@ -20,5 +20,5 @@ Button {
         Rectangle { visible: b.visualFocus; anchors { fill: parent; margins: -4 } radius: height / 2; color: "transparent"; border { width: 2; color: Qt.alpha(b.pal.texte, .7) } }
     }
     scale: down ? .97 : 1
-    Behavior on scale { ScaleAnimator { duration: b.pal.k * 110; easing.type: Easing.OutCubic } }
+    Behavior on scale { ScaleAnimator { duration: b.pal.k * 120; easing.type: Easing.OutCubic } }
 }

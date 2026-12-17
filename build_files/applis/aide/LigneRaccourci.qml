@@ -14,7 +14,7 @@ Ligne {
     Accessible.description: touches.Accessible.name + (detail !== "" ? ", " + detail : "")
     onClic: app.choix = app.choix === d.id ? "" : d.id
     data: [
-        Rectangle { anchors { fill: parent; margins: 5 } radius: 11; color: Qt.alpha(l.app.pal.accent, .20); opacity: l.actif ? 1 : 0; z: -1; Behavior on opacity { NumberAnimation { duration: 110 } } },
+        Rectangle { anchors { fill: parent; margins: 5 } radius: 11; color: Qt.alpha(l.app.pal.accent, .20); opacity: l.actif ? 1 : 0; z: -1; Behavior on opacity { NumberAnimation { duration: Systeme.sortie } } },
         HoverHandler { onHoveredChanged: if (hovered) l.app.survol = l.d.id; else if (l.app.survol === l.d.id) l.app.survol = "" }
     ]
     Item { width: l.app.colonneTouches; height: 28; Touches { id: touches; app: l.app; combo: l.d.touches; allume: l.actif } }

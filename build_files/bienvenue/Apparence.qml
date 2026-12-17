@@ -16,9 +16,9 @@ Etape {
                 Keys.onReturnPressed: click()
                 onClicked: { p.f.theme = modelData.c; Systeme.executer("theme", ["/usr/libexec/tippos/apparence", modelData.c]); }
                 scale: down ? .985 : 1
-                Behavior on scale { ScaleAnimator { duration: p.f.pal.k * 110; easing.type: Easing.OutCubic } }
+                Behavior on scale { ScaleAnimator { duration: p.f.pal.k * 120; easing.type: Easing.OutCubic } }
                 contentItem: Item {
-                    Rectangle { x: -5; y: -5; width: 274; height: 166; radius: 19; color: "transparent"; border { width: 2; color: th.choisi ? "#5b7dff" : Qt.alpha(p.f.pal.texte, .7) } opacity: th.choisi || th.visualFocus ? 1 : 0; Behavior on opacity { OpacityAnimator { duration: p.f.pal.k * 140 } } }
+                    Rectangle { x: -5; y: -5; width: 274; height: 166; radius: 19; color: "transparent"; border { width: 2; color: th.choisi ? "#5b7dff" : Qt.alpha(p.f.pal.texte, .7) } opacity: th.choisi || th.visualFocus ? 1 : 0; Behavior on opacity { OpacityAnimator { duration: p.f.pal.k * 120 } } }
                     Bureau { width: 264; height: 156; dessin: th.modelData.c + "/dock/bureau" }
                     Bureau { width: 264; height: 156; dessin: th.modelData.c + "/barre/bureau"; opacity: p.f.barre === "windows" ? 1 : 0; Behavior on opacity { OpacityAnimator { duration: p.f.pal.k * 200 } } }
                     Texte { pal: p.f.pal; y: 170; width: parent.width; horizontalAlignment: Text.AlignHCenter; h: 20; text: th.text; font.weight: 650; opacity: th.choisi || th.hovered ? 1 : .7 }

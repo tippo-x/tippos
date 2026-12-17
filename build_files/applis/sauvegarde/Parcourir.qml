@@ -17,7 +17,7 @@ ListView {
     onCurrentIndexChanged: currentIndex = -1
     onCountChanged: { currentIndex = -1; if (visible) Qt.callLater(viser); }
     ScrollBar.vertical: ScrollBar { id: sb; policy: ScrollBar.AsNeeded; padding: 3; width: 11
-        contentItem: Rectangle { radius: 3; color: v.pal.texte; opacity: sb.active && sb.size < 1 ? .32 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } } }
+        contentItem: Rectangle { radius: 3; color: v.pal.texte; opacity: sb.active && sb.size < 1 ? .32 : 0; Behavior on opacity { NumberAnimation { duration: Systeme.entree } } } }
 
     // Le cadre commun, derrière les lignes
     Groupe { parent: v.contentItem; z: -1; pal: v.pal; x: 28; width: v.width - 56; visible: v.count > 0

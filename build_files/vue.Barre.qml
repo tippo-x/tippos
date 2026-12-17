@@ -36,7 +36,7 @@ Item {
         color: "transparent"
         border { width: 2.5; color: "#6a8dff" }
         opacity: actif ? 1 : survol ? .5 : 0
-        Behavior on opacity { NumberAnimation { duration: Math.min(120, Kirigami.Units.longDuration) } }
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration * 1.2 } }
     }
     component Nom: Text {
         color: Kirigami.Theme.textColor

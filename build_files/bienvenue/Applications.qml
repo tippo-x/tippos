@@ -17,6 +17,6 @@ Etape {
                         Texte { pal: p.f.pal; second: true; width: parent.width; px: 13; h: 16; text: a.modelData.d } }
                     Coche { x: 45; y: 49; pal: p.f.pal; opacity: a.choisie ? 1 : 0; scale: a.choisie ? 1 : .6
                         Behavior on opacity { OpacityAnimator { duration: p.f.pal.k * 120 } }
-                        Behavior on scale { ScaleAnimator { duration: p.f.pal.k * 180; easing.type: Easing.OutBack } } } } } }
+                        Behavior on scale { ScaleAnimator { duration: p.f.pal.k * 200; easing.type: Easing.OutCubic } } } } } }
     }
 }

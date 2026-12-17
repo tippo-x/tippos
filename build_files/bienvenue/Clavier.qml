@@ -71,7 +71,7 @@ Etape {
             background: Rectangle { anchors { fill: parent; margins: 3 } radius: 13; color: "transparent"; border { width: essai.activeFocus ? 2 : 0; color: "#5b7dff" } } }
     }
     Texte { pal: p.f.pal; second: true; y: ecrire.y + ecrire.height + (p.f.serre ? 12 : 16); width: parent.width; horizontalAlignment: Text.AlignHCenter; px: 13; h: 18; textFormat: Text.StyledText; opacity: p.f.langues.length > 0 ? 1 : 0
-        Behavior on opacity { OpacityAnimator { duration: p.f.pal.k * 160 } }
+        Behavior on opacity { OpacityAnimator { duration: p.f.pal.k * 200 } }
         text: p.f.disposition === "jp" ? p.f.t("<b>変換</b> Japanese &nbsp; · &nbsp; <b>無変換</b> Latin letters &nbsp; · &nbsp; <b>半角/全角</b> or <b>Win + Space</b> to switch", "<b>変換</b> japonais &nbsp; · &nbsp; <b>無変換</b> lettres latines &nbsp; · &nbsp; <b>半角/全角</b> ou <b>Win + Espace</b> pour basculer", "<b>変換</b> 日本語 &nbsp; · &nbsp; <b>無変換</b> 英数 &nbsp; · &nbsp; <b>半角/全角</b> または <b>Win + Space</b> で切り替え")
             : p.f.t("<b>Win + Space</b> or <b>Alt + `</b> to switch language", "<b>Win + Espace</b> ou <b>Alt + `</b> pour changer de langue", "<b>Win + Space</b> または <b>Alt + `</b> で言語を切り替え") }
 }

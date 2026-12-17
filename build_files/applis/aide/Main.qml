@@ -149,8 +149,8 @@ ApplicationWindow {
         property bool ici: false
         pal: f.pal; anchors.fill: parent
         visible: ici; opacity: ici ? 1 : 0
-        transform: Translate { y: pg.ici ? 0 : 8; Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } } }
-        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        transform: Translate { y: pg.ici ? 0 : 8; Behavior on y { NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } } }
+        Behavior on opacity { NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } }
     }
 
     Column {
@@ -242,7 +242,7 @@ ApplicationWindow {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 28; rightMargin: 28; bottomMargin: 20 }
         height: ml.implicitHeight; radius: 18; color: f.pal.texte.hslLightness > .5 ? Qt.tint(f.pal.fond, Qt.alpha(f.pal.texte, .12)) : "white"; border { width: 1; color: Qt.alpha(f.pal.texte, .14) }
         opacity: f.message !== "" ? 1 : 0; visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } }
         Accessible.role: Accessible.AlertMessage; Accessible.name: ml.titre + ". " + ml.detail
         Rectangle { z: -1; anchors { fill: parent; margins: -5 } radius: 23; color: "black"; opacity: .14 }
         Ligne { id: ml; pal: f.pal; glyphe: "alerte"; teinte: "orange"
