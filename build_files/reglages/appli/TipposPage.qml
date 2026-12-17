@@ -27,6 +27,7 @@ Item {
             parcourir(entete, o => { if (o.toString().startsWith("DefaultPageTitleDelegate")) origine = true });
             if (origine) p.titleDelegate = titre;
             if (entete.background) entete.background.color = "transparent";
+            for (const o of entete.children) if (o.toString().startsWith("Separator")) o.visible = false; // filet sous la barre de titre
         }
         parcourir(cible, o => {
             if (o.visualSize !== undefined && o.policy !== undefined && o.orientation !== undefined && !barres.includes(o)) {
@@ -63,7 +64,6 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 taille: boite.retour ? 20 : 27
                 font.weight: Font.Bold
-                font.letterSpacing: -.022 * taille * habit.echelle
                 text: boite.entete?.page?.title ?? ""
             }
         }

@@ -25,17 +25,17 @@ exiger(f"{A}/landingpage.h", "globalsSettings", "openKCM")
 exiger(f"{A}/landingpage_kdeglobalssettings.kcfg", "singleClick", "automaticLookAndFeel", "lookAndFeelPackage", "defaultLightLookAndFeel", "defaultDarkLookAndFeel", "animationDurationFactor")
 exiger(f"{A}/ui/LookAndFeelBox.qml", "LookAndFeelModel", "LookAndFeelMetaData", "packageId", "variant", "preview")
 
-# ---- Rangement : page | groupe | place | icône (vide = celle de KDE) | anglais | français | japonais ----
+# ---- Rangement : page | groupe | place | icône (vide = celle de KDE ; toutes dessinées par TippOS) | anglais | français | japonais ----
 PAGES = """
-kcm_landingpage|rootcategory|1||Quick settings|Réglages rapides|クイック設定
+kcm_landingpage|rootcategory|1|preferences-system|Quick settings|Réglages rapides|クイック設定
 kcm_mouse|pointing-devices|10||Mouse|Souris|マウス
 kcm_touchpad|pointing-devices|20||Touchpad|Pavé tactile|タッチパッド
 kcm_keyboard|keyboard|10||Keyboard|Clavier|キーボード
 kcm_keys|keyboard|20||Shortcuts|Raccourcis|ショートカット
-kcm_plasmakeyboard|keyboard|30||On-screen keyboard|Clavier à l’écran|スクリーンキーボード
-kcm_virtualkeyboard|keyboard|40||Input method|Méthode de saisie|入力方式
+kcm_plasmakeyboard|keyboard|30|input-keyboard-virtual|On-screen keyboard|Clavier à l’écran|スクリーンキーボード
+kcm_virtualkeyboard|keyboard|40|preferences-desktop-keyboard|Input method|Méthode de saisie|入力方式
 kcm_pulseaudio|input-devices|30||Sound|Son|サウンド
-kcm_kscreen|display|10||Displays|Écrans|ディスプレイ
+kcm_kscreen|display|10|preferences-desktop-display|Displays|Écrans|ディスプレイ
 kcm_nightlight|display|20||Night light|Éclairage nocturne|夜間モード
 kcm_nighttime|display|30||Day and night|Jour et nuit|昼と夜
 kcm_bluetooth|input-devices|50||Bluetooth|Bluetooth|Bluetooth
@@ -43,7 +43,7 @@ kcm_printer_manager|input-devices|60||Printers|Imprimantes|プリンター
 kcm_gamecontroller|input-devices|70||Game controllers|Manettes|ゲームコントローラー
 kcm_tablet|input-devices|80||Drawing tablet|Tablette graphique|ペンタブレット
 kcm_touchscreen|hardware-input-touchscreen|10||Touchscreen|Écran tactile|タッチスクリーン
-kcm_kwintouchscreen|hardware-input-touchscreen|20||Touch gestures|Gestes tactiles|タッチジェスチャー
+kcm_kwintouchscreen|hardware-input-touchscreen|20|preferences-desktop-touchscreen|Touch gestures|Gestes tactiles|タッチジェスチャー
 kcm_bolt|input-devices|95||Thunderbolt|Thunderbolt|Thunderbolt
 kcm_networkmanagement|network|10||Wi-Fi and Internet|Wi-Fi et Internet|Wi-Fi とネット
 kcm_kaccounts|network|20||Online accounts|Comptes en ligne|オンラインアカウント
@@ -60,19 +60,19 @@ kcm_splashscreen|themes|90||Welcome screen|Écran d’ouverture|起動画面
 kcm_fonts|font|10||Text and fonts|Texte et polices|文字とフォント
 kcm_fontinst|font|20||Installed fonts|Polices installées|追加したフォント
 kcm_animations|appearance|40||Animations|Animations|アニメーション
-kcm_notifications|applications|10||Notifications|Notifications|通知
+kcm_notifications|applications|10|preferences-desktop-notification-bell|Notifications|Notifications|通知
 kcm_componentchooser|applications-defaults|10||Default apps|Applis par défaut|標準のアプリ
 kcm_filetypes|applications-defaults|20||File types|Types de fichiers|ファイルの種類
-kcm_kwinoptions|windowmanagement|10|preferences-system-windows|Behavior|Comportement|動作
+kcm_kwinoptions|windowmanagement|10|preferences-system-windows-behavior|Behavior|Comportement|動作
 kcm_kwintabbox|windowmanagement|20||Window switcher|Changer de fenêtre|ウィンドウの切り替え
 kcm_kwin_virtualdesktops|windowmanagement|30||Virtual desktops|Bureaux virtuels|仮想デスクトップ
-kcm_kwinscreenedges|windowmanagement|40||Screen edges|Bords de l’écran|画面の端
+kcm_kwinscreenedges|windowmanagement|40|preferences-desktop-display-randr|Screen edges|Bords de l’écran|画面の端
 kcm_kwin_effects|windowmanagement|50||Effects|Effets|効果
-kcm_autostart|applications|40||Startup apps|Applis au démarrage|自動で開くアプリ
-kcm_screenlocker|security-privacy|10||Lock screen|Verrouillage|画面ロック
+kcm_autostart|applications|40|preferences-system-session-services|Startup apps|Applis au démarrage|自動で開くアプリ
+kcm_screenlocker|security-privacy|10|preferences-desktop-user-password|Lock screen|Verrouillage|画面ロック
 kcm_plasmalogin|security-privacy|20||Login screen|Écran de connexion|ログイン画面
 kcm_app-permissions|security-privacy|30||App permissions|Autorisations|アプリの権限
-kcm_recentFiles|security-privacy|40|document-open-recent|Recent files|Fichiers récents|最近のファイル
+kcm_recentFiles|security-privacy|40|preferences-system-time|Recent files|Fichiers récents|最近のファイル
 kcm_regionandlang|system-administration|10||Language and region|Langue et région|言語と地域
 kcm_clock|system-administration|20||Date and time|Date et heure|日付と時刻
 kcm_users|system-administration|30||Users|Utilisateurs|ユーザー
@@ -81,21 +81,21 @@ kcm_access|system-administration|50||Accessibility|Accessibilité|アクセシ�
 kcm_baloofile|search|10||File search|Dans les fichiers|ファイル検索
 kcm_plasmasearch|search|20||Launcher search|Dans le menu|メニュー検索
 kcm_about-distro|system-administration|80||About|À propos|このシステムについて
-kcm_workspace|tippos-avance|10||General behavior|Comportement général|全般の動作
+kcm_workspace|tippos-avance|10|preferences-desktop|General behavior|Comportement général|全般の動作
 kcm_activities|tippos-avance|20||Activities|Activités|アクティビティ
 kcm_kwinrules|tippos-avance|30|preferences-system-windows-actions|Window rules|Règles des fenêtres|ウィンドウのルール
-kcm_kwin_scripts|tippos-avance|40||Window scripts|Scripts des fenêtres|ウィンドウのスクリプト
+kcm_kwin_scripts|tippos-avance|40|preferences-plugin|Window scripts|Scripts des fenêtres|ウィンドウのスクリプト
 kcm_desktoppaths|tippos-avance|50||Personal folders|Dossiers personnels|個人フォルダー
-kcm_smserver|tippos-avance|60||Session|Session|セッション
-kcm_spellchecking|tippos-avance|70||Spelling|Orthographe|スペルチェック
+kcm_smserver|tippos-avance|60|preferences-system-login|Session|Session|セッション
+kcm_spellchecking|tippos-avance|70|preferences-desktop-font|Spelling|Orthographe|スペルチェック
 kcm_colord|tippos-avance|80||Color profiles|Profils de couleurs|カラープロファイル
-kcm_device_automounter|tippos-avance|90||Automatic mounting|Montage automatique|自動マウント
-kcm_solid_actions|tippos-avance|100||Plugged-in devices|Appareils branchés|接続時の動作
+kcm_device_automounter|tippos-avance|90|preferences-system-disks|Automatic mounting|Montage automatique|自動マウント
+kcm_solid_actions|tippos-avance|100|preferences-desktop-peripherals|Plugged-in devices|Appareils branchés|接続時の動作
 kcm_kamera|tippos-avance|110||Cameras|Appareils photo|デジタルカメラ
 kcm_audiocd|tippos-avance|120||Audio CDs|CD audio|オーディオ CD
 kcm_cddb|tippos-avance|130||CD titles|Titres des CD|CD のタイトル
 kcm_proxy|tippos-avance|140||Proxy|Proxy|プロキシ
-kcm_push_notifications|tippos-avance|150|preferences-desktop-notification|Push services|Services push|プッシュサービス
+kcm_push_notifications|tippos-avance|150||Push services|Services push|プッシュサービス
 kcm_krdpserver|tippos-avance|160||Remote desktop|Bureau à distance|リモートデスクトップ
 kcm_kwallet|tippos-avance|170||Keyring|Trousseau|キーリング
 kcm_kwinxwayland|tippos-avance|180||Older apps (X11)|Anciennes applis|以前のアプリ (X11)
@@ -231,10 +231,7 @@ inline void ranger(QList<KPluginMetaData> &modules)
 ''')
 APPLI = 'tippos::texte(QStringLiteral("Settings"), QStringLiteral("Réglages"), QStringLiteral("設定"), i18n("System Settings"))'
 changer(f"{S}/app/main.cpp", ('#include "kcmmetadatahelpers.h"\n', '#include "kcmmetadatahelpers.h"\n#include "tippos.h"\n'),
- ('i18n("System Settings"),', APPLI + ","),
- ('''formsChoice.isEmpty() || formsChoice != QStringLiteral("cards")) {
-        qputenv("KDE_KIRIGAMI_FORMS_STYLE", "flat");''', '''formsChoice.isEmpty()) {
-        qputenv("KDE_KIRIGAMI_FORMS_STYLE", "cards");'''))
+ ('i18n("System Settings"),', APPLI + ","))
 changer(f"{S}/app/SettingsBase.cpp", ('#include "kcmmetadatahelpers.h"\n', '#include "kcmmetadatahelpers.h"\n#include "tippos.h"\n'),
  ("findKCMsMetaData(source) << findExternalKCMModules(source);\n", "findKCMsMetaData(source) << findExternalKCMModules(source);\n    if (m_mode == SidebarMode::SystemSettings) {\n        tippos::ranger(pluginModules);\n    }\n"),
  ("    setCaption(view->moduleView()->activeModuleName(), state);\n", "    Q_UNUSED(state)\n    setWindowTitle(QGuiApplication::applicationDisplayName()); // le nom de la page est déjà écrit en grand dessous\n"),
@@ -288,7 +285,7 @@ def poser(dossier, *cibles):                         # nos écrans remplacent ce
     for f in glob.glob(f"{ICI}/{dossier}/*.qml"):
         for c in cibles: shutil.copyfile(f, f"{c}/{os.path.basename(f)}")
 poser("commun", f"{S}/app/qml", f"{A}/ui"); poser("appli", f"{S}/app/qml"); poser("accueil", f"{A}/ui")
-changer(f"{S}/app/CMakeLists.txt", ("    qml/SubCategoryPage.qml\n", "    qml/SubCategoryPage.qml\n    qml/Liste.qml\n    qml/Mot.qml\n    qml/TipposPage.qml\n"))
+changer(f"{S}/app/CMakeLists.txt", ("    qml/SubCategoryPage.qml\n", "    qml/SubCategoryPage.qml\n    qml/Chevron.qml\n    qml/Liste.qml\n    qml/Mot.qml\n    qml/TipposPage.qml\n"))
 changer(f"{S}/CMakeLists.txt", ("    Runner\n", ""), ("add_subdirectory(runner)\n", ""), ("add_subdirectory(appiumtests)\n", ""),
  ("if(KF6DocTools_FOUND)", "if(FALSE)"), ("ki18n_install(po)", "if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/po)\n  ki18n_install(po)\nendif()"))
 

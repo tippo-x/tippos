@@ -41,7 +41,7 @@ T.AbstractButton {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Mot { Layout.fillWidth: true; taille: 15.5; font.weight: 620; font.letterSpacing: -.08; text: ligne.text }
+            Mot { Layout.fillWidth: true; taille: 15.5; font.weight: 620; text: ligne.text }
             Mot { Layout.fillWidth: true; taille: 13.5; opacity: .6; text: ligne.precision; visible: text.length > 0 }
         }
         Mot { taille: 14; opacity: .6; text: ligne.valeur; visible: text.length > 0 }
@@ -51,12 +51,6 @@ T.AbstractButton {
             implicitHeight: ligne.droite?.height ?? 0
             children: ligne.droite ? [ligne.droite] : []
         }
-        Kirigami.Icon {
-            visible: ligne.chevron
-            Layout.preferredWidth: Math.round(18 * ligne.echelle)
-            Layout.preferredHeight: Layout.preferredWidth
-            roundToIconSize: false
-            source: LayoutMirroring.enabled ? "go-next-symbolic-rtl" : "go-next-symbolic"
-        }
+        Chevron { visible: ligne.chevron; taille: 20 * ligne.echelle }
     }
 }

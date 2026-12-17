@@ -14,5 +14,6 @@ for p in appli accueil; do
 done
 # Tout ou rien : l'appli et la page d'accueil vont ensemble
 [ -x $S/sortie/usr/bin/systemsettings ]; [ -n "$(find $S/sortie -name kcm_landingpage.so)" ]; [ -f $S/sortie/usr/share/systemsettings/categories/settings-tippos-avance.desktop ]
+rm -r $S/sortie/usr/share/{applications,kglobalaccel,metainfo}     # ceux de l'image, déjà au nom de TippOS
 mkdir -p /out/reglages; cp -a $S/sortie/. /out/reglages/; find /out/reglages -type f | grep -v categories
 echo "== réglages compilés"

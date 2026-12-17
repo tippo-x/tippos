@@ -45,12 +45,10 @@ Kirigami.Page {
         }
         contentItem: RowLayout {
             spacing: 9 * subCategoryColumn.echelle
-            Kirigami.Icon {
-                Layout.leftMargin: 23 * subCategoryColumn.echelle
-                Layout.preferredWidth: Math.round(16 * subCategoryColumn.echelle)
-                Layout.preferredHeight: Layout.preferredWidth
-                roundToIconSize: false
-                source: LayoutMirroring.enabled ? "go-previous-symbolic-rtl" : "go-previous-symbolic"
+            Chevron {
+                Layout.leftMargin: 21 * subCategoryColumn.echelle
+                taille: 18 * subCategoryColumn.echelle
+                retour: true
                 opacity: .7
             }
             Mot {

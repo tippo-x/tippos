@@ -107,11 +107,8 @@ T.ItemDelegate {
                 return action && action.visible ? (action.checkable ? interrupteur : bouton) : null;
             }
         }
-        Kirigami.Icon {
-            Layout.preferredWidth: Math.round(14 * delegate.echelle)
-            Layout.preferredHeight: Layout.preferredWidth
-            roundToIconSize: false
-            source: LayoutMirroring.enabled ? "go-next-symbolic-rtl" : "go-next-symbolic"
+        Chevron {
+            taille: 16 * delegate.echelle
             opacity: .45
             visible: delegate.showArrow && !(delegate.auxiliaryAction?.visible ?? false)
         }
