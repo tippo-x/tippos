@@ -7,14 +7,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: taille-${{ github.ref }}
-  cancel-in-progress: true
+  group: taille-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   taille:
     strategy:
       fail-fast: false
       matrix:
-        quoi: [contenu, compression, chunkah]
+        quoi: [menage]
     name: ${{ matrix.quoi }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
