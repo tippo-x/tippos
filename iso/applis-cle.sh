@@ -8,6 +8,8 @@ dnf -y install flatpak ostree >/dev/null
 flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 mapfile -t A < <(grep -vE '^\s*(#|$)' "$1")
 for k in 1 2 3 4 5; do flatpak install --system -y --noninteractive flathub "${A[@]}" && break; [ $k = 5 ] && exit 1; sleep 10; done
+# create-usb exige l'identifiant de collection de Flathub (le même que Flathub annonce dans son sommaire)
+flatpak remote-modify --system --collection-id=org.flathub.Stable flathub
 mapfile -t R < <(flatpak list --system --columns=application | sort -u)
 mkdir -p "$2"; flatpak create-usb --allow-partial "$2" "${R[@]}"
 R=$2/.ostree/repo; ostree fsck --repo="$R" --quiet
