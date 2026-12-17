@@ -1150,7 +1150,7 @@ def bluetooth(S):
         ("PlasmaExtras.ExpandableListItem {\n    id: root\n", "TipLigne {\n    id: root\n    actif: model.Connected\n"), ("font: Kirigami.Theme.smallFont", "font.pixelSize: 13"),
         ("sourceComponent: PlasmaExtras.Highlight {", "sourceComponent: TipSurbrillance {"))
     changer(f"{Q}/DeviceItem.qml",          # « Joystick » (traduction de KDE) : on dit « Manette »
-        ('labels.push(i18n("Game controller"));', 'labels.push(Qt.locale().name.startsWith("fr") ? "Manette" : Qt.locale().name.startsWith("ja") ? "コントローラー" : i18n("Game controller"));'))
+        ('labels.push(i18n("Joypad"));', 'labels.push(Qt.locale().name.startsWith("fr") ? "Manette" : Qt.locale().name.startsWith("ja") ? "コントローラー" : "Game controller");'))
     changer(f"{Q}/Toolbar.qml",
         ("PlasmaExtras.PlasmoidHeading {\n", "TipEntete {\n    carte: true\n"), (re.compile(r"\n    (?:left|right)Padding: mirrored[^\n]*"), "", 2),
         ("PlasmaComponents3.Switch {", 'TipInterrupteur {\n            titre: "Bluetooth"\n            Layout.fillWidth: true'),

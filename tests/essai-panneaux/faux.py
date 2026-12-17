@@ -9,7 +9,7 @@ def faire(nom, f):
 def nm():
     m = dbus.Interface(b.get_object("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager"), "org.freedesktop.DBus.Mock")
     w = m.AddWiFiDevice("wifi0", "wlan0", 100); pts = []
-    for i, (s, f, sec) in enumerate((("Freebox-8A21", 92, 0x188), ("Maison_5G", 78, 0x188), ("Livebox-F3D0", 45, 0x188), ("Café des Arts", 34, 0), ("Wired connection 1", 20, 0x188))):
+    for i, (s, f, sec) in enumerate((("Freebox-8A21", 92, 0x100), ("Maison_5G", 78, 0x100), ("Livebox-F3D0", 45, 0x100), ("Café des Arts", 34, 0), ("Wired connection 1", 20, 0x100))):
         pts.append(m.AddAccessPoint(w, f"AP{i}", s, f"00:23:F8:7E:12:B{i}", 2, 5180, 54000, dbus.Byte(f), dbus.UInt32(sec)))
     c = m.AddWiFiConnection(w, "c0", "Freebox-8A21", "wpa-psk"); m.AddWiFiConnection(w, "c1", "Maison_5G", "wpa-psk")
     m.AddActiveConnection(dbus.Array([w], signature="o"), c, pts[0], "a0", 2)
