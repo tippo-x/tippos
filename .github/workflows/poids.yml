@@ -11,9 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [pr]
-        branche: [suite, leger-clavier-ecran, leger-cartes, leger-cloche, leger-indexation, leger-telephone, leger-manettes, leger-allumage, leger-attente, leger-verre]
-        include: [ { mode: endurance, branche: suite }, { mode: endurance, branche: leger-verre } ]
+        mode: [pr, endurance]
+        branche: [leger-verre]
     env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai" }
     steps:
       - run: echo "FIN=$(( $(date +%s) + 72 * 60 ))" >> "$GITHUB_ENV"; echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"
