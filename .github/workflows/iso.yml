@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Tester l'installateur (choix du disque, recette, comptes)
-        run: for t in moteur relais pin versions confort jeux aide monpc sauvegarde atelier raccourcis; do python3 -B iso/tests/test_$t.py || exit 1; done
+        run: for t in moteur relais pin versions confort jeux aide monpc sauvegarde atelier raccourcis demarrage; do python3 -B iso/tests/test_$t.py || exit 1; done
       - name: Fabriquer l'ISO
         run: mkdir -p sortie && sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/fonts:/polices:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie
       - name: Garder l'ISO de test

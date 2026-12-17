@@ -1,0 +1,23 @@
+#!/usr/bin/python3
+"""PC installés avant la 1.6 : enlève « console=tty2 » de leur ligne de démarrage, recopié par erreur depuis la clé d'installation.
+Il remplaçait le logo par du texte à chaque démarrage. Effet au prochain démarrage. Lancé par tippos-demarrage-logo.service, seulement si ce réglage est là.
+  demarrage-logo [dossier des entrées]
+Prudence : seules les entrées de TippOS (ostree=), seulement ce mot, et chaque fichier est remplacé d'un coup, jamais à moitié écrit."""
+import glob, os, sys
+D = sys.argv[1] if len(sys.argv) > 1 else "/boot/loader/entries"
+for p in sorted(glob.glob(f"{D}/*.conf")):
+    p = os.path.realpath(p)
+    try: t = open(p, encoding="utf-8").read()
+    except (OSError, ValueError): continue
+    L = t.split("\n"); n = 0
+    for i, l in enumerate(L):
+        mots = l.split(" ")
+        if mots[0] != "options" or not any(m.startswith("ostree=") for m in mots) or "console=tty2" not in mots: continue
+        if any(m.startswith("console=") and m != "console=tty2" for m in mots): continue          # console choisie par la personne : on n'y touche pas
+        L[i] = " ".join(m for m in mots if m != "console=tty2"); n += 1
+    if not n: continue
+    try:
+        with open(p + ".tippos", "w", encoding="utf-8") as f: f.write("\n".join(L)); f.flush(); os.fsync(f.fileno())
+        os.chmod(p + ".tippos", os.stat(p).st_mode & 0o777); os.replace(p + ".tippos", p)
+        d = os.open(os.path.dirname(p), os.O_RDONLY); os.fsync(d); os.close(d); print("logo de démarrage rétabli :", os.path.basename(p))
+    except OSError as e: print("laissé tel quel :", os.path.basename(p), e)

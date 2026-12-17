@@ -185,6 +185,8 @@ Section "InputClass"
 EndSection
 FIN
 echo '{c['disposition']}:{c.get('variante', '')}' > /etc/tippos/clavier
+# La clé d'installation démarre sur la console 2 pour cacher ses messages ; Anaconda recopiait ce réglage sur le PC : du texte au démarrage à la place du logo
+sed -i '/^options /s/ console=tty2//g' /boot/loader/entries/*.conf
 # Les mises à jour devront porter la signature TippOS
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry {image}
 # Pas de menu noir à chaque démarrage : Échap (ou Maj) au tout début le fait apparaître, pour revenir à la version d'avant.

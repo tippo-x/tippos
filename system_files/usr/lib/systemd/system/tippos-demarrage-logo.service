@@ -1,0 +1,11 @@
+[Unit]
+Description=TippOS : le logo au lieu du texte, aux prochains démarrages
+ConditionKernelCommandLine=console=tty2
+ConditionPathIsDirectory=/boot/loader/entries
+RequiresMountsFor=/boot
+After=graphical.target
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/tippos/demarrage-logo
+[Install]
+WantedBy=graphical.target
