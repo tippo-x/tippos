@@ -3,7 +3,7 @@
 2. Pose les raccourcis TippOS dans le compte. KDE ne lit pas ceux du système : il faut les écrire ici, avant KWin.
 Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé.
   preparer-session retour     avant de revenir à la version d'avant (appelé par « versions retour ») : défait ce qu'une version plus ancienne ne sait pas lire"""
-import json, os, re, shutil, sys, time, urllib.parse
+import json, os, re, shutil, subprocess, sys, time, urllib.parse
 VERSION = "5"
 E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); M = f"{E}/raccourcis"
 C = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "kglobalshortcutsrc")
@@ -148,3 +148,7 @@ if not fait:
     open(C + ".tmp", "w", encoding="utf-8", errors="surrogateescape").write("\n".join(g + "\n" + "".join(f"{k}={v}\n" for k, v in kv.items()) for g, kv in u.items())); os.replace(C + ".tmp", C)
     open(f"{E}/raccourcis-poses.ini", "w", encoding="utf-8").write("\n".join(g + "\n" + "".join(f"{k}={actif(v)}\n" for k, v in kv.items()) for g, kv in lire("/usr/share/tippos/raccourcis.ini").items()))
     open(M, "w").write(VERSION)
+
+# ---- 4. Applis GTK : même thème, même mode clair ou sombre que le bureau
+try: subprocess.run(["/usr/libexec/tippos/gtk"], timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+except (OSError, subprocess.SubprocessError): pass
