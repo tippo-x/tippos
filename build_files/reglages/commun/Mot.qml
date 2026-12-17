@@ -12,9 +12,9 @@ Text {
     renderType: Screen.devicePixelRatio % 1 === 0 ? Text.NativeRendering : Text.QtRendering
     font {
         family: Kirigami.Theme.defaultFont.family
-        pointSize: taille * .75 * echelle
+        pixelSize: Math.round(taille * echelle)      // Qt ne dessine que des tailles entières : l'écart se rattrape entre les lettres
         weight: 500
-        letterSpacing: -(taille >= 17 ? .022 : .006) * taille * echelle
+        letterSpacing: taille >= 17 ? -.022 * taille * echelle : (taille * echelle - Math.round(taille * echelle)) * .55
         hintingPreference: Font.PreferNoHinting      // sinon chaque lettre est arrondie au pixel et les mots s'étirent
     }
 }

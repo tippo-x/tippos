@@ -285,7 +285,7 @@ def poser(dossier, *cibles):                         # nos écrans remplacent ce
     for f in glob.glob(f"{ICI}/{dossier}/*.qml"):
         for c in cibles: shutil.copyfile(f, f"{c}/{os.path.basename(f)}")
 poser("commun", f"{S}/app/qml", f"{A}/ui"); poser("appli", f"{S}/app/qml"); poser("accueil", f"{A}/ui")
-changer(f"{S}/app/CMakeLists.txt", ("    qml/SubCategoryPage.qml\n", "    qml/SubCategoryPage.qml\n    qml/Chevron.qml\n    qml/Liste.qml\n    qml/Mot.qml\n    qml/TipposPage.qml\n"))
+changer(f"{S}/app/CMakeLists.txt", ("    qml/SubCategoryPage.qml\n", "    qml/SubCategoryPage.qml\n    qml/Glyphe.qml\n    qml/Liste.qml\n    qml/Mot.qml\n    qml/TipposPage.qml\n"))
 changer(f"{S}/CMakeLists.txt", ("    Runner\n", ""), ("add_subdirectory(runner)\n", ""), ("add_subdirectory(appiumtests)\n", ""),
  ("if(KF6DocTools_FOUND)", "if(FALSE)"), ("ki18n_install(po)", "if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/po)\n  ki18n_install(po)\nendif()"))
 

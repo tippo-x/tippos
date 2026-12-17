@@ -55,20 +55,18 @@ Kirigami.Page {
             border.width: searchField.activeFocus && (mainColumn.searchMode || searchField.focusReason === Qt.TabFocusReason || searchField.focusReason === Qt.MouseFocusReason) ? 1 : 0
             border.color: Qt.alpha(Kirigami.Theme.highlightColor, .8)
         }
-        Kirigami.Icon {
+        Glyphe {
             x: 11 * mainColumn.echelle
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.round(16 * mainColumn.echelle)
-            height: width
-            roundToIconSize: false
-            source: "search-symbolic"
+            taille: 16 * mainColumn.echelle
+            trace: "M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15.2 15.2l4.8 4.8"
             opacity: .6
         }
         Mot { id: modele; taille: 14; visible: false }
         Mot {
             id: invite
             taille: 14
-            x: searchField.leftPadding
+            x: searchField.leftPadding + 1
             width: searchField.width - x - searchField.rightPadding
             height: searchField.height
             verticalAlignment: Text.AlignVCenter
@@ -85,7 +83,15 @@ Kirigami.Page {
             focusPolicy: Qt.NoFocus
             Accessible.name: mainColumn.t("Clear", "Effacer", "消去")
             onClicked: { searchField.clear(); searchField.forceActiveFocus() }
-            contentItem: Kirigami.Icon { source: "window-close-symbolic"; opacity: effacer.hovered ? .9 : .55; scale: .6 }
+            contentItem: Item {
+                Glyphe {
+                    anchors.centerIn: parent
+                    taille: 14 * mainColumn.echelle
+                    trace: "M6 6l12 12M18 6L6 18"
+                    trait: 2.4
+                    opacity: effacer.hovered ? .9 : .55
+                }
+            }
         }
     }
 

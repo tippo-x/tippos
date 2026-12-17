@@ -107,7 +107,7 @@ T.ItemDelegate {
                 return action && action.visible ? (action.checkable ? interrupteur : bouton) : null;
             }
         }
-        Chevron {
+        Glyphe {
             taille: 16 * delegate.echelle
             opacity: .45
             visible: delegate.showArrow && !(delegate.auxiliaryAction?.visible ?? false)

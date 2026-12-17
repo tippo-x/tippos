@@ -51,6 +51,6 @@ T.AbstractButton {
             implicitHeight: ligne.droite?.height ?? 0
             children: ligne.droite ? [ligne.droite] : []
         }
-        Chevron { visible: ligne.chevron; taille: 20 * ligne.echelle }
+        Glyphe { visible: ligne.chevron; taille: 20 * ligne.echelle }
     }
 }

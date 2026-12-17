@@ -45,7 +45,7 @@ Kirigami.Page {
         }
         contentItem: RowLayout {
             spacing: 9 * subCategoryColumn.echelle
-            Chevron {
+            Glyphe {
                 Layout.leftMargin: 21 * subCategoryColumn.echelle
                 taille: 18 * subCategoryColumn.echelle
                 retour: true
