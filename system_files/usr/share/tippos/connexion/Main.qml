@@ -56,7 +56,7 @@ Item {
         target: PlasmaLogin.Authenticator
         function onInformationMessage(message) { notificationResetTimer.stop(); root.notificationMessage = message; }
         function onLoginFailed() {
-            root.notificationMessage = i18nd("plasma_login", "Login Failed");
+            root.notificationMessage = Commun.t("That is not it. Try again.", "Ce n'est pas ça. Réessaie.", "違うようです。もう一度入力してください。", i18nd("plasma_login", "Login Failed"));
             notificationResetTimer.restart();
             root.enCours = false;
             refus.restart();
