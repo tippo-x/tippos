@@ -461,7 +461,7 @@ def ecouter():
     return {"niveau": None}
 
 OUVRIR = {"son": ["kcmshell6", "kcm_pulseaudio"], "wifi": ["kcmshell6", "kcm_networkmanagement"], "bluetooth": ["kcmshell6", "kcm_bluetooth"], "ecran": ["kcmshell6", "kcm_kscreen"],
-          "versions": ["tippos-versions"], "fichiers": ["xdg-open", os.path.expanduser("~")]}
+          "versions": ["tippos-versions"], "sauvegarde": ["tippos-sauvegarde"], "fichiers": ["xdg-open", os.path.expanduser("~")]}
 CORRIGER = {"wifi": ["nmcli", "radio", "wifi", "on"], "bluetooth": ["bluetoothctl", "power", "on"], "son": ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"], "micro": ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "0"]}
 def ouvrir(cible):
     cmd = OUVRIR.get(cible)

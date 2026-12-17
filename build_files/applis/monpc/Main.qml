@@ -211,6 +211,7 @@ ApplicationWindow {
         if (a === "son") return t("Sound settings", "Réglages du son", "サウンド設定");
         if (a === "essayer:webcam") return t("Try it", "Essayer", "試す");
         if (a === "versions") return t("Open Versions", "Ouvrir Versions", "バージョンを開く");
+        if (a === "sauvegarde") return t("Open Backup", "Ouvrir Sauvegarde", "バックアップを開く");
         return t("Open my files", "Ouvrir mes fichiers", "ファイルを開く");
     }
     function agir(c) {
@@ -221,6 +222,7 @@ ApplicationWindow {
         else if (a === "ouvrir:wifi") Systeme.detacher([outil, "ouvrir", "wifi"]);
         else if (a === "son") Systeme.detacher([outil, "ouvrir", "son"]);
         else if (a === "versions") Systeme.detacher([outil, "ouvrir", "versions"]);
+        else if (a === "sauvegarde") Systeme.detacher([outil, "ouvrir", "sauvegarde"]);
         else Systeme.detacher([outil, "ouvrir", "fichiers"]);
     }
 

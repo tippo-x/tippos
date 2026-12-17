@@ -88,7 +88,7 @@ ApplicationWindow {
 
     Defilement {
         anchors.fill: parent; pal: f.pal
-        EnTete { width: parent.width; pal: f.pal; icone: "tippos"; titre: f.title
+        EnTete { width: parent.width; pal: f.pal; icone: "tippos-versions"; titre: f.title
             phrase: f.t("TippOS updates itself. You can always go back.", "TippOS se met à jour tout seul. Tu peux toujours revenir en arrière.", "自動で更新されます。いつでも前に戻せます。") }
 
         Intertitre { pal: f.pal; text: f.prochaine && !f.occupe ? f.t("At the next restart", "Au prochain redémarrage", "次回の再起動時") : f.t("Update", "Mise à jour", "アップデート") }
