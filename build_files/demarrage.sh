@@ -45,6 +45,25 @@ systemctl disable tippos-apres-bureau.timer 2>/dev/null; rm -f "$D/tippos-apres-
 sed -E '/^After=/s/ ?(network\.target|remote-fs\.target|nss-user-lookup\.target)//g; /^After=$/d' $S/systemd-user-sessions.service > /tmp/u && install -m644 /tmp/u "$D/systemd-user-sessions.service"
 sed -E '/^After=/s/ ?(vmtoolsd\.service|kmsconvt@tty1\.service)//g; s/udevadm settle --timeout=10/udevadm settle --timeout=3/' $S/plasmalogin.service > /tmp/u && install -m644 /tmp/u "$D/plasmalogin.service"
 for f in $S/plasmalogin.service.d/*.conf; do [ -e "$f" ] && grep -q '^After=.*vmtoolsd' "$f" && { mkdir -p "$D/plasmalogin.service.d"; sed '/^After=/d' "$f" > "$D/plasmalogin.service.d/$(basename "$f")"; }; done
+# Le logo reste affiché jusqu'à ce que le bureau dessine sa première image : Plymouth lâche l'écran sans l'effacer, puis s'arrête une fois KWin en place.
+#    Avant : 5 s de noir entre les deux logos (VM). Sans écran de connexion (mode texte), il s'arrête tout de suite, comme d'habitude.
+mkdir -p "$D/plymouth-quit.service.d"; cat > "$D/plymouth-quit.service.d/10-tippos.conf" <<'U'
+[Service]
+ExecStart=
+ExecStart=-/bin/sh -c 'if systemctl list-jobs --no-legend plasmalogin.service | grep -q .; then exec plymouth deactivate; else exec plymouth quit; fi'
+U
+cat > "$D/tippos-logo-fin.service" <<'U'
+[Unit]
+Description=TippOS : arrête l'écran de démarrage une fois le bureau à l'écran
+After=plymouth-quit.service
+ConditionPathExists=/usr/bin/plymouth
+[Service]
+Type=exec
+ExecStart=/bin/sh -c 'i=0; while [ $i -lt 60 ] && ! ls /run/user/*/wayland-[0-9] >/dev/null 2>&1; do sleep .5; i=$((i+1)); done; sleep 4; plymouth quit --retain-splash || true'
+[Install]
+WantedBy=plasmalogin.service
+U
+systemctl enable tippos-logo-fin.service
 # 4. À l'ouverture de session : programmes que personne ne voit ni n'utilise sur TippOS (menus globaux GTK, notifications « push » d'applis absentes,
 #    relais d'icônes de Cinnamon, boutons remappés). KDE Connect (téléphone) sert, mais peut attendre que le bureau soit là.
 systemctl --global mask plasma-gmenudbusmenuproxy.service unity-gtk-module.service kunifiedpush-distributor.service uresourced.service
