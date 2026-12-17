@@ -12,19 +12,15 @@ dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_CURRENT_D
 kbuildsycoca6 >/dev/null 2>&1; kded6 >/dev/null 2>&1 & plasmashell >/dev/null 2>&1 & sleep 18
 photo() { timeout 25 spectacle -b -n ${2:--a} -o "$C/$M-$1.png" >/dev/null 2>&1; [ -s "$C/$M-$1.png" ] || echo "!! pas de capture $1"; }
 page() { systemsettings $1 & sleep ${2:-4}; }
-[ $M = sombre ] && { timeout 8 /usr/lib64/qt6/bin/qml /src/tests/essai-reglages/largeurs.qml 2>&1 | grep LARG > $C/largeurs.txt; }
 systemsettings & sleep 9; photo accueil; photo accueil-ecran -f
 L=$(python3 -c "print(int(1920/$ECHELLE))"); H=$(python3 -c "print(int(1080/$ECHELLE))"); X0=$(( (L-1000)/2 )); Y0=$(( (H-700)/2 ))
-[ $M != japonais ] && { souris $((X0+720)) $((Y0+170)); sleep 1; photo accueil-survol; }
-souris $((X0+120)) $((Y0+400)) bas; sleep .3; photo lateral-mouvement; souris $((X0+120)) $((Y0+400)) bas; sleep 2; photo lateral-bas
-page kcm_kscreen 5; photo ecran
-page kcm_mouse; photo souris
-page kcm_networkmanagement 5; photo reseau
-page kcm_colors; photo couleurs
-page kcm_proxy; photo avance
-page kcm_landingpage 3
-souris $((X0+120)) $((Y0+75)) clic; sleep 1; souris $((X0+121)) $((Y0+76)) clavier "proxy"; sleep 2; photo recherche
-souris $((X0+120)) $((Y0+75)) clavier "******"; souris $((X0+121)) $((Y0+76)) clavier "clavier"; sleep 2; photo recherche-groupe
-if [ $M = sombre ]; then souris $((X0+120)) $((Y0+75)) clavier "*******"
-  for p in kcm_notifications kcm_screenlocker kcm_about-distro kcm_keys kcm_kwintabbox kcm_kwin_virtualdesktops; do page $p 4; photo page-$p; done
-  for p in $(sed -n 's/^\(kcm_[^|]*\)|.*/\1/p' /src/build_files/reglages.py); do echo "PAGE $p"; page $p 1.2; pgrep -x systemsettings >/dev/null || echo "!! fermé après $p"; done; fi
+if [ $M = sombre ]; then
+  souris 1393 544 clic; sleep 1.5; photo clic -f; grep -i singleclick ~/.config/kdeglobals; souris 1393 544 clic; sleep 1
+  souris 1300 608 clic; sleep 1.5; photo menu-vitesse -f; souris 600 950 clic; sleep 1
+  souris 838 367; sleep .5; souris 838 367 droit; sleep 2.5; photo choix-theme -f; souris 1100 660 clic; sleep 1
+  souris 580 600 bas; souris 580 600 bas; sleep .5; souris 530 842 clic; sleep 1.5; photo options -f; souris 1100 660 clic; sleep 1
+  souris 1100 719 clic; sleep 5; photo fond -f
+  page kcm_landingpage 3; souris 838 367 clic; sleep 7; photo theme-clair -f; grep -i lookandfeel ~/.config/kdeglobals
+else
+  page kcm_notifications 4; photo notifs; page kcm_wallpaper 5; photo fond
+fi
