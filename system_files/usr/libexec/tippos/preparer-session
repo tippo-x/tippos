@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 """1. Compte venu d'un autre système KDE (Bazzite, Kinoite…) : range son ancien bureau et laisse TippOS poser le sien.
 2. Pose les raccourcis TippOS dans le compte. KDE ne lit pas ceux du système : il faut les écrire ici, avant KWin.
-Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé."""
-import json, os, re, shutil, time, urllib.parse
+Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé.
+  preparer-session retour     avant de revenir à la version d'avant (appelé par « versions retour ») : défait ce qu'une version plus ancienne ne sait pas lire"""
+import json, os, re, shutil, sys, time, urllib.parse
 VERSION = "5"
 E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); M = f"{E}/raccourcis"
 C = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "kglobalshortcutsrc")
@@ -15,6 +16,21 @@ def lire(p):
         if l.startswith("["): g = l; d.setdefault(g, {})
         elif "=" in l and not l.startswith("#"): k, v = l.split("=", 1); d.setdefault(g, {})[k] = v
     return d
+
+# ---- Retour à la version d'avant. La 1.5 ne connaît ni l'horloge TippOS (une icône d'erreur prenait sa place, plus d'heure à l'écran) ni la nouvelle police.
+# Sans leurs témoins, la 1.6 refait tout cela si on y revient.
+def retour():
+    conf = os.path.dirname(C); j = f"{E}/confort.json"
+    def remplacer(p, a, b):
+        try: t = open(p, encoding="utf-8").read()
+        except (OSError, ValueError): return
+        n = re.sub(a, b, t)
+        if n != t: open(p + ".tmp", "w", encoding="utf-8").write(n); shutil.copymode(p, p + ".tmp"); os.replace(p + ".tmp", p)
+    remplacer(f"{conf}/plasma-org.kde.plasma.desktop-appletsrc", r"(?m)^plugin=org\.tippos\.horloge$", "plugin=org.kde.plasma.digitalclock")
+    if os.path.exists(j): remplacer(f"{conf}/kdeglobals", r"(?m)^((?:font|menuFont|toolBarFont|smallestReadableFont|activeFont)=)Google Sans Flex,", r"\1Inter,"); remplacer(j, '"Google Sans Flex,', '"Inter,')
+    for n in ("horloge", "police"):
+        if os.path.exists(f"{E}/{n}"): os.remove(f"{E}/{n}")
+if sys.argv[1:] == ["retour"]: retour(); sys.exit()
 
 # ---- 1. Migration, une seule fois. Rien n'est effacé : tout va dans ~/.config/avant-tippos-<date>.
 def migrer():

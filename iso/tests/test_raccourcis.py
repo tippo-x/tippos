@@ -39,4 +39,9 @@ g, h = compte(B, "", G, K)[2:]; assert "font=Google Sans Flex,12.5,-1,5,500,0" i
 assert json.load(open(f"{h}/.local/state/tippos/confort.json"))["bases"]["font"].startswith("Google Sans Flex,10,-1,5,500,")
 assert compte(B, "", G)[2] == G                                                          # Inter choisie par la personne, sans Confort : intouchée
 a, _, _, h = compte(B.encode() + b"nom=caf\xe9\n"); assert "Edit Tiles=Meta+T" in open(f"{h}/.config/kglobalshortcutsrc", encoding="utf-8").read()          # fichier abîmé : les raccourcis sont posés quand même
+# Retour à la 1.5, puis de nouveau la 1.6
+def relancer(h, *a): subprocess.run([sys.executable, script, *a], check=True, env={**os.environ, "HOME": h, "XDG_CONFIG_HOME": f"{h}/.config", "XDG_STATE_HOME": f"{h}/.local/state", "XDG_DATA_HOME": f"{h}/.local/share"}); return [open(f"{h}/.config/{n}").read() for n in ("plasma-org.kde.plasma.desktop-appletsrc", "kdeglobals")]
+apres, globaux, _, h = (lambda r: (r[0], r[2], 0, r[3]))(compte(B, "", G, K))
+a, g = relancer(h, "retour"); assert "plugin=org.kde.plasma.digitalclock" in a and "tippos.horloge" not in a and "font=Inter,12.5" in g and "Google" not in g, (a, g)
+assert relancer(h) == [apres, globaux]
 print("Raccourcis et passage à la 1.6 : tout est bon")
