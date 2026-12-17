@@ -29,13 +29,8 @@ printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > /etc/plasmalo
 # Bluetooth est rangé sous la flèche de la zone d'icônes : un raccourci posé pour la visite ouvre son panneau. Plasma le relit à son démarrage.
 RACCOURCI = r"""import os, re
 p = os.path.expanduser("~/.config/plasma-org.kde.plasma.desktop-appletsrc"); t = open(p).read()
-for g in re.findall(r"(?m)^(\[Containments\]\[\d+\]\[Applets\]\[\d+\])\n(?:(?!\[).*\n)*?plugin=org\.kde\.plasma\.bluetooth$", t): t += f"\n{g}[Shortcuts]\nglobal=Meta+Shift+F7\n"; print("raccourci Bluetooth :", g)
+for g in re.findall(r"(?m)^(\[Containments\]\[\d+\](?:\[Applets\]\[\d+\])+)\n(?:(?!\[).*\n)*?plugin=org\.kde\.plasma\.bluetooth$", t): t += f"\n{g}[Shortcuts]\nglobal=Meta+Shift+F7\n"; print("raccourci Bluetooth :", g)
 open(p, "w").write(t)"""
-
-RACCOURCI_JS = """var vu = [];
-for (var i = 1; i < 600; i++) { try { var c = desktopById(i) || panelById(i); if (!c) continue; vu.push(i + ":" + c.type);
-    c.widgets().forEach(function (w) { if (w.type == "org.kde.plasma.bluetooth") { w.globalShortcut = "Meta+Shift+F7"; vu.push("bluetooth " + w.id); } }); } catch (e) { vu.push(i + " " + e); } }
-print(vu.join(", ").slice(0, 1500));"""
 
 def poser(chemin, texte): vm.sh(f"echo {base64.b64encode(texte.encode()).decode()} | base64 -d > {chemin}; chmod 755 {chemin}")
 def dans_session(c, delai=30): return vm.sh(f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus WAYLAND_DISPLAY=wayland-0 {c}", delai)
@@ -121,7 +116,7 @@ class Regard:
         def ouvrir():
             x = s.icones()
             if len(x) <= rang: raise Echec(f"icône absente de la barre ({len(x)} trouvées : {x})")
-            vm.clic(x[rang], 17)
+            vm.clic(x[rang], 17); vm.souris(*REPOS)          # sinon l'infobulle de l'icône cache le haut du panneau
         s.voir(nom, titre, ouvrir, fenetre=(180, 60), delai=12)
     def menu(s): s.voir("menu", "Menu", lambda: vm.touche("meta_l"), fenetre=(300, 300))
     def reglages(s): s.appli("reglages", "Réglages", "systemsettings", "systemsettings")
@@ -140,7 +135,7 @@ def alt_tab(): appuyer("alt", True); vm.touche("tab")
 def lacher(): vm.touche("esc"); appuyer("alt", False)
 
 def visite(serie, dossier):          # les touches sont données par leur place sur un clavier américain : le compte est en AZERTY, Win+A est donc « q »
-    s = Regard(serie, dossier); s.bureau(); s.menu()
+    dans_session("wpctl set-volume @DEFAULT_AUDIO_SINK@ 40%"); s = Regard(serie, dossier); s.bureau(); s.menu()
     s.voir("controle", "Centre de contrôle", lambda: vm.touche("meta_l", "q"), fenetre=(250, 250))
     s.voir("calendrier", "Calendrier", lambda: vm.clic(LARGEUR - 45, 17), fenetre=(250, 250))
     def bluetooth():
@@ -199,8 +194,7 @@ def tout():
     try: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), min(420, max(1, o.fin - time.time() - 600)), "applis de base", 3)
     except Echec as e: constats.append(f"{e} : le menu et le Dock peuvent être incomplets")
     print(f"   applis de base prêtes après {time.monotonic() - debut:.0f} s", flush=True)
-    poser("/var/tmp/regard/raccourci.py", RACCOURCI); dans_session("systemctl --user stop plasma-plasmashell"); print("   fichier :", dans_session("HOME=/home/essai python3 /var/tmp/regard/raccourci.py"), vm.sh("grep -nE '^\\[Cont|^plugin=|^Systray' /home/essai/.config/plasma-org.kde.plasma.desktop-appletsrc | cut -c1-90 | tail -n 90"), flush=True); dans_session("systemctl --user start plasma-plasmashell"); bureau_pret("fr_FR"); calme(30)
-    poser("/var/tmp/regard/raccourci.js", RACCOURCI_JS); poser("/var/tmp/regard/raccourci.sh", "qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \"$(cat /var/tmp/regard/raccourci.js)\""); print("   script :", dans_session("bash /var/tmp/regard/raccourci.sh"), flush=True)
+    poser("/var/tmp/regard/raccourci.py", RACCOURCI); dans_session("systemctl --user stop plasma-plasmashell"); print("  ", dans_session("HOME=/home/essai python3 /var/tmp/regard/raccourci.py"), flush=True); dans_session("systemctl --user start plasma-plasmashell"); bureau_pret("fr_FR"); calme(30)
     print("   batterie :", vm.sh("ls /sys/class/power_supply | tr '\\n' ' '"), "; Bluetooth :", vm.sh("bluetoothctl list; bluetoothctl devices"), flush=True)
     serie("Français, sombre", lambda t: (apparence("sombre"), visite(t, "sombre"))); serie("Français, clair", lambda t: (apparence("clair"), visite(t, "clair"))); serie("Japonais, sombre", japonais)
 def serie(titre, faire):
