@@ -19,7 +19,7 @@ plasmashell & sleep 22
 photo() { timeout 25 spectacle -b -n -f ${2:-} -o "$C/$M-$1.png" >/dev/null 2>&1; [ -s "$C/$M-$1.png" ] || echo "!! pas de capture $1"; }
 presse() { gdbus call --session -d org.kde.klipper -o /klipper -m org.kde.klipper.klipper.setClipboardContents "$1" >/dev/null; sleep .4; }
 presse "sudo rpm-ostree status"; presse "明日の打ち合わせは午後六時十五分からです。"; presse "Rendez-vous jeudi à 14 h devant la gare, quai numéro 3. Pense à prendre les billets et le chargeur."; presse "https://tippo-x.github.io/tippos"
-souris 900 500; photo bureau
+souris 900 500; photo bureau; souris 900 400 droit; sleep 2; photo preuve-clic; souris 300 800 clic; sleep 1
 XZ=${ZONE:-"1607 1640 1674 1705"}; GRILLE="1705,1529,138 1705,1613,138 1705,1697,138 1705,1781,138 1705,1529,236"
 (pacat --client-name="Lecteur de musique" /dev/zero >/dev/null 2>&1 &)
 for x in $XZ; do souris $x 16 clic; sleep 2.5; souris $x 300; sleep .7; photo zone-$x; souris 600 600 clic; sleep 1; done
