@@ -189,10 +189,10 @@ import org.kde.kirigami as Kirigami
 T.ToolBar {
     id: e
     property bool carte: false
-    padding: carte ? 6 : 0
+    padding: carte ? 6 : 0; leftPadding: 0; rightPadding: 0          // mêmes marges à gauche que les rangées sous la carte
     implicitWidth: contentWidth + leftPadding + rightPadding
     implicitHeight: contentHeight > 0 ? contentHeight + topPadding + bottomPadding : 0
-    background: Rectangle { visible: e.carte; radius: 18; color: Qt.alpha(Kirigami.Theme.textColor, .06) }
+    background: TipCarte { visible: e.carte }
 }
 '''
 P["TipInterrupteur"] = '''import QtQuick

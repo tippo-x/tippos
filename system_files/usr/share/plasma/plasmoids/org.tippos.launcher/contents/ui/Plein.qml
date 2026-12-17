@@ -182,7 +182,7 @@ FocusScope {
             plein: false
             hauteur: 48
             implicitWidth: identite.implicitWidth + 24
-            anchors { left: parent.left; bottom: parent.bottom }
+            anchors { left: parent.left; leftMargin: -6; bottom: parent.bottom }
             Accessible.name: page.tr("compte")
             onClicked: { page.racine.systeme.lancer("systemsettings kcm_users"); page.fermer(); }
             contentItem: Row {
