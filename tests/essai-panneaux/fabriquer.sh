@@ -14,7 +14,7 @@ for c in panneaux dock; do [ -d /out/$c ] && cp -a /out/$c/. /; done
 cp -a system_files/usr/share/. /usr/share/; cp -a system_files/etc/. /etc/
 printf '\n[TabBox]\nLayoutName=org.tippos.alttab\n' >> /etc/xdg/kwinrc
 cd /tmp; X=$(find /usr/share/plasma-wayland-protocols -name fake-input.xml | head -1); wayland-scanner client-header "$X" fi.h; wayland-scanner private-code "$X" fi.c
-gcc -I/tmp -o /usr/local/bin/souris /src/tests/essai-panneaux/souris.c fi.c -lwayland-client || echo "!! souris"
+gcc -I/tmp -o /usr/bin/souris /src/tests/essai-panneaux/souris.c fi.c -lwayland-client || echo "!! souris"
 useradd -m essai 2>/dev/null; chmod -R a+rw /dev/dri /dev/rfkill 2>/dev/null; chmod 777 $C; U=$(id -u essai)
 mkdir -p /run/dbus /run/user/$U; chown essai /run/user/$U; chmod 700 /run/user/$U
 # Tout le monde peut posséder et appeler n'importe quel service : bus privé du conteneur
