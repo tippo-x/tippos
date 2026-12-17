@@ -56,7 +56,7 @@ retoucher("bz-window.ui",
     (prop("icon-name", "open-menu-symbolic"), prop("icon-name", "view-more-horizontal-symbolic")),
     (prop("default-width", 1220), prop("default-width", 1180)), (prop("default-height", 900), prop("default-height", 800)),
     ('<setter object="toolbar_view" property="reveal-bottom-bars">true</setter>', '<setter object="toolbar_view" property="reveal-bottom-bars">true</setter><setter object="tippos_lateral" property="visible">false</setter>'),
-    # Tout premier lancement : environ 9 Mo de catalogue à télécharger puis à ranger, une à deux minutes. Les fois suivantes, il est relu du disque (~/.cache/bazaar).
+    # Tout premier lancement : le catalogue est téléchargé puis rangé, une à deux minutes. Les fois suivantes, il est relu du disque (~/.cache/bazaar).
     # L'explication n'arrive qu'après quatre secondes : on ne la voit donc jamais passer lors d'un lancement ordinaire.
     (ATTENTE, ATTENTE.replace(prop("margin-bottom", 24), prop("margin-bottom", 6)) + '</child><child><object class="GtkLabel"><property name="label" translatable="yes">' + PREMIERE + '</property>'
         + prop("wrap", "true") + prop("max-width-chars", 46) + prop("justify", 2) + prop("halign", 3) + '<style><class name="tippos-attente"/></style></object></child><child><object class="GtkLabel">' + prop("margin-top", 12) + prop("margin-bottom", 24) + prop("ellipsize", 3)

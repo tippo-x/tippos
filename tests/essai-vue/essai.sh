@@ -24,7 +24,7 @@ runuser -u essai -- env HOME=/home/essai XDG_RUNTIME_DIR=/run/user/$U dbus-run-s
   export GDK_BACKEND=wayland XDG_DATA_DIRS=/home/essai/.local/share/flatpak/exports/share:/usr/local/share:/usr/share
   a=$(o); d=$SECONDS; ( kwin_wayland --virtual --no-lockscreen --socket wayland-8 >/dev/null 2>&1 & ); sleep 4; export WAYLAND_DISPLAY=wayland-8
   bazaar-daemon --no-window > /tmp/baz.log 2>&1 & p=$!; pic=0
-  for i in $(seq 1 100); do sleep 3; r=$(awk "/VmRSS/{print int(\$2/1024)}" /proc/$p/status 2>/dev/null || echo 0); [ "${r:-0}" -gt $pic ] && pic=$r
+  for i in $(seq 1 60); do sleep 3; r=$(awk "/VmRSS/{print int(\$2/1024)}" /proc/$p/status 2>/dev/null || echo 0); [ "${r:-0}" -gt $pic ] && pic=$r
     n=$(find ~/.cache/bazaar -type f 2>/dev/null | wc -l); u=$(awk "{print int((\$14+\$15)/100)}" /proc/$p/stat 2>/dev/null); echo "$((SECONDS-d)) s : $(( ($(o)-a)/1000000 )) Mo recus, cpu ${u:-?} s, memoire ${r:-?} Mo, $n fichiers, $(du -sm ~/.cache/bazaar 2>/dev/null | cut -f1) Mo"
     [ "$n" -gt 1000 ] && [ "$n" = "${avant:-0}" ] && [ "$(( u - ${uavant:-0} ))" -le 0 ] && break; avant=$n; uavant=$u; done
   du -sm ~/.local/share/flatpak/appstream; tail -5 /tmp/baz.log; kill $p' > $C/mesure.txt 2>&1
