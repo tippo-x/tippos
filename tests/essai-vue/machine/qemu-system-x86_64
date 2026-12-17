@@ -1,2 +1,2 @@
 #!/usr/bin/bash
-exec /usr/bin/qemu-system-x86_64 "$@" -device pcie-root-port,id=port2,chassis=9,slot=9
+exec /usr/bin/qemu-system-x86_64 "$@" ${ECRAN2:+-device virtio-gpu-pci,id=ecran2,xres=1920,yres=1080}

@@ -244,6 +244,7 @@ Item {
                               : i18nd("kwin", "Virtual Desktop limit reached")
                 Accessible.name: text
                 activeFocusOnTab: true
+                focusPolicy: Qt.TabFocus            // un clic ne laisse pas le cercle d'accent dessus
 
                 contentItem: Item {
                     Rectangle {
