@@ -11,5 +11,5 @@ Text {
     font.features: colonnes ? ({ "tnum": 1 }) : ({})
     font.hintingPreference: Font.PreferNoHinting  // espacement fidèle au dessin de la police
     textFormat: Text.PlainText
-    renderType: Screen.devicePixelRatio % 1 === 0 ? Text.NativeRendering : Text.QtRendering
+    renderType: Screen.devicePixelRatio % 1 === 0 && Kirigami.Theme.defaultFont.pointSize <= 10 ? Text.NativeRendering : Text.QtRendering
 }

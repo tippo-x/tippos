@@ -1,10 +1,24 @@
 [Desktop Entry]
+DarkThemeProfile=TippOS.profile
 DefaultProfile=TippOS.profile
-
-[MainWindow]
-MenuBar=Disabled
-ToolBarsMovable=Disabled
+LightThemeProfile=TippOSClair.profile
+SyncProfileWithSystemTheme=true
 
 [FileLocation]
 scrollbackUseCacheLocation=true
 scrollbackUseSystemLocation=false
+
+[KonsoleWindow]
+AllowMenuAccelerators=false
+RememberWindowSize=false
+
+[MainWindow]
+MenuBar=Disabled
+StatusBar=Disabled
+ToolBarsMovable=Disabled
+
+[TabBar]
+NewTabButton=false
+SearchTabsButton=HideSearchTabsButton
+TabBarPosition=Top
+TabBarVisibility=ShowTabBarWhenNeeded

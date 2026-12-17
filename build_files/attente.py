@@ -11,7 +11,7 @@ def changer(f, *paires):
         s = s.replace(a, b)
     open(f"{S}/{f}", "w", encoding="utf-8").write(s)
 
-changer("splashwindow.cpp", ("QTimer::singleShot(30000, this, &QWindow::close);", "QTimer::singleShot(170000, this, &QWindow::close);"))
+changer("splashwindow.cpp", ("QTimer::singleShot(30000, this, &QWindow::close);", "QTimer::singleShot(75000, this, &QWindow::close);"))
 changer("splashapp.h", ("    void setStage(int stage);\n", "    void setStage(int stage);\n    void tipposAttendre();\n"))
 changer("splashapp.cpp",
  ('#include "splashwindow.h"\n', '#include "splashwindow.h"\n#include <QDBusConnectionInterface>\n#include <QElapsedTimer>\n#include <QFile>\n#include <QTimer>\n'),
@@ -28,7 +28,7 @@ changer("splashapp.cpp",
     }
 """),
  ("void SplashApp::adoptScreen(QScreen *screen)\n", """// TippOS : le fond d'écran est prêt ; la barre, le Dock et leurs icônes se préparent encore. On attend que Plasma se calme
-// (presque plus de calcul, plus aucune lecture sur le disque, pendant 1,2 s : la carte graphique prépare parfois l'affichage sans que le processeur travaille), 25 s au plus, puis fondu de 0,35 s (Splash.qml, étape 6).
+// (presque plus de calcul, plus aucune lecture sur le disque, pendant 1,2 s : la carte graphique prépare parfois l'affichage sans que le processeur travaille), 9 s au plus si le disque ne sert plus, 25 s sinon, puis fondu de 0,35 s (Splash.qml, étape 6).
 void SplashApp::tipposAttendre()
 {
     const uint pid = QDBusConnection::sessionBus().interface()->servicePid(QStringLiteral("org.kde.plasmashell")).value();
@@ -56,13 +56,15 @@ void SplashApp::tipposAttendre()
     qint64 c0 = 0, d0 = 0;
     lire(c0, d0);
     const int voulu = qEnvironmentVariableIntValue("TIPPOS_CALME") > 0 ? qEnvironmentVariableIntValue("TIPPOS_CALME") : 8; // x 0,15 s ; réglable pour les essais
-    connect(t, &QTimer::timeout, this, [=, this, calme = 0]() mutable {
+    connect(t, &QTimer::timeout, this, [=, this, calme = 0, muet = 0]() mutable {
         qint64 c = 0, d = 0;
         lire(c, d);
         calme = (c - c0 <= 3 && d == d0) ? calme + 1 : 0;
+        muet = d == d0 ? muet + 1 : 0;
         c0 = c;
         d0 = d;
-        if (calme < voulu && depuis.elapsed() < 25000) {
+        // Sans carte graphique, le processeur dessine tout et Plasma ne se calme jamais : disque muet, 9 s suffisent (mesuré : 25 s perdues à chaque ouverture)
+        if (calme < voulu && depuis.elapsed() < (muet >= voulu ? 9000 : 25000)) {
             return;
         }
         t->stop();

@@ -1,0 +1,18 @@
+[Toolbar style]
+ToolButtonStyle=IconOnly
+ToolButtonStyleOtherToolbars=IconOnly
+
+[General]
+Show Menu Bar=false
+Show Status Bar=false
+Show welcome view for new window=false
+Restore Window Configuration=false
+
+[MainWindow]
+MenuBar=Disabled
+StatusBar=Disabled
+
+[KTextEditor View]
+Line Numbers=false
+Folding Bar=false
+Scroll Bar MiniMap=false

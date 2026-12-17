@@ -11,7 +11,7 @@
     "Id": "tippos-clair",
     "License": "GPL-3.0",
     "Name": "TippOS clair",
-    "Version": "1.1",
+    "Version": "1.6",
     "Website": "https://github.com/tippo-x/tippos"
   },
   "X-Plasma-API": "5.0"

@@ -1,29 +1,21 @@
 import QtQuick
-import QtQuick.Layouts
 
-// Une ligne de la liste des raccourcis : survol ou clic = les touches s'allument sur le clavier dessiné
-Rectangle {
+// Un raccourci : survol, clavier ou clic = ses touches s'allument sur le clavier dessiné. Les touches commencent toutes à la même colonne.
+Ligne {
     id: l
     property var app
     property var d
     readonly property bool actif: app.survol === d.id || app.choix === d.id
-    implicitHeight: 46; radius: 12
-    color: actif ? Qt.alpha(app.pal.accent, .16) : (zone.containsMouse ? Qt.alpha(app.pal.texte, .07) : "transparent")
-    border { width: actif ? 1 : 0; color: Qt.alpha(app.pal.accent, .55) }
-    Behavior on color { ColorAnimation { duration: 110 } }
-    RowLayout {
-        anchors { fill: parent; leftMargin: 14; rightMargin: 12 }
-        spacing: 12
-        Text { Layout.fillWidth: true; text: l.app.tr(l.d.titre); color: l.app.pal.texte; font.pixelSize: 14; elide: Text.ElideRight }
-        Touches { app: l.app; combo: l.d.touches; allume: l.actif }
-        Text { visible: l.d.aussi.length > 0; text: l.app.t("or", "ou", "または"); color: Qt.alpha(l.app.pal.texte, .55); font.pixelSize: 12 }
-        Touches { visible: l.d.aussi.length > 0; app: l.app; combo: l.d.aussi.length > 0 ? l.d.aussi[0] : ""; allume: false }
-    }
-    MouseArea {
-        id: zone
-        anchors.fill: parent; hoverEnabled: true
-        onEntered: l.app.survol = l.d.id
-        onExited: if (l.app.survol === l.d.id) l.app.survol = ""
-        onClicked: l.app.choix = l.app.choix === l.d.id ? "" : l.d.id
-    }
+    pal: app.pal
+    implicitHeight: detail !== "" ? 62 : 50
+    titre: app.tr(d.titre)
+    detail: d.aussi.length > 0 ? app.t("or ", "ou ", "または ") + d.aussi.map(c => c.split("+").map(k => app.nomTouche(k)).join(" + ")).join(", ") : ""
+    cliquable: true
+    Accessible.description: touches.Accessible.name + (detail !== "" ? ", " + detail : "")
+    onClic: app.choix = app.choix === d.id ? "" : d.id
+    data: [
+        Rectangle { anchors { fill: parent; margins: 5 } radius: 11; color: Qt.alpha(l.app.pal.accent, .20); opacity: l.actif ? 1 : 0; z: -1; Behavior on opacity { NumberAnimation { duration: 110 } } },
+        HoverHandler { onHoveredChanged: if (hovered) l.app.survol = l.d.id; else if (l.app.survol === l.d.id) l.app.survol = "" }
+    ]
+    Item { width: l.app.colonneTouches; height: 28; Touches { id: touches; app: l.app; combo: l.d.touches; allume: l.actif } }
 }

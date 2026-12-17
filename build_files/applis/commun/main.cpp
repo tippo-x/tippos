@@ -14,7 +14,10 @@
 
 class Systeme : public QObject {
     Q_OBJECT
+    // Faux quand « Animations » est coupé dans les réglages de KDE ou dans Confort
+    Q_PROPERTY(bool animations READ animations CONSTANT)
 public:
+    bool animations() const { const QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals"), QSettings::IniFormat); return s.value(QStringLiteral("KDE/AnimationDurationFactor"), 1).toDouble() > 0; }
     using QObject::QObject;
     // Lance une commande et renvoie sa sortie par le signal `fini`.
     Q_INVOKABLE void executer(const QString &id, const QStringList &cmd) { executerAvec(id, cmd, QString()); }
