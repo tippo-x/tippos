@@ -2,7 +2,9 @@
 # (temporaire) compile Darkly avec les retouches TippOS dans l'image, installe la configuration de la branche, ouvre les scènes
 set -uo pipefail
 { sed -n '/^mkdir -p \/out/,/^DEVEL=/p' /ctx/composants.sh; echo 'DARKLY_REV=v0.5.49'; } > /tmp/prep.sh
-( source /tmp/prep.sh ) > /captures/prep.log 2>&1
+if [ -s /dev-cache/dev.tar.zst ]; then tar -C / --zstd -xf /dev-cache/dev.tar.zst; ldconfig
+else touch /tmp/repere; sleep 1; ( source /tmp/prep.sh ) > /captures/prep.log 2>&1
+  find /usr /etc -xdev -cnewer /tmp/repere \( -type f -o -type l \) ! -path '*/rpm/*' ! -path '*/doc/*' ! -path '/etc/ld.so.cache' > /tmp/liste; tar -C / --zstd -cf /dev-cache/dev.tar.zst -T /tmp/liste 2>/dev/null; ls -la /dev-cache; fi
 git clone -q https://github.com/Bali10050/Darkly.git /tmp/darkly && cd /tmp/darkly && git checkout -q v0.5.49
 python3 /ctx/boutons-fenetre.py "$PWD" || exit 1
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF -DBUILD_QT5=OFF -DBUILD_QT6=ON > /captures/cmake.log 2>&1 || { tail -30 /captures/cmake.log; exit 1; }
@@ -23,5 +25,5 @@ function placer(w) {
 }
 workspace.windowAdded.connect(placer);
 J
-for s in "sombre 1" "clair 1" "sombre 1.5"; do set -- $s; runuser -u essai -- env -i HOME=/home/essai USER=essai PATH=/usr/bin:/bin dbus-run-session -- bash /src/tests/essai-fenetres/scenes.sh "$1" "$2"; done
+for s in "sombre 1" "clair 1" "sombre 1.5"; do set -- $s; setpriv --reuid=essai --regid=essai --init-groups env -i HOME=/home/essai USER=essai PATH=/usr/bin:/bin dbus-run-session -- bash /src/tests/essai-fenetres/scenes.sh "$1" "$2"; done
 ls -la /captures | head -40
