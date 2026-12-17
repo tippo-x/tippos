@@ -18,7 +18,8 @@ for x in l:
     if garder: g.append(x)
 open(p, "w", encoding="utf-8", newline="\n").write("\n".join(g))
 PY
-bash -n "$D/ctx/composants.sh"
+sed -i '/ presse-papiers "/d' "$D/ctx/panneaux.sh"          # ces fichiers-là portent déjà le dessin TippOS dans l'image de départ
+bash -n "$D/ctx/composants.sh"; bash -n "$D/ctx/panneaux.sh"
 cat > "$D/Containerfile" <<F
 FROM $1 AS outils
 COPY ctx /ctx

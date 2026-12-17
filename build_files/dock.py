@@ -27,7 +27,15 @@ changer(f"{T}/qml/main.qml", ("    property alias taskList: taskList\n", '''    
     readonly property real tipposCentre: tipposTache ? tipposTache.x + tipposTache.width / 2 : -1
     readonly property real tipposSouris: !tipposLoupe || dragSource ? -1
         : tipposSurvol.hovered && (tipposCentre < 0 || Math.abs(tipposSurvol.point.position.x - tipposCentre) <= tipposTache.width) ? tipposSurvol.point.position.x : tipposCentre
-    HoverHandler { id: tipposSurvol }
+    // Un clic ferme l'infobulle et l'aperçu, et ils ne reviennent qu'après un départ de la souris ou un changement d'icône : l'aperçu surgissait sur la
+    // fenêtre en train de s'ouvrir. Gardé ici et non dans l'icône, que Plasma recrée quand l'appli s'ouvre.
+    property real tipposMuet: -1
+    function tipposMilieu(t) { return tipposSurvol.hovered ? tipposSurvol.point.position.x : -1; }
+    HoverHandler {
+        id: tipposSurvol
+        onHoveredChanged: if (!hovered) tasks.tipposMuet = -1
+        onPointChanged: if (tasks.tipposMuet >= 0 && Math.abs(point.position.x - tasks.tipposMuet) > 50) tasks.tipposMuet = -1
+    }
 '''))
 
 changer(f"{T}/qml/Task.qml",
@@ -36,12 +44,9 @@ changer(f"{T}/qml/Task.qml",
             if (highlighted) tasksRoot.tipposTache = task;
             else if (tasksRoot.tipposTache === task) tasksRoot.tipposTache = null;
         }
-        if (!highlighted) tipposClique = false;
 """),
- # Un clic ferme l'infobulle et l'aperçu, qui ne reviennent pas tant que la souris reste là : l'aperçu surgissait sur la fenêtre en train de s'ouvrir
- ("    property bool toolTipOpen: false\n", "    property bool toolTipOpen: false\n    property bool tipposClique: false\n"),
- ("    active: !inPopup && !tasksRoot.groupDialog &&", "    active: !inPopup && !tipposClique && !tasksRoot.groupDialog &&"),
- ("            if (task.active) {\n                task.hideToolTip();\n            }\n", "            if (task.active) {\n                task.hideToolTip();\n            }\n            task.tipposClique = !task.inPopup && task.model.IsGroupParent !== true; // TippOS\n"),
+ ("    active: !inPopup && !tasksRoot.groupDialog &&", "    active: !inPopup && tasksRoot.tipposMuet < 0 && !tasksRoot.groupDialog &&"),
+ ("            if (task.active) {\n                task.hideToolTip();\n            }\n", "            if (task.active) {\n                task.hideToolTip();\n            }\n            if (!task.inPopup && task.model.IsGroupParent !== true) task.tasksRoot.tipposMuet = task.tasksRoot.tipposMilieu(task); // TippOS\n"),
  ("property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect", "property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect && !(task.tasksRoot.tipposLoupe && !task.inPopup)"),
  ('''            id: icon
 
