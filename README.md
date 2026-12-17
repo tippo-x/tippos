@@ -11,12 +11,13 @@ TippOS s'installe seul sur le PC, sans Windows à côté ni compte en ligne. Il 
 > [!NOTE]
 > Le projet est jeune, fait par une seule personne avec l'aide d'une IA, et a surtout été essayé en machine virtuelle. Lis [où il en est](#où-en-est-le-projet) avant de l'installer.
 
-## Nouveau dans les versions 1.3 et 1.4
+## Nouveau dans les versions 1.3 à 1.5
 
 Des applis faites pour TippOS, qui s'ouvrent depuis le menu et parlent français, anglais et japonais. Elles ont surtout été essayées en machine virtuelle.
 
 <p align="center"><img src="site/images/recherche.webp" width="48%" alt="Le menu de TippOS pendant une recherche : le mot « son » donne le réglage Son, des applis et des actions"> <img src="site/images/aide.webp" width="48%" alt="L'appli Aide : cinq gestes à essayer, une barre de recherche et trois onglets"></p>
 
+- **Ranger les fenêtres** (Win+Z), **Sauvegarde** sur un disque externe avec historique, **Atelier** pour coder et utiliser l'IA, **Mon PC** pour vérifier la machine (1.5).
 - **Recherche du menu.** Appuie sur `Win` et écris : applis, réglages, fichiers, mais aussi un calcul, une conversion d'unités, l'heure, des actions (éteindre, redémarrer, mode sombre) et, à défaut, une recherche sur le web. Tout se fait au clavier ; les actions se trouvent aussi en japonais.
 - **Jeux.** L'appli Jeux réunit Steam, Epic Games, GOG et Battle.net : tu cliques sur Installer. Elle affiche aussi les performances en jeu (images par seconde, température, charge) et tes manettes.
 - **Confort.** Taille du texte et du curseur, couleurs pour les daltoniens, animations réduites, police plus lisible, loupe, lecteur d'écran. Chaque réglage s'applique tout de suite.
