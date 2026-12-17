@@ -186,6 +186,7 @@ F["kstyle/tippos.cpp"] = r'''// Fenêtres TippOS : ce que Darkly ne sait pas fai
 #include <QMenuBar>
 #include <QMouseEvent>
 #include <QPointer>
+#include <QScreen>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -267,9 +268,29 @@ public:
 
     static void basculer(QWidget *f) { f->isMaximized() ? f->showNormal() : f->showMaximized(); }
 
+    // Première ouverture sans taille gardée : KDE ouvre Dolphin à 760 x 550, trop court pour « Périphériques ». Une taille choisie par la personne n'est jamais touchée.
+    void premiereTaille()
+    {
+        if (m_taille)
+            return;
+        m_taille = true;
+        const QScreen *ecran = m_f->screen();
+        if (!ecran || m_f->isMaximized() || m_f->isFullScreen())
+            return;
+        const int nombre = QGuiApplication::screens().size();
+        const QString cle = nombre == 1 ? QStringLiteral("%1x%2 screen: Width").arg(ecran->geometry().width()).arg(ecran->geometry().height()) : QStringLiteral("%1 screens: Width").arg(nombre);
+        if (KSharedConfig::openConfig()->group(QStringLiteral("MainWindow")).hasKey(cle))
+            return;
+        const QSize voulue = QSize(@FICHIERS_L@, @FICHIERS_H@).boundedTo(ecran->availableGeometry().size() - QSize(120, 120));
+        if (voulue.height() > m_f->height())
+            m_f->resize(voulue.expandedTo(m_f->size()));
+    }
+
     bool eventFilter(QObject *o, QEvent *e) override
     {
         if (o == m_f) {
+            if (e->type() == QEvent::Show)
+                premiereTaille();
             switch (e->type()) {
             case QEvent::Show:
             case QEvent::WindowStateChange:
@@ -294,6 +315,7 @@ public:
     }
 
 private:
+    bool m_taille = false;
     QToolBar *candidate() const
     {
         static const bool possible = QGuiApplication::platformName().startsWith(QLatin1String("wayland"))
@@ -762,6 +784,7 @@ void polir(QWidget *w)
 }
 }
 '''
+F["kstyle/tippos.cpp"] = F["kstyle/tippos.cpp"].replace("@FICHIERS_L@", str(M.FICHIERS_L)).replace("@FICHIERS_H@", str(M.FICHIERS_H))
 changer("kstyle/CMakeLists.txt", "    darklystyle.cpp\n", "    darklystyle.cpp\n    tippos.cpp\n")
 F[S] = lire(S).replace('#include "darklystyle.h"\n', '#include "darklystyle.h"\n#include "tippos.h"\n', 1)
 if "tippos.h" not in F[S]: sys.exit("Darkly a changé : en-tête du style")
@@ -815,9 +838,17 @@ for nom in ("NoPen", "Frame"):
     changer(HE, f"        const qreal radius(frameRadius(PenWidth::{nom}));\n\n        painter->setPen(Qt::NoPen);\n        painter->setBrush(color);",
             f"        const qreal radius(qMin<qreal>(11, frameRadius(PenWidth::{nom})));\n\n        painter->setPen(Qt::NoPen);\n        painter->setBrush(color);")
 changer(S, "        drawIndicatorArrowPrimitive(ArrowDown_Small, &copy, painter, widget);\n", "")
+# Flèches précédent / suivant sans destination : Qt grise le dessin à environ 30 %, il disparaît sur le verre. On le peint en entier, à NAV_ICONE_INACTIF.
+changer(S, "bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *painter, const QWidget *widget) const\n{\n",
+        "bool Style::drawToolButtonLabelControl(const QStyleOption *option, QPainter *painter, const QWidget *widget) const\n{\n"
+        "    if (!(option->state & State_Enabled) && Tippos::navigation(widget)) {\n"
+        "        if (const auto original = qstyleoption_cast<const QStyleOptionToolButton *>(option)) {\n"
+        "            QStyleOptionToolButton actif(*original);\n            actif.state |= State_Enabled;\n"
+        f"            painter->save();\n            painter->setOpacity(painter->opacity() * {M.NAV_ICONE_INACTIF});\n"
+        "            const bool fait = drawToolButtonLabelControl(&actif, painter, widget);\n            painter->restore();\n            return fait;\n        }\n    }\n")
 changer(S, "        const auto color(_helper->toolButtonColor(palette, mouseOver, hasFocus, sunken, opacity, mode));\n        _helper->renderToolButtonFrame(painter, rect, color, sunken);\n    }\n\n    return true;",
         "        const auto color(_helper->toolButtonColor(palette, mouseOver, hasFocus, sunken, opacity, mode));\n"
-        "        if (Tippos::navigation(widget))\n            _helper->renderToolButtonFrame(painter, rect, _helper->alphaColor(palette.color(QPalette::WindowText), enabled ? 0.11 : 0.075), false);\n"
+        f"        if (Tippos::navigation(widget))\n            _helper->renderToolButtonFrame(painter, rect, _helper->alphaColor(palette.color(QPalette::WindowText), enabled ? {M.NAV_FOND} : {M.NAV_FOND_INACTIF}), false);\n"
         "        _helper->renderToolButtonFrame(painter, rect, color, sunken);\n    }\n\n    return true;")
 # Barres de défilement : cachées au repos, visibles pendant le défilement et sous le pointeur
 changer(S, "    if (StyleConfigData::animationsEnabled()) {\n        color.setAlphaF(color.alphaF() * (0.7 + 0.3 * grooveAnimationOpacity));\n    }",

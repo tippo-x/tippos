@@ -9,6 +9,12 @@ Carte {
     readonly property real maxi: 65536
     readonly property real valeur: sortie && !sortie.muted ? sortie.volume / maxi : 0
     ecart: 4
+    // « Audio interne Stéréo analogique » est le nom du pilote : on dit « Haut-parleurs ». Les autres noms (casque USB, écran HDMI…) restent tels quels.
+    function nomSimple(d: string): string {
+        if (/^(Audio interne|Built-in Audio|内蔵オーディオ)\s+(Stéréo analogique|Analog Stereo|アナログ ?ステレオ)$/i.test(d.trim()))
+            return centre.t("Speakers", "Haut-parleurs", "スピーカー");
+        return d;
+    }
     Entete { nom: s.centre.t("Sound", "Son", "サウンド"); valeur: s.valeur }
     Curseur {
         Layout.fillWidth: true
@@ -23,7 +29,7 @@ Carte {
         Layout.fillWidth: true
         visible: s.sortie !== null && appareil.text !== ""
         implicitHeight: Math.max(28, appareil.implicitHeight + 8)
-        Texte { id: appareil; anchors { left: parent.left; right: vers.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: s.sortie ? s.sortie.description : ""; px: 13; opacity: z.containsMouse ? .95 : clair ? .72 : .62; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+        Texte { id: appareil; anchors { left: parent.left; right: vers.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: s.nomSimple(s.sortie ? s.sortie.description : "");  px: 13; opacity: z.containsMouse ? .95 : clair ? .72 : .62; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
         Icone { id: vers; nom: "chevron"; taille: 16; opacity: z.containsMouse ? .8 : s.clair ? .5 : .35; anchors { right: parent.right; rightMargin: -3; verticalCenter: parent.verticalCenter } }
         MouseArea { id: z; anchors.fill: parent; hoverEnabled: true; onClicked: s.centre.ouvrir("kcm_pulseaudio") }
     }
