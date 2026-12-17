@@ -13,10 +13,11 @@ Item {
     readonly property int tete: 28                       // place du pictogramme
     readonly property real borne: Math.max(0, Math.min(1, valeur))
     readonly property real course: Math.max(1, width - tete - bouton.width - 2)
+    readonly property bool clair: Kirigami.Theme.textColor.hslLightness < .5
     Rectangle {
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
         height: 24; radius: 12
-        color: Qt.alpha(Kirigami.Theme.textColor, .13)
+        color: Qt.alpha(Kirigami.Theme.textColor, c.clair ? .12 : .13)
         Rectangle {
             height: parent.height; radius: 12
             width: bouton.x + bouton.width + 2

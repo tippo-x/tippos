@@ -1,8 +1,14 @@
 #!/usr/bin/bash
 # clair | sombre | auto
 c() { kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel "$1"; }
+# Tout l'écran passe d'un mode à l'autre en un seul fondu : KWin garde l'image d'avant le temps que la barre, le Dock, le fond et les fenêtres aient changé.
+# Rien si les animations sont réduites ; si KWin ne sait plus le faire, le changement se fait simplement sans fondu.
+fondu() { [ "$(kreadconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor --default 1)" = 0 ] || timeout 1 busctl --user call org.kde.KWin /org/kde/KWin/BlendChanges org.kde.KWin.BlendChanges start i 450 >/dev/null 2>&1; }
+poser() { [ "$(kreadconfig6 --file kdeglobals --group General --key ColorScheme)" = "$2" ] || fondu; plasma-apply-lookandfeel -a "$1"; }
+clair() { poser org.tippos.light TippOSLight; }
+sombre() { poser org.tippos.dark TippOSDark; }
 case "$1" in
-  clair)  c false; plasma-apply-lookandfeel -a org.tippos.light ;;
-  sombre) c false; plasma-apply-lookandfeel -a org.tippos.dark ;;
-  auto)   c true; h=$(date +%-H); [ "$h" -ge 7 ] && [ "$h" -lt 18 ] && plasma-apply-lookandfeel -a org.tippos.light || plasma-apply-lookandfeel -a org.tippos.dark ;;
+  clair)  c false; clair ;;
+  sombre) c false; sombre ;;
+  auto)   c true; h=$(date +%-H); if [ "$h" -ge 7 ] && [ "$h" -lt 18 ]; then clair; else sombre; fi ;;
 esac
