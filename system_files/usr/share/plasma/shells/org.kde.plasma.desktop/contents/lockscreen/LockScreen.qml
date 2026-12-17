@@ -1,0 +1,31 @@
+import QtQuick
+
+// Écran de verrouillage. Celui de TippOS d'abord ; s'il ne se charge pas (mise à jour de Plasma…), celui de KDE, laissé intact à côté ;
+// en dernier recours, celui qui est dans le programme. Personne ne reste enfermé dehors.
+Item {
+    id: root
+    property bool debug: false
+    property string notification
+    signal clearPassword()
+    signal notificationRepeated()
+
+    // Propriétés que kscreenlocker cherche
+    property bool viewVisible: false
+    property bool locked: false
+
+    LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
+    LayoutMirroring.childrenInherit: true
+    implicitWidth: 800
+    implicitHeight: 600
+
+    Loader {
+        id: ecran
+        readonly property var choix: ["TipposVerrou.qml", "LockScreenUi.qml", "qrc:/fallbacktheme/LockScreen.qml"]
+        property int rang: 0
+        anchors.fill: parent
+        focus: true
+        source: choix[rang]
+        onStatusChanged: if (status === Loader.Error && rang < 2) Qt.callLater(() => { console.warn("TippOS : écran de verrouillage", choix[rang], "illisible, suivant"); rang++; })
+        onLoaded: if (rang === 2) item.locked = Qt.binding(() => root.locked)
+    }
+}

@@ -5,16 +5,11 @@ concurrency: { group: "essai-verrou-${{ github.ref }}", cancel-in-progress: true
 jobs:
   voir:
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { partie: [verrou, connexion] } }
     steps:
-      - run: |
-          sudo docker run --rm ghcr.io/tippo-x/tippos-amd:essai bash -c '
-          rpm -q plasma-workspace plasma-desktop kscreenlocker plasma-login-manager qt6-qtbase kwin
-          S=/usr/share/plasma/shells; ls $S; ls $S/org.kde.plasma.desktop/contents/{lockscreen,logout}; cat $S/org.kde.plasma.desktop/metadata.json | head -30
-          rpm -qf $S/org.kde.plasma.desktop/contents/lockscreen/LockScreen.qml
-          ls /usr/lib64/qt6/qml/org/kde/breeze/components; cat /usr/lib64/qt6/qml/org/kde/breeze/components/qmldir
-          ls /usr/lib64/qt6/qml/QtQuick/Effects /usr/lib64/qt6/qml/org/kde/plasma/private/{sessions,mpris,battery}
-          ls -lZ /usr/libexec/plasma-login* /usr/libexec/kscreenlocker_greet /usr/libexec/ksmserver-logout-greeter /usr/bin/plasma-login*
-          rpm -ql plasma-login-manager | grep -v locale; cat /usr/lib/systemd/user/plasma-login*; rpm -q --requires plasma-login-manager | head -60
-          find / -name "file_contexts" -path "*selinux*" -exec grep -n "plasma\|sddm\|libexec(" {} + 2>/dev/null | head -20
-          ls /usr/lib/plasmalogin /etc/plasmalogin* ; id plasmalogin; which cage weston kwin_wayland grim spectacle Xvfb wtype; locale -a | grep -i "fr_FR\|ja_JP\|de_DE"; fc-match "sans"; fc-match "Google Sans Flex"; cat /etc/xdg/kdeglobals; ls /usr/share/fonts | head -50'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: mkdir -p captures && sudo docker run --rm --privileged -v "$PWD:/depot:ro" -v "$PWD/captures:/captures" ghcr.io/tippo-x/tippos-amd:essai bash /depot/.github/essai-verrou.sh ${{ matrix.partie }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "captures-${{ matrix.partie }}", path: captures }
