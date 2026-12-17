@@ -17,13 +17,13 @@ jobs:
           set -euxo pipefail
           T=$(date +%s); bash /iso/applis-cle.sh /tippos/applis.txt /sortie/applis; echo "fabrication : $(( $(date +%s) - T )) s"
           dnf -y install util-linux >/dev/null
-          mapfile -t A < <(grep -vE '^\s*(#|$)' /tippos/applis.txt)
+          mapfile -t A < /sortie/applis/tippos-liste.txt; cat /sortie/applis/tippos-liste.txt; flatpak list --system --columns=ref,size | sort -k2 -h | tail -n 15
           for coll in 0 1; do for rep in direct imbrique; do
             export FLATPAK_SYSTEM_DIR=/tmp/essai-$coll-$rep; mkdir -p $FLATPAK_SYSTEM_DIR/sideload-repos
             flatpak remote-add --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo
             [ $coll = 1 ] && flatpak remote-modify --system --collection-id=org.flathub.Stable flathub
             if [ $rep = direct ]; then ln -s /sortie/applis/.ostree/repo $FLATPAK_SYSTEM_DIR/sideload-repos/tippos; else mkdir $FLATPAK_SYSTEM_DIR/sideload-repos/tippos; ln -s /sortie/applis/.ostree $FLATPAK_SYSTEM_DIR/sideload-repos/tippos/.ostree; fi
-            T=$(date +%s); if unshare -n flatpak install --system -y --noninteractive flathub "${A[@]}" > /tmp/j-$coll-$rep.txt 2>&1; then echo "ESSAI collection=$coll dépôt=$rep : OK en $(( $(date +%s) - T )) s"; else echo "ESSAI collection=$coll dépôt=$rep : ÉCHEC"; tail -n 4 /tmp/j-$coll-$rep.txt; fi
+            T=$(date +%s); if unshare -n flatpak install --system -y --noninteractive flathub "${A[@]}" > /tmp/j-$coll-$rep.txt 2>&1; then echo "ESSAI collection=$coll dépôt=$rep : OK en $(( $(date +%s) - T )) s"; else echo "ESSAI collection=$coll dépôt=$rep : ÉCHEC"; grep -v '^ *[0-9]*\.' /tmp/j-$coll-$rep.txt | head -n 12; fi
           done; done
           FIN
-          sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/tippos:/tippos:ro" -v "$PWD/sortie:/sortie" registry.fedoraproject.org/fedora:45 bash -c "$(cat essai.sh)" 2>&1 | tail -n 80
+          sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/tippos:/tippos:ro" -v "$PWD/sortie:/sortie" registry.fedoraproject.org/fedora:45 bash -c "$(cat essai.sh)" 2>&1 | grep -E 'ESSAI|error|Error|^ *[0-9]+\.|Installing|Warning|app/|runtime/|org\.|com\.|io\.|it\.|fabrication|refs|[0-9]+\s+/sortie' | tail -n 150
