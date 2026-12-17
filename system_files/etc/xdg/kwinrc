@@ -20,7 +20,8 @@ squashEnabled=false
 minimizeallEnabled=true
 
 [Effect-blurplus]
-DecorWindowClasses=polkit-kde-authentication-agent-1\norg.kde.polkit-kde-authentication-agent-1\nxdg-desktop-portal-kde\norg.freedesktop.impl.portal.desktop.kde\nkrunner\norg.kde.krunner
+# ksplashqml : l'écran d'attente, transparent pour son fondu, était flouté en entier à chaque image
+DecorWindowClasses=ksplashqml\npolkit-kde-authentication-agent-1\norg.kde.polkit-kde-authentication-agent-1\nxdg-desktop-portal-kde\norg.freedesktop.impl.portal.desktop.kde\nkrunner\norg.kde.krunner
 BlurStrength=9
 DockBlurStrength=3
 DecorationBlurStrength=9
