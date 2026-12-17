@@ -1031,7 +1031,8 @@ def volume(S):
     carte = "                        header: Item {{ implicitHeight: 6 }}\n                        footer: Item {{ implicitHeight: 6 }}\n                        TipCarte {{ parent: {0}; z: -1; anchors.fill: parent }}\n"
     changer(f"{D}/main.qml",
         ("        collapseMarginsHint: true\n", """        collapseMarginsHint: true
-        readonly property real tipposHauteur: main.micTestActive ? 380 : header.implicitHeight + footer.implicitHeight + Math.max(170, contentView.currentItem?.contentItem?.contentHeight ?? 0)
+        readonly property real tipposHauteur: main.micTestActive ? 380 : header.implicitHeight + footer.implicitHeight + (tipposListe > 40 ? tipposListe : 170)      // 170 : la phrase « rien à régler »
+        readonly property real tipposListe: contentView.currentItem?.contentItem?.contentHeight ?? 0
 """),
         (re.compile(r"header: PlasmaExtras\.PlasmoidHeading \{.*?visible: !micTestActive\n", re.S), "header: TipEntete {\n            visible: !micTestActive\n"),
         ("PC3.TabBar {\n", "TipOnglets {\n"), ("PC3.TabButton {", "TipOnglet {", 2), ("PC3.ToolButton {", "TipRond {", 3),
@@ -1134,7 +1135,7 @@ def presse_papiers(D):
         ("Margin: Kirigami.Units.largeSpacing\n", "Margin: 0\n", 3), ("header: Item { implicitHeight: Kirigami.Units.largeSpacing }", "header: null"), ("sourceComponent: PlasmaExtras.PlaceholderMessage {", "sourceComponent: TipVide {"))
     changer(f"{D}/KlipperPopup.qml",          # Win+V : à la taille de son contenu, pas une demi-hauteur d'écran vide
         ("dialogItem.implicitWidth = Math.max(Kirigami.Units.gridUnit * 15, Math.min(screenSize.width / 4, Kirigami.Units.gridUnit * 40));", "dialogItem.implicitWidth = Math.min(screenSize.width - 40, 420);"),
-        ("dialogItem.implicitHeight = Math.min(screenSize.height / 2, Kirigami.Units.gridUnit * 40);", "dialogItem.implicitHeight = Math.min(screenSize.height / 2, Math.max(230, 56 + (clipboardMenu.view as ListView).contentHeight));"))
+        ("dialogItem.implicitHeight = Math.min(screenSize.height / 2, Kirigami.Units.gridUnit * 40);", "dialogItem.width = dialogItem.implicitWidth; (clipboardMenu.view as ListView).forceLayout(); // la hauteur des textes dépend de la largeur\n        dialogItem.implicitHeight = Math.min(screenSize.height / 2, Math.max(230, 56 + (clipboardMenu.view as ListView).contentHeight));"))
     changer(f"{D}/ClipboardItemDelegate.qml", ("background: PlasmaExtras.Highlight {", "background: TipSurbrillance {\n        visible: hovered"))
     changer(f"{D}/TextItemDelegate.qml", (re.compile(r"PlasmaComponents3\.Label \{\n\s*id: mainLabel\n"), "TipTexte {\n        id: mainLabel\n        px: 14; lineHeight: 1.06\n"))
     changer(f"{D}/DelegateToolButtons.qml", (re.compile(r"PlasmaComponents3?\.ToolButton \{"), "TipRond {\n            cote: 28; taille: 17"), (re.compile(r"\n\s*display: [^\n]*"), ""))
