@@ -1,1 +1,1 @@
-AVANT=oui CLAIR=non
+AVANT=non CLAIR=non

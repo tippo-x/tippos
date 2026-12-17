@@ -45,6 +45,11 @@ serie() { P=$1
   montrer $P-haruna 9 "flatpak run org.kde.haruna ~/Vidéos/plage.mp4" haruna
   montrer $P-haruna-vide 7 "flatpak run org.kde.haruna" haruna
   montrer $P-taches 10 "plasma-systemmonitor" plasma-systemmonitor
+  # Menu du bouton, boîte de réglages : ouverts par D-Bus
+  for a in "ark:ark ~/Documents/vacances.zip:hamburger_menu" "kwrite:kwrite ~/Documents/notes.txt:hamburger_menu" "kwrite:kwrite ~/Documents/notes.txt:options_configure" "kcalc:flatpak run org.kde.kcalc:options_configure" "okular:flatpak run org.kde.okular ~/Documents/guide.pdf:hamburger_menu" "gwenview:flatpak run org.kde.gwenview ~/Images/lac.png:hamburger_menu"; do
+    IFS=: read -r n c act <<< "$a"; [ "$P" = avant ] && continue; (x "exec $c" > /dev/null 2>&1 &); sleep 8
+    x 'for s in $(qdbus-qt6 | grep -oE "org.kde.[a-z.]*('$n')[a-zA-Z0-9.-]*"); do for o in $(qdbus-qt6 $s | grep MainWindow | head -1); do echo "$s $o"; qdbus-qt6 $s $o org.kde.KMainWindow.activateAction '$act'; done; done'
+    sleep 2; photo $P-$n-$act; pkill -u tippo -f "$n"; sleep 2; done
   mkdir -p /captures/conf-$P; (cd /var/home/tippo; cp -r --parents .var/app/*/config .config .local/state /captures/conf-$P/ 2>/dev/null)
 }
 interieur() { for a in gwenview okular kcalc haruna; do echo "===== $a"; x "flatpak run --command=sh org.kde.$a -c 'echo \$XDG_CONFIG_DIRS; echo \$XDG_DATA_DIRS; ls /run/host /run/host/etc/xdg /run/host/usr/share/tippos /etc/xdg /app/etc/xdg 2>&1 | head -70; ls /app/share/kxmlgui5 /app/share/config.kcfg /usr/lib/plugins/styles /usr/lib/*/plugins/styles 2>&1; fc-match sans; fc-match \"Google Sans Flex\"'"; done; }
@@ -52,7 +57,7 @@ interieur() { for a in gwenview okular kcalc haruna; do echo "===== $a"; x "flat
 if [ -f /depot/build_files/applis-kde.sh ]; then
   cp -r --no-preserve=mode,ownership /depot/system_files/etc/xdg/. /etc/xdg/; cp -r --no-preserve=mode,ownership /depot/system_files/usr/share/. /usr/share/
   mkdir -p /ctx; cp -r /depot/build_files/. /ctx/; bash /ctx/applis-kde.sh; systemd-tmpfiles --create /usr/lib/tmpfiles.d/tippos-applis-kde.conf; ls -la /var/lib/flatpak/overrides
-  session sombre; interieur > /captures/interieur-apres.txt 2>&1; serie apres
+  session sombre; interieur > /captures/interieur-apres.txt 2>&1; serie apres; x "plasma-apply-lookandfeel -a org.tippos.light; sleep 3; plasma-apply-lookandfeel --list"; cp -r /var/home/tippo/.config /captures/config-clair; for a in kcalc okular; do montrer clair-$a 8 "flatpak run org.kde.$a" $a; done; montrer clair-gwenview 8 "flatpak run org.kde.gwenview ~/Images/lac.png" gwenview; montrer clair-haruna 8 "flatpak run org.kde.haruna" haruna
   [ "$CLAIR" = oui ] && { session clair; serie clair; }
 fi
 true

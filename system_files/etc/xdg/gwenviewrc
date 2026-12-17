@@ -1,0 +1,9 @@
+[Toolbar style]
+ToolButtonStyle=IconOnly
+ToolButtonStyleOtherToolbars=IconOnly
+
+[MainWindow]
+MenuBar=Disabled
+
+[StatusBar]
+IsVisible ViewMode=false
