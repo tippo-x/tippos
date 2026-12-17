@@ -27,12 +27,14 @@ qml-qt6 /tmp/fond-$N.qml > /captures/fond-$N.log 2>&1 &
 sleep 3
 photo() { spectacle -b -n -f -o "/captures/$N-$1.png" > /tmp/spectacle.log 2>&1; sleep 1; }
 fin() { pkill -u essai -x dolphin; pkill -u essai -x systemsettings; pkill -u essai -x kwrite; pkill -u essai -x kdialog; sleep 1; }
-dolphin --select ~/Images > /captures/dolphin-$N.log 2>&1 & sleep 7; photo 1-fichiers
+act() { D=$(dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames | grep -o 'org.kde.dolphin-[0-9]*' | tail -1); dbus-send --session --print-reply --dest=$D /dolphin/Dolphin_1 org.kde.KMainWindow.activateAction string:$1 | tail -1; sleep 2; }
+dolphin ~/Images > /captures/dolphin-$N.log 2>&1 & sleep 6; act go_up; photo 1-fichiers
 systemsettings > /captures/reglages-$N.log 2>&1 & sleep 9; photo 2-reglages; fin
 kwrite ~/Documents/lettre.txt > /captures/kwrite-$N.log 2>&1 & sleep 6
 kdialog --getsavefilename ~/Documents/lettre.txt > /captures/kdialog-$N.log 2>&1 & sleep 6; photo 3-enregistrer; fin
 dolphin ~/Documents/Photos > /captures/dolphin2-$N.log 2>&1 & sleep 6
 kdialog --title "Corbeille" --warningyesno "Vider la corbeille ? Ces fichiers ne pourront plus être récupérés." > /dev/null 2>&1 & sleep 4; photo 4-defile; fin
+[ "$E" = 1 ] && { dolphin ~/Téléchargements >/dev/null 2>&1 & sleep 5; act toggle_search; photo 5-plein; fin; }
 [ "$N" = sombre ] && { qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadedEffects 2>/dev/null || dbus-send --session --print-reply --dest=org.kde.KWin /Effects org.freedesktop.DBus.Properties.Get string:org.kde.kwin.Effects string:loadedEffects; } | tr '\n' ' '
 grep -h SONDE /captures/kwin-$N.log | cut -c1-260 | head -12
 pkill -u essai kwin_wayland; sleep 2; pkill -u essai qml; true

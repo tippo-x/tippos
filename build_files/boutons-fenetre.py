@@ -178,7 +178,7 @@ namespace Tippos
 {
 ''' + DESSIN + r'''
 static constexpr QChar Marque(0x2063);       // séparateur invisible : la décoration TippOS le lit dans le titre
-static constexpr int HauteurBarre = 52;
+static constexpr int HauteurBarre = 44;       // comme la barre de titre des autres fenêtres : boutons à la même hauteur partout
 static constexpr int PlaceBoutons = 12 + 3 * 28 + 2 * 6 + 12;
 
 //____________________________________________________________________ boutons de fenêtre dans la barre d'outils
@@ -306,7 +306,7 @@ private:
         if (b && b != m_barre) {
             b->installEventFilter(this);
             const bool droite = b->layoutDirection() == Qt::RightToLeft;
-            b->setContentsMargins(droite ? PlaceBoutons : 8, 0, droite ? 8 : PlaceBoutons, 0);
+            b->setContentsMargins(droite ? PlaceBoutons : 9, 0, droite ? 9 : PlaceBoutons, 0);
             b->setMinimumHeight(HauteurBarre);
         }
         m_barre = b;
@@ -443,7 +443,11 @@ void rafraichir(QWidget *dock)
 //____________________________________________________________________ sélection
 bool dossierActif(const QWidget *widget)
 {
-    return widget && (widget->inherits("KItemListContainer") || (widget->parentWidget() && widget->parentWidget()->inherits("KItemListContainer")));
+    for (int i = 0; widget && i < 4; ++i, widget = widget->parentWidget()) {
+        if (widget->inherits("KItemListContainer"))
+            return true;
+    }
+    return false;
 }
 
 void selection(QPainter *p, const QRectF &r, const QPalette &pal, bool choisi, bool survol, bool actif)
@@ -469,6 +473,15 @@ void selection(QPainter *p, const QRectF &r, const QPalette &pal, bool choisi, b
 //____________________________________________________________________ panneau latéral
 static constexpr int EjecterRole = 0x032EDCCE;   // KFilePlacesModel::TeardownOverlayRecommendedRole
 static constexpr int AccesRole = 0x023FFD93;     // KFilePlacesModel::DeviceAccessibilityRole (1 et 3 : branchement en cours)
+
+// La police de la vue sert aux titres de groupe (12,5 px, demi-gras) ; celle des lignes est plus grande (14,5 px)
+static QFont policeLigne(const QAbstractItemView *vue)
+{
+    QFont f(vue->font());
+    f.setPointSizeF(f.pointSizeF() * 14.5 / 12.5);
+    f.setWeight(QFont::Weight(560));
+    return f;
+}
 
 bool emplacement(QPainter *p, const QStyleOptionViewItem *option, Helper &helper)
 {
@@ -496,7 +509,7 @@ bool emplacement(QPainter *p, const QStyleOptionViewItem *option, Helper &helper
         return true;
     }
     const bool gauche = option->direction == Qt::LeftToRight;
-    const int cote = 18;
+    const int cote = 22;
     const QColor encre = option->palette.color(QPalette::Active, QPalette::WindowText);
     QPalette pal(option->palette);
     const qreal dpr = p->device()->devicePixelRatioF();
@@ -507,17 +520,18 @@ bool emplacement(QPainter *p, const QStyleOptionViewItem *option, Helper &helper
         p->setOpacity(avant);
     };
     const int y = r.top() + (r.height() - cote) / 2;
-    icone(i.data(Qt::DecorationRole).value<QIcon>(), QRect(gauche ? r.left() + 11 : r.right() - 10 - cote, y, cote, cote), 0.88);
-    QRect t(gauche ? r.adjusted(11 + cote + 11, 0, -8, 0) : r.adjusted(8, 0, -(11 + cote + 11), 0));
+    icone(i.data(Qt::DecorationRole).value<QIcon>(), QRect(gauche ? r.left() + 9 : r.right() - 8 - cote, y, cote, cote), 0.9);
+    QRect t(gauche ? r.adjusted(40, 0, -8, 0) : r.adjusted(8, 0, -40, 0));
     if (i.data(EjecterRole).toBool()) {                                  // même place que la zone cliquable de KDE
         const int c = 16;
         icone(QIcon::fromTheme(QStringLiteral("media-eject")), QRect(gauche ? r.right() - 4 - c - 2 : r.left() + 6, r.top() + (r.height() - c) / 2, c, c), 0.7);
         gauche ? t.setRight(t.right() - c - 2) : t.setLeft(t.left() + c + 2);
     }
-    p->setFont(vue->font());
+    const QFont police(policeLigne(vue));
+    p->setFont(police);
     p->setPen(encre);
     p->drawText(t, int(Qt::AlignVCenter | (gauche ? Qt::AlignLeft : Qt::AlignRight)) | Qt::TextSingleLine,
-                QFontMetrics(vue->font(), p->device()).elidedText(i.data().toString(), Qt::ElideRight, t.width()));
+                QFontMetrics(police, p->device()).elidedText(i.data().toString(), Qt::ElideRight, t.width()));
     p->setOpacity(0);                                                    // le dessin de KDE qui suit devient invisible (il remet le pinceau ensuite)
     return true;
 }
@@ -528,7 +542,7 @@ static void elargir(QAbstractItemView *vue)
     if (!vue->model())
         return;
     int l = 0;
-    const QFontMetrics fm(vue->font());
+    const QFontMetrics fm(policeLigne(vue));
     for (int i = 0; i < vue->model()->rowCount(); ++i) {
         const auto x = vue->model()->index(i, 0);
         l = qMax(l, 11 + 18 + 11 + fm.horizontalAdvance(x.data().toString()) + 10 + (x.data(EjecterRole).toBool() ? 20 : 0));
@@ -687,7 +701,8 @@ void polir(QWidget *w)
         w->setProperty("tippos_poli", true);
         auto v = static_cast<QAbstractItemView *>(w);
         QFont f(v->font());
-        f.setPointSizeF(f.pointSizeF() * 1.0875);                        // 14,5 px
+        f.setPointSizeF(f.pointSizeF() * 0.9375);                        // 12,5 px : titres de groupe
+        f.setWeight(QFont::Weight(650));
         v->setFont(f);
         new Emplacements(v);
     } else if (w->inherits("KItemListContainer")) {
@@ -746,11 +761,11 @@ changer(S, "    painter->setRenderHint(QPainter::Antialiasing, false);\n\n    bo
         "        Tippos::peindreBarre(painter, widget, effectiveOpacity(StyleConfigData::dolphinSidebarOpacity(), widget) / 100.0, effectiveOpacity(StyleConfigData::dolphinViewOpacity(), widget) / 100.0);\n"
         "        return true;\n    }\n"
         "    painter->setRenderHint(QPainter::Antialiasing, false);\n\n    bool sideToolbarDolphin = false;\n")
-changer(S, "    case PM_ToolBarItemSpacing:\n        return Metrics::ToolBar_ItemSpacing;", "    case PM_ToolBarItemSpacing:\n        return widget && widget->inherits(\"QToolBar\") ? 4 : int(Metrics::ToolBar_ItemSpacing);")
+changer(S, "    case PM_ToolBarItemSpacing:\n        return Metrics::ToolBar_ItemSpacing;", "    case PM_ToolBarItemSpacing:\n        return widget && widget->inherits(\"QToolBar\") ? 6 : int(Metrics::ToolBar_ItemSpacing);")
 # Sélection
 changer(S, "void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const\n{\n",
         "void Style::drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const\n{\n"
-        "    if (element == PE_PanelItemViewItem) {\n        const auto vi = qstyleoption_cast<const QStyleOptionViewItem *>(option);\n"
+        "    if ((element == PE_IndicatorArrowRight || element == PE_IndicatorArrowLeft) && widget && !widget->underMouse()\n        && (widget->inherits(\"KDEPrivate::KUrlNavigatorDropDownButton\") || widget->inherits(\"KUrlNavigatorDropDownButton\")))\n        return;\n    if (element == PE_PanelItemViewItem) {\n        const auto vi = qstyleoption_cast<const QStyleOptionViewItem *>(option);\n"
         "        if (vi && vi->widget && Tippos::emplacement(painter, vi, *_helper))\n            return;\n"
         "        if (vi && Tippos::dossierActif(widget)) {\n            if (vi->state & (State_Selected | State_MouseOver))\n"
         "                Tippos::selection(painter, vi->rect, vi->palette, vi->state & State_Selected, vi->state & State_MouseOver, widget->isActiveWindow());\n            return;\n        }\n    }\n")
@@ -771,6 +786,20 @@ changer(S, "        const auto color(_helper->toolButtonColor(palette, mouseOver
 # Barres de défilement : cachées au repos, visibles pendant le défilement et sous le pointeur
 changer(S, "    if (StyleConfigData::animationsEnabled()) {\n        color.setAlphaF(color.alphaF() * (0.7 + 0.3 * grooveAnimationOpacity));\n    }",
         "    color.setAlphaF(color.alphaF() * Tippos::visibilite(widget, option->styleObject, sliderOption->sliderPosition, grooveAnimationOpacity));")
+# Boîtes : le bouton par défaut porte l'accent ; le chemin est une pastille douce
+changer(S, "            const auto button(palette.color(QPalette::Button));\n            const auto base(palette.color(QPalette::Base));\n            palette.setColor(QPalette::Button, KColorUtils::mix(button, base, 0.7));\n        }\n\n        const auto background(_helper->buttonBackgroundColor(palette, mouseOver, hasFocus,",
+        "            palette.setColor(QPalette::Button, _helper->focusColor(palette));\n        }\n        const bool defaut(enabled && buttonOption->features & QStyleOptionButton::DefaultButton);\n\n        const auto background(_helper->buttonBackgroundColor(palette, mouseOver, hasFocus || defaut,")
+changer(S, "        _helper->renderButtonFrame(painter, rect, background, palette, hasFocus, sunken, mouseOver, enabled, mode, opacity);",
+        "        _helper->renderButtonFrame(painter, rect, background, palette, hasFocus || defaut, sunken, mouseOver, enabled, mode, opacity);")
+changer(S, "    if (_isDolphin && !isControl && widget && widget->inherits(\"DolphinUrlNavigator\") && StyleConfigData::disableDolphinUrlNavigatorBackground()) {",
+        "    if (!isControl && widget && widget->inherits(\"KUrlNavigator\") && !widget->inherits(\"DolphinUrlNavigator\")) {\n"
+        "        painter->setRenderHint(QPainter::Antialiasing);\n        painter->setPen(Qt::NoPen);\n        painter->setBrush(_helper->alphaColor(palette.color(QPalette::WindowText), 0.07));\n"
+        "        painter->drawRoundedRect(rect, 11, 11);\n        return true;\n    }\n"
+        "    if (_isDolphin && !isControl && widget && widget->inherits(\"DolphinUrlNavigator\") && StyleConfigData::disableDolphinUrlNavigatorBackground()) {")
+s = lire(S); i = s.index("bool Style::drawPushButtonLabelControl("); j = s.index("//____", i); t = s[i:j]
+repere = "const bool hasFocus(enabled && (option->state & State_HasFocus));"
+if repere not in t: sys.exit("Darkly a changé : texte des boutons")
+F[S] = s[:i] + t.replace(repere, "const bool hasFocus(enabled && ((option->state & State_HasFocus) || ((buttonOption->features & QStyleOptionButton::DefaultButton) && !(buttonOption->features & QStyleOptionButton::Flat))));", 1) + s[j:]
 # Accent : dégradé vertical sur les boutons actifs
 changer(HE, "    // render\n    painter->drawRoundedRect(frameRect, radius, radius);\n\n    if (isDarkTheme(palette) && enabled)",
         "    if (color.isValid() && hasFocus && enabled)\n        painter->setBrush(Tippos::accent(frameRect, painter->brush().color()));\n\n"

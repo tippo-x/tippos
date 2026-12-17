@@ -21,7 +21,8 @@ var places = { dolphin: [90, 90, 960, 660], systemsettings: [800, 300, 1000, 680
 function placer(w) {
   var c = ("" + w.resourceClass).split(".").pop();
   print("SONDE " + w.resourceClass + " | " + w.caption + " | " + JSON.stringify(w.frameGeometry) + " | client " + JSON.stringify(w.clientGeometry) + " ssd " + !w.noBorder);
-  for (var k in places) if (c.indexOf(k) >= 0 && w.normalWindow && !w.transient) { var p = places[k]; w.frameGeometry = { x: p[0], y: p[1], width: p[2], height: p[3] }; }
+  for (var k in places) if (c.indexOf(k) >= 0 && w.normalWindow && !w.transient && ("" + w.caption).indexOf("Corbeille") < 0) { var p = places[k]; w.frameGeometry = { x: p[0], y: p[1], width: p[2], height: p[3] }; }
+  if (("" + w.caption).indexOf("Téléchargements") >= 0) w.setMaximize(true, true);
 }
 workspace.windowAdded.connect(placer);
 J
