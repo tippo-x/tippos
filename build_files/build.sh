@@ -81,7 +81,7 @@ fi
 for f in /usr/lib/system-release /usr/lib/fedora-release /etc/system-release /etc/fedora-release; do [ -f "$f" ] && [ ! -L "$f" ] && sed -i 's/^Bazzite/TippOS/' "$f"; done; cat /etc/system-release
 
 # Outils de contributeur Fedora : rien à faire dans le menu d'un utilisateur
-grep -rlE '^Name(\[[a-z_A-Z]+\])?=.*(Fedora Account|compte Fedora)' /usr/share/applications | while read -r d; do echo "masqué : $d"; sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$d"; done
+{ grep -rlE '^Name(\[[a-z_A-Z]+\])?=.*(Fedora Account|compte Fedora)' /usr/share/applications || true; } | while read -r d; do echo "masqué : $d"; sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$d"; done
 # Garder dans le menu Démarrer uniquement ce qu'un utilisateur ouvre vraiment
 for f in cardwire-gui firewall-config gkbd-keyboard-display gnome-disk-image-mounter gnome-disk-image-writer nvidia-settings kdesystemsettings signon-ui yad-icon-browser \
          org.kde.kinfocenter org.kde.kwalletmanager org.kde.klipper org.kde.plasma.emojier org.kde.knewstuff-dialog6 org.gnupg.pinentry-qt org.kde.kdeconnect.sms org.kde.kdeconnect.app \
