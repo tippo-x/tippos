@@ -29,7 +29,7 @@ Item {
         anchors.fill: parent
         radius: ligne.grand ? 18 : 14
         color: Kirigami.Theme.textColor
-        opacity: zone.containsMouse ? .10 : (ligne.grand ? .06 : 0)
+        opacity: zone.containsMouse ? (Kirigami.Theme.textColor.hslLightness > .5 ? .10 : .07) : (ligne.grand ? .06 : 0)
     }
     Rectangle {
         anchors.fill: parent
@@ -62,7 +62,7 @@ Item {
             px: ligne.reponse ? (ligne.grand ? 34 : 18) : (ligne.grand ? 21 : 15)
             font.weight: ligne.reponse || ligne.grand ? 700 : 600
         }
-        Texte { width: parent.width; visible: text.length > 0; text: ligne.sous; color: ligne.encre; opacity: ligne.courant ? .84 : .62; elide: Text.ElideRight; maximumLineCount: 1; px: ligne.grand ? 14 : 13 }
+        Texte { width: parent.width; visible: text.length > 0; text: ligne.sous; color: ligne.encre; opacity: ligne.courant ? .92 : Kirigami.Theme.textColor.hslLightness > .5 ? .62 : .72; elide: Text.ElideRight; maximumLineCount: 1; px: ligne.grand ? 14 : 13 }
     }
     // Ce que fait Entrée sur la ligne choisie ; sa place est réservée, rien ne bouge quand la sélection change.
     Row {
