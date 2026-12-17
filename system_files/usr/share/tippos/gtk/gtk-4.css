@@ -1,0 +1,65 @@
+/* TippOS : applis GTK 4 et libadwaita. Seulement des couleurs prévues pour être changées, l'arrondi et les boutons de fenêtre.
+   Copié dans ~/.config/gtk-4.0 à chaque version : pour tes propres réglages, écris dans gtk.css, à côté. */
+@define-color accent_bg_color @theme_button_decoration_focus_breeze;   /* l'accent des Réglages, écrit par KDE dans colors.css. Pas la couleur de sélection : KDE la ternit. */
+@define-color accent_fg_color white;
+
+/* Un bloc par mode : l'appli ouverte change toute seule. Avant GTK 4.20, ces blocs sont ignorés et libadwaita garde ses couleurs. */
+@media (prefers-color-scheme: dark) {
+  @define-color window_bg_color #1c1e26;
+  @define-color window_fg_color #f2f3f7;
+  @define-color view_bg_color #15171d;
+  @define-color view_fg_color #f2f3f7;
+  @define-color headerbar_bg_color #1c1e26;
+  @define-color headerbar_fg_color #f2f3f7;
+  @define-color headerbar_backdrop_color #1c1e26;
+  @define-color sidebar_bg_color #23252e;
+  @define-color sidebar_fg_color #f2f3f7;
+  @define-color sidebar_backdrop_color #23252e;
+  @define-color secondary_sidebar_bg_color #1f2129;
+  @define-color secondary_sidebar_fg_color #f2f3f7;
+  @define-color secondary_sidebar_backdrop_color #1f2129;
+  @define-color card_bg_color rgba(255,255,255,0.055);
+  @define-color card_fg_color #f2f3f7;
+  @define-color dialog_bg_color #262933;
+  @define-color dialog_fg_color #f2f3f7;
+  @define-color popover_bg_color #262933;
+  @define-color popover_fg_color #f2f3f7;
+  @define-color destructive_bg_color #e5485c;
+  @define-color error_bg_color #e5485c;
+}
+@media (prefers-color-scheme: light) {
+  @define-color window_bg_color #f6f7fb;
+  @define-color window_fg_color #1b1d24;
+  @define-color view_bg_color #ffffff;
+  @define-color view_fg_color #1b1d24;
+  @define-color headerbar_bg_color #f6f7fb;
+  @define-color headerbar_fg_color #1b1d24;
+  @define-color headerbar_backdrop_color #f6f7fb;
+  @define-color sidebar_bg_color #eceef5;
+  @define-color sidebar_fg_color #1b1d24;
+  @define-color sidebar_backdrop_color #eceef5;
+  @define-color secondary_sidebar_bg_color #f1f3f8;
+  @define-color secondary_sidebar_fg_color #1b1d24;
+  @define-color secondary_sidebar_backdrop_color #f1f3f8;
+  @define-color card_bg_color #ffffff;
+  @define-color card_fg_color #1b1d24;
+  @define-color dialog_bg_color #f6f7fb;
+  @define-color dialog_fg_color #1b1d24;
+  @define-color popover_bg_color #ffffff;
+  @define-color popover_fg_color #1b1d24;
+  @define-color destructive_bg_color #d92d3f;
+  @define-color error_bg_color #d92d3f;
+}
+
+window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-left):not(.tiled-right):not(.tiled-bottom) { --window-radius: 20px; }
+
+/* Boutons de fenêtre : ronds de 28 px, 6 px entre eux, la croix rougit au survol */
+windowcontrols { border-spacing: 6px; }
+windowcontrols.end:not(.empty) { margin-right: 5px; }
+windowcontrols.start:not(.empty) { margin-left: 5px; }
+windowcontrols > button { min-width: 28px; min-height: 28px; padding: 0; margin: 0; }
+windowcontrols > button > image { min-width: 28px; min-height: 28px; padding: 0; border-radius: 14px; -gtk-icon-size: 16px; background-color: alpha(currentColor, .08); }
+windowcontrols > button:hover > image { background-color: alpha(currentColor, .18); }
+windowcontrols > button:active > image { background-color: alpha(currentColor, .26); }
+windowcontrols > button.close:hover > image { background-color: #f0505f; color: white; }
+windowcontrols > button.close:active > image { background-color: #d63a4a; color: white; }
