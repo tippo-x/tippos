@@ -677,8 +677,7 @@ QQC.ToolButton {
      ("        color: Qt.rgba(root.palette.window.r,\n                       root.palette.window.g,\n                       root.palette.window.b, root.backgroundColorOpacity)\n", "        color: root.sombre ? Qt.rgba(34/255, 34/255, 58/255, root.backgroundColorOpacity) : Qt.rgba(248/255, 248/255, 1, root.backgroundColorOpacity)\n"),
      ("        border.color: Qt.rgba(root.palette.windowText.r,\n                              root.palette.windowText.g,\n                              root.palette.windowText.b, 0.2)\n", "        border.color: Qt.rgba(1, 1, 1, root.sombre ? .18 : .7)\n"))
     changer(f"{G}/CaptureOverlay.qml",
-     ('                layer.enabled: true // improves the visuals of the opacity animation\n', "", 1), # une couche coupe l'ombre au carré
-     ('            layer.enabled: true // improves the visuals of the opacity animation\n', "", 2), # une couche coupe l'ombre au carré
+     ("            layer.enabled: true // improves the visuals of the opacity animation\n", "\n", 2), # une couche coupe l'ombre au carré
      ("action: AcceptAction {}\n", "action: AcceptAction {}\n                    principal: true\n", 2), ("action: RecordAction {}\n", "action: RecordAction {}\n                    principal: true\n"),
      ("        sourceComponent: Kirigami.Heading {\n            id: cropToolHelp\n", "        sourceComponent: Kirigami.Heading {\n            id: cropToolHelp\n            level: 3\n            font.weight: Font.DemiBold\n"),
      ("                color: Qt.alpha(palette.window, 0.9)\n            }\n            FontMetrics", "                color: palette.window.hslLightness < .5 ? Qt.rgba(34/255, 34/255, 58/255, .92) : Qt.rgba(248/255, 248/255, 1, .92)\n                border { width: 1; color: Qt.rgba(1, 1, 1, .18) }\n            }\n            FontMetrics"),
