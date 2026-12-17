@@ -1,0 +1,52 @@
+[Unit]
+Description=TippOS : profils d'énergie (Économie, Équilibré, Performance)
+Documentation=https://github.com/tippo-x/tippos
+Conflicts=power-profiles-daemon.service tlp.service auto-cpufreq.service cpupower.service
+After=dbus.service systemd-sysctl.service
+
+[Service]
+Type=dbus
+BusName=net.hadess.PowerProfiles
+ExecStart=/usr/libexec/tippos/energie
+Restart=on-failure
+StateDirectory=tippos-energie
+RuntimeDirectory=tippos-energie
+# Les valeurs d'avant survivent à un plantage, pas à un arrêt normal
+RuntimeDirectoryPreserve=restart
+
+# Rien n'est accessible en écriture, sauf les réglages des profils
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ReadWritePaths=-/sys/devices -/sys/module -/sys/firmware/acpi -/proc/sys/vm -/proc/sys/kernel/nmi_watchdog -/proc/sys/net/core/somaxconn
+NoNewPrivileges=yes
+# iw (économie du Wi-Fi) ; aucun autre pouvoir
+CapabilityBoundingSet=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
+DevicePolicy=closed
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+KeyringMode=private
+RemoveIPC=yes
+UMask=0022
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@resources @privileged
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=graphical.target
+# Prend la place de tuned et de tuned-ppd, même pour D-Bus et pour « tippos-apres-bureau » ; « systemctl disable tippos-energie » les rend
+Alias=tuned-ppd.service
+Alias=tuned.service
