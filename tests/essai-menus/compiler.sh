@@ -16,7 +16,7 @@ for c in darkly dock menus; do [ -d /out/$c ] && cp -a /out/$c/. /; done
 cp -a system_files/usr/share/. /usr/share/; cp -a system_files/etc/. /etc/
 { rpm -q plasma-workspace kwin qt6-qtbase; find /out/menus -type f | grep -v icons; cat /usr/lib64/qt6/qml/org/kde/plasma/core/qmldir; grep -rn "Meta+I" /usr/share/applications/systemsettings.desktop /usr/share/kglobalaccel 2>/dev/null; fc-list | grep -i "google sans flex" | head -2; } > /captures/faits.txt 2>&1
 cd /tmp; X=$(find /usr/share/plasma-wayland-protocols -name fake-input.xml | head -1); wayland-scanner client-header "$X" fi.h; wayland-scanner private-code "$X" fi.c
-gcc -I/tmp -o /usr/local/bin/souris /src/tests/essai-menus/souris.c fi.c -lwayland-client || echo "souris non compilée"
+gcc -I/tmp -o /usr/bin/souris /src/tests/essai-menus/souris.c fi.c -lwayland-client || echo "souris non compilée"
 useradd -m essai 2>/dev/null; chmod -R a+rw /dev/dri 2>/dev/null; chmod 777 /captures
 U=$(id -u essai); mkdir -p /run/dbus /run/user/$U; dbus-daemon --system --fork 2>/dev/null; (NetworkManager >/dev/null 2>&1 &); chown essai /run/user/$U; chmod 700 /run/user/$U
 while read -r mode langue echelle; do

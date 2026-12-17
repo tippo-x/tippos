@@ -402,7 +402,7 @@ PROJET = r'''cmake_minimum_required(VERSION 3.16)
 project(tippos-menus)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-find_package(ECM REQUIRED NO_MODULE)
+find_package(ECM 6.30 REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)
 include(KDECMakeSettings)
@@ -487,11 +487,12 @@ def bureau(sortie, version):
     icones(sortie)
     # Infobulles de la barre : KDE préfère la copie compilée dans sa bibliothèque ; sans la ligne « prefer », il lit celle du disque
     k = "usr/lib64/qt6/qml/org/kde/plasma/core"; m = open(f"/{k}/qmldir", encoding="utf-8").read()
-    if "private/DefaultToolTip.qml" not in m or not os.path.exists(f"/{k}/private/DefaultToolTip.qml"):
+    r = re.search(r"^DefaultToolTip \S+ (\S+)$", m, re.M)
+    if not r or not os.path.exists(f"/{k}/{r[1]}"):
         print("Infobulles de la barre inchangées : module org.kde.plasma.core différent"); return
-    os.makedirs(f"{sortie}/{k}/private", exist_ok=True)
+    os.makedirs(os.path.dirname(f"{sortie}/{k}/{r[1]}"), exist_ok=True)
     open(f"{sortie}/{k}/qmldir", "w", encoding="utf-8").write(re.sub(r"^prefer .*\n", "", m, flags=re.M))
-    open(f"{sortie}/{k}/private/DefaultToolTip.qml", "w", encoding="utf-8").write(INFOBULLE)
+    open(f"{sortie}/{k}/{r[1]}", "w", encoding="utf-8").write(INFOBULLE)
     print("Bureau : clic droit, infobulles et icônes TippOS")
 
 if __name__ == "__main__":
