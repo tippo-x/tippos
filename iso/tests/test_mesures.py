@@ -24,6 +24,11 @@ for s in ("boutons-fenetre.py", "verre.py"):
     with tempfile.TemporaryDirectory() as d:
         shutil.copy(f"{R}/build_files/{s}", d); r = subprocess.run([sys.executable, "-B", f"{d}/{s}", d], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"})
         if r.returncode == 0 or "::warning" not in r.stdout or "mesures.py" not in r.stdout: fautes.append(f"{s} : l'absence de mesures.py passe en silence")
+# Panneaux : une pièce livrée sans celle dont elle se sert, et le panneau ne s'ouvre plus du tout (vu avec le presse-papiers)
+p = lire("build_files/panneaux.py"); pieces = dict(re.findall(r'P\["(Tip\w+)"\] = \'\'\'(.*?)\'\'\'', p, re.S))
+for liste in re.findall(r'(?:BASE|noms) = "(Tip[^"]+)"', p):
+    for n in liste.split():
+        for m in set(re.findall(r"\b(Tip[A-Z]\w+) \{", pieces.get(n, ""))) - set(liste.split()): fautes.append(f"panneaux.py : {n} se sert de {m}, absent de la même liste")
 # Une application : l'apostrophe droite trahit un texte non relu
 for f in glob.glob(f"{R}/build_files/applis/**/*.qml", recursive=True):
     for n, l in enumerate(open(f, encoding="utf-8"), 1):

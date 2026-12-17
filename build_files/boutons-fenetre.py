@@ -181,13 +181,11 @@ F["kstyle/tippos.cpp"] = r'''// Fenêtres TippOS : ce que Darkly ne sait pas fai
 #include <QApplication>
 #include <QDockWidget>
 #include <QEvent>
-#include <QFile>
 #include <QLayout>
 #include <QMainWindow>
 #include <QMenuBar>
 #include <QMouseEvent>
 #include <QPointer>
-#include <QStandardPaths>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
@@ -731,10 +729,6 @@ void polir(QWidget *w)
     if (w->inherits("DolphinMainWindow")) {
         w->setProperty("tippos_poli", true);
         new BarreFondue(static_cast<QMainWindow *>(w));
-        // Première ouverture : KDE lit la taille dans un fichier d'état personnel, jamais dans /etc/xdg ; sans lui, 760 x 560, et le panneau latéral est coupé
-        const QString etat = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + QStringLiteral("/dolphinstaterc");
-        if (!QFile::exists(etat))
-            w->resize(920, 700);
     } else if (w->inherits("KFilePlacesView")) {
         w->setProperty("tippos_poli", true);
         auto v = static_cast<QAbstractItemView *>(w);

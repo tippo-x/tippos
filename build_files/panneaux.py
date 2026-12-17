@@ -604,7 +604,7 @@ NOMS_COURTS = '''        TextMetrics { id: mesure; font: label.font
                 [/kscreen/i, ["Écran", "画面", "Display"]],
                 [/devicenotifier/i, ["Disques", "ディスク", "Disks"]],
                 [/kde ?connect/i, ["Téléphone", "スマホ", "Phone"]],
-                [/drkonqi|crash|plantage|クラッシュ/i, ["Rapports", "レポート", "Reports"]]];
+                [/drkonqi|crash|plantage|Configurer le rapport|クラッシュ/i, ["Rapports", "レポート", "Reports"]]];
             for (const c of connus) if (c[0].test(cle)) return c[1][i];
             mesure.text = nom;
             if (!nom.includes(" ") && mesure.advanceWidth > largeur && nom.includes("-")) return nom.replace("-", "-\\n");      // « Presse-papiers » : au trait d'union, plutôt qu'en plus petit
@@ -1181,7 +1181,7 @@ def presse_applet(S):
     changer(f"{S}/plasma-workspace/applets/clipboard/qml/main.qml", ("        collapseMarginsHint: true\n",
         "        collapseMarginsHint: true\n        readonly property real tipposHauteur: Math.max(230, Math.min(470, 46 + (stack.initialItem?.view?.contentHeight ?? 0)))\n"))
 def presse_papiers(D):
-    noms = "TipTexte TipTrace TipRond TipEntete TipRecherche TipOnglets TipOnglet TipVide TipBouton TipSurbrillance TipDefilement".split()
+    noms = "TipTexte TipTrace TipRond TipCarte TipEntete TipRecherche TipOnglets TipOnglet TipVide TipBouton TipSurbrillance TipDefilement".split()
     for n in noms: ecrire(f"{D}/{n}.qml", P[n])
     # Le module lit ses fichiers dans le programme (« prefer ») ; sans cette ligne, il lit ceux du disque
     q = re.sub(r"(?m)^prefer .*\n", "", lire(f"{D}/qmldir"))
