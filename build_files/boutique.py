@@ -45,6 +45,8 @@ titres = entre(w, '<object class="AdwViewSwitcher">', '<object class="GtkLabel">
 libelle = entre(w, '<object class="GtkLabel"><property name="label" translatable="yes">Bazaar', '<style><class name="title"/>', "titre du haut")
 LATERAL = ('<object class="GtkBox"><child><object class="GtkBox" id="tippos_lateral"><property name="orientation">1</property><property name="width-request">212</property><style><class name="tippos-lateral"/></style>'
     '<child><object class="AdwViewSwitcherSidebar"><property name="stack">main_view_stack</property><property name="vexpand">true</property></object></child></object></child><child>')
+PREMIERE = "The first time, the store downloads its catalog. This can take two minutes. After that, it opens much faster."
+ATTENTE = '<object class="GtkLabel"><property name="label" translatable="yes">Refreshing</property>' + prop("wrap", "true") + prop("justify", 2) + prop("margin-bottom", 24) + '<style><class name="title-3"/></style></object>'
 retoucher("bz-window.ui",
     (selection + decouvrir, decouvrir + selection),
     ('<property name="child"><object class="AdwToolbarView" id="toolbar_view">', f'<property name="child">{LATERAL}<object class="AdwToolbarView" id="toolbar_view">{prop("hexpand", "true")}'),
@@ -54,6 +56,11 @@ retoucher("bz-window.ui",
     (prop("icon-name", "open-menu-symbolic"), prop("icon-name", "view-more-horizontal-symbolic")),
     (prop("default-width", 1220), prop("default-width", 1180)), (prop("default-height", 900), prop("default-height", 800)),
     ('<setter object="toolbar_view" property="reveal-bottom-bars">true</setter>', '<setter object="toolbar_view" property="reveal-bottom-bars">true</setter><setter object="tippos_lateral" property="visible">false</setter>'),
+    # Tout premier lancement : le catalogue est téléchargé puis rangé, une à deux minutes. Les fois suivantes, il est relu du disque (~/.cache/io.github.kolunmi.Bazaar).
+    # L'explication n'arrive qu'après quatre secondes : on ne la voit donc jamais passer lors d'un lancement ordinaire.
+    (ATTENTE, ATTENTE.replace(prop("margin-bottom", 24), prop("margin-bottom", 6)) + '</child><child><object class="AdwClamp">' + prop("maximum-size", 400) + '<property name="child"><object class="GtkLabel"><property name="label" translatable="yes">' + PREMIERE + '</property>'
+        + prop("wrap", "true") + prop("justify", 2) + '<style><class name="tippos-attente"/></style></object></property></object></child><child><object class="GtkLabel">' + prop("margin-top", 12) + prop("margin-bottom", 24) + prop("ellipsize", 3)
+        + '<binding name="label"><lookup name="background-task-label" type="BzStateInfo"><lookup name="state" type="BzWindow">BzWindow</lookup></lookup></binding><style><class name="tippos-attente"/><class name="numeric"/></style></object>'),
     ('<binding name="revealed"><closure function="invert_boolean" type="gboolean"><lookup name="donation-prompt-dismissed" type="BzStateInfo"><lookup name="state" type="BzWindow">BzWindow</lookup></lookup></closure></binding>', prop("revealed", "false")))
 
 # ---- 3. Page d'accueil : onglets à gauche et « Tout voir » à droite sur la même ligne ; rien pour les téléphones
@@ -89,15 +96,19 @@ retoucher("bz-category-tile.ui",
 
 # ---- 5. Feuille de style : celle de Bazaar, puis la nôtre, avec l'arrondi des autres fenêtres
 m = re.search(r"(?m)^CornerRadius=(\d+)", open("/etc/xdg/darklyrc", encoding="utf-8").read()) if os.path.exists("/etc/xdg/darklyrc") else None
-ecrire("style.css", lire("style.css") + "\n" + open(f"{ICI}/boutique.css", encoding="utf-8").read().replace("@ARRONDI@", f"{m[1] if m else 16}px"))
+ecrire("style.css", lire("style.css") + "\n" + open(f"{ICI}/boutique.css", encoding="utf-8").read().replace("@ARRONDI@", f"{m[1] if m else 16}px") + """
+/* Premier lancement : l'explication et l'étape en cours, seulement si l'attente dure */
+@keyframes tippos-arrive { from { opacity: 0; } to { opacity: .62; } }
+.tippos-attente { font-size: 14px; opacity: .62; animation: tippos-arrive 300ms ease-out 4s both; }
+""")
 
 # ---- 6. Textes : la boutique s'appelle « Boutique », et les boutons disent « Tout voir »
 MO = "/usr/share/locale/{}/LC_MESSAGES/bazaar.mo"; PLURIELS = {}
 TEXTES = {
-    "fr": {"Software": "Boutique", "Explore": "Découvrir", "Search": "Rechercher", "Browse Categories": "Catégories", "Search Apps, Games, Software": "Applis, jeux, logiciels…", "We​ ♥​ Games": "Jeux", "_About Bazaar": "À _propos", "_Quit Bazaar": "_Quitter", "Refreshing": "Un instant…", "*": "Tout voir"},
-    "ja": {"Software": "ストア", "Explore": "見つける", "Curated": "おすすめ", "Library": "ライブラリ", "Browse Categories": "カテゴリ", "New": "新着", "Popular": "人気", "Trending": "話題", "Updated": "更新", "We​ ♥​ Games": "ゲーム", "_About Bazaar": "このアプリについて(_A)", "_Quit Bazaar": "終了(_Q)", "*": "すべて見る"},
-    "en": {"Software": "Software", "Explore": "Discover", "Curated": "Picks", "Browse Categories": "Categories", "Search Apps, Games, Software": "Apps, games, software…", "We​ ♥​ Games": "Games", "_About Bazaar": "_About", "_Quit Bazaar": "_Quit", "Refreshing": "One moment…", "*": "See all"},
-    "de": {"Software": "Software", "*": "Alle anzeigen"}, "es": {"Software": "Tienda", "*": "Ver todo"}, "ko": {"Software": "스토어", "*": "모두 보기"},
+    "fr": {"Software": "Boutique", "Explore": "Découvrir", "Search": "Rechercher", "Browse Categories": "Catégories", "Search Apps, Games, Software": "Applis, jeux, logiciels…", "We​ ♥​ Games": "Jeux", "_About Bazaar": "À _propos", "_Quit Bazaar": "_Quitter", "Refreshing": "Un instant…", "Writing to cache…": "Presque prêt…", PREMIERE: "La première fois, la boutique télécharge son catalogue. Cela peut prendre deux minutes. Ensuite, elle s'ouvrira bien plus vite.", "*": "Tout voir"},
+    "ja": {"Software": "ストア", "Explore": "見つける", "Curated": "おすすめ", "Library": "ライブラリ", "Browse Categories": "カテゴリ", "New": "新着", "Popular": "人気", "Trending": "話題", "Updated": "更新", "We​ ♥​ Games": "ゲーム", "_About Bazaar": "このアプリについて(_A)", "_Quit Bazaar": "終了(_Q)", PREMIERE: "初回はカタログをダウンロードします。2分ほどかかることがあります。次回からはずっと早く開きます。", "*": "すべて見る"},
+    "en": {"Software": "Software", "Explore": "Discover", "Curated": "Picks", "Browse Categories": "Categories", "Search Apps, Games, Software": "Apps, games, software…", "We​ ♥​ Games": "Games", "_About Bazaar": "_About", "_Quit Bazaar": "_Quit", "Refreshing": "One moment…", "Writing to cache…": "Almost ready…", "*": "See all"},
+    "de": {"Software": "Software", PREMIERE: "Beim ersten Mal wird der Katalog heruntergeladen. Das kann zwei Minuten dauern. Danach geht es viel schneller.", "*": "Alle anzeigen"}, "es": {"Software": "Tienda", PREMIERE: "La primera vez, la tienda descarga su catálogo. Puede tardar dos minutos. Después se abrirá mucho más rápido.", "*": "Ver todo"}, "ko": {"Software": "스토어", PREMIERE: "처음에는 카탈로그를 내려받습니다. 2분 정도 걸릴 수 있습니다. 다음부터는 훨씬 빨리 열립니다.", "*": "모두 보기"},
 }
 MODELE = catalogue(MO.format("fr")); PLUS = [k for k in MODELE if isinstance(k, str) and re.match(r"More [A-Z]", k) and k != "More Add-Ons"]
 if len(PLUS) < 15: stop("les textes des boutons « Plus de… » ont changé")
@@ -106,8 +117,9 @@ for l, t in TEXTES.items():
     if l == "en": c = {"": "Content-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=2; plural=n != 1;\n"}
     elif os.path.exists(p): c = catalogue(p); PLURIELS = pluriels(p)
     else: continue
-    for k, v in t.items():
-        if k not in ("*", "Software") and k not in MODELE: stop(f"texte disparu : {k}")
+    # Titre de la fenêtre : « Boutique », puis le nom de la page ouverte, au lieu de « Bazaar — Boutique »
+    for k, v in {**t, "Bazaar": t["Software"], "Bazaar — %s": "%s"}.items():
+        if k not in ("*", "Software", PREMIERE) and k not in MODELE: stop(f"texte disparu : {k}")
         if k != "*": c[k] = v
     for k in PLUS: c[k] = t["*"]
     ecrire_mo(p, c, PLURIELS)
@@ -126,4 +138,8 @@ for p, a, b in ((f"/usr/share/applications/{NOM}.desktop", "Exec=bazaar-daemon",
 for p in glob.glob("/usr/share/ublue-os/bazaar/*.jxl") + ["/usr/share/ublue-os/bazaar/hooks.py"]:
     if os.path.exists(p): os.remove(p)                                 # bannières et messages de Bazzite, plus utilisés
 subprocess.run(["glib-compile-schemas", "/usr/share/glib-2.0/schemas"], check=True)
+# ---- 8. Icône : Bazaar impose le jeu d'icônes Adwaita à ses écrans, donc GTK envoie à KWin l'icône du dossier commun (hicolor), celle d'origine
+A = f"/usr/share/icons/TippOS/apps/scalable/{NOM}.svg"; B = f"/usr/share/icons/hicolor/scalable/apps/{NOM}.svg"
+if os.path.exists(A) and os.path.exists(B): open(B, "wb").write(open(A, "rb").read())
+else: print("::warning title=TippOS::Icône de la boutique introuvable : celle d'origine dans Alt+Tab")
 print("Boutique TippOS posée")

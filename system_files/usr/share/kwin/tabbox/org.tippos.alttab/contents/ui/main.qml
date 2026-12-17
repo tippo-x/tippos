@@ -5,6 +5,7 @@ import QtQuick.Window
 import org.kde.kirigami as Kirigami
 import org.kde.kwin as KWin
 import org.kde.plasma.core as PlasmaCore
+import "titres.js" as Titres
 
 KWin.TabBoxSwitcher {
     id: tabBox
@@ -67,10 +68,11 @@ KWin.TabBoxSwitcher {
                         required property int index
                         required property var model
                         readonly property bool choisie: GridView.isCurrentItem
+                        readonly property string nom: Titres.titre(model.caption, apercu.client?.desktopFileName, apercu.client?.resourceClass, Qt.locale().name)
                         width: contenu.plan.l; height: contenu.plan.h
                         hoverEnabled: true
                         onClicked: tabBox.model.activate(index)
-                        Accessible.role: Accessible.Button; Accessible.name: model.caption
+                        Accessible.role: Accessible.Button; Accessible.name: nom
 
                         Rectangle {
                             anchors.fill: parent; radius: 16
@@ -92,7 +94,7 @@ KWin.TabBoxSwitcher {
                         }
                         Text {
                             anchors { left: icone.right; leftMargin: 8; right: cadre.right; rightMargin: fermer.visible ? 30 : 0; verticalCenter: icone.verticalCenter }
-                            text: vignette.model.caption
+                            text: vignette.nom
                             textFormat: Text.PlainText
                             elide: Text.ElideRight; maximumLineCount: 1
                             color: Kirigami.Theme.textColor
