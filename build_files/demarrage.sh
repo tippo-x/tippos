@@ -7,9 +7,11 @@ D=${1:-/usr/lib/systemd/system}; S=/usr/lib/systemd/system
 INUTILES="input-remapper lvm2-monitor lvm-devices-import mcelog gssproxy sssd rpc-statd-notify kmsconvt@tty1 systemd-homed systemd-homed-activate uresourced vboxservice vmtoolsd vgauthd incus-workaround systemd-pstore"
 for u in $INUTILES; do systemctl disable "$u.service" 2>/dev/null; done
 # 2. Utiles, mais pas avant le bureau : lancés 25 secondes après le démarrage, sans se bousculer
-APRES="tuned.service tuned-ppd.service ModemManager.service smartd.service greenboot-healthcheck.service bootloader-update.service cardwired.service thermald.service intel_lpmd.service lm_sensors.service cups.service cups.path avahi-daemon.service chronyd.service auditd.service firewalld.service tippos-variante.service bazzite-flatpak-manager.service bazzite-hardware-setup.service"
+APRES="tuned.service tuned-ppd.service ModemManager.service smartd.service bootloader-update.service cardwired.service thermald.service intel_lpmd.service lm_sensors.service cups.service cups.path avahi-daemon.service chronyd.service auditd.service firewalld.service tippos-variante.service"
 GARDES="firewalld.service auditd.service"          # sécurité : jamais repoussés
-L=""; for u in $APRES; do case " $GARDES " in *" $u "*) continue;; esac; [ -e "$S/$u" ] && systemctl is-enabled -q "$u" 2>/dev/null && { systemctl disable "$u" 2>/dev/null; L="$L $u"; }; done
+# JAMAIS repoussés : bazzite-hardware-setup (règle le matériel puis REDÉMARRE au premier démarrage : il doit le faire avant la connexion) et greenboot (sans lui, retour à l'ancienne version)
+redemarre() { local f; for f in $(sed -nE 's/^ExecStart=[-+!@:]*([^ ]+).*/\1/p' "$S/$1" "$S/$1.d/"*.conf 2>/dev/null); do head -c 2 "$f" 2>/dev/null | grep -q '#!' && grep -qE 'systemctl (soft-)?reboot|shutdown -r|^[^#]*\breboot\b' "$f" && return 0; done; grep -q '^RefuseManualStart=yes' "$S/$1"; }
+L=""; for u in $APRES; do case " $GARDES " in *" $u "*) continue;; esac; [ -e "$S/$u" ] && redemarre "$u" && { echo "démarrage : $u peut redémarrer le PC, laissé à sa place"; continue; }; [ -e "$S/$u" ] && systemctl is-enabled -q "$u" 2>/dev/null && { systemctl disable "$u" 2>/dev/null; L="$L $u"; }; done
 [ -n "$L" ] && echo "$L" > "${LISTE:-/usr/share/tippos/apres-bureau}"
 cat > "$D/tippos-apres-bureau.service" <<'U'
 [Unit]
