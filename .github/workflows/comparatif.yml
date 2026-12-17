@@ -10,10 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: lubuntu, mode: live, clic: "583,838" }
-          - { nom: kubuntu, mode: live, clic: "564,845" }
-          - { nom: antix, mode: live, tty: true }
-          - { nom: fedora-kde, mode: live }
+          - { nom: bazzite, mode: installe, dm: plasmalogin, image: "ghcr.io/ublue-os/bazzite:stable" }
     steps:
       - run: echo "FIN=$(( $(date +%s) + 115 * 60 ))" >> "$GITHUB_ENV"; echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
