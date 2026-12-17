@@ -1,0 +1,25 @@
+name: Essai des Réglages (temporaire)
+on: { push: { branches: [ui-reglages] } }
+permissions: { contents: read }
+concurrency: { group: essai-reglages, cancel-in-progress: true }
+jobs:
+  captures:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Inventaire
+        run: |
+          mkdir -p captures
+          sudo docker run --rm -v "$PWD:/src" -v "$PWD/captures:/captures" ghcr.io/tippo-x/tippos-amd:essai bash -c '
+            rpm -q systemsettings plasma-desktop plasma-workspace kf6-kirigami kf6-kcmutils kf6-qqc2-desktop-style qt6-qtbase > /captures/versions.txt
+            ls /usr/lib64/qt6/bin/qtplugininfo || dnf5 -y install qt6-qttools-devel qt6-qtbase-devel >/dev/null 2>&1; ls /usr/lib64/qt6/bin/qtplugininfo
+            python3 /src/tests/essai-reglages/inventaire.py > /captures/kcms.txt
+            grep -l "X-KDE-System-Settings-Parent" -r /usr/share/applications /usr/share/plasma/kcms /usr/share/systemsettings 2>/dev/null > /captures/externes.txt
+            for f in $(grep applications /captures/externes.txt); do echo "== $f"; grep -E "^(Name|Name.fr.|Name.ja.|Icon|X-KDE)" $f; done >> /captures/externes.txt
+            rpm -ql systemsettings | grep -v -E "locale|doc" > /captures/fichiers.txt
+            cp -r /usr/share/systemsettings /captures/ss; cp -r /usr/lib64/qt6/qml/org/kde/kirigami/templates /usr/lib64/qt6/qml/org/kde/desktop /usr/lib64/qt6/qml/org/kde/kcmutils /captures/ 2>/dev/null
+            which cage kwin_wayland grim qml-qt6 dbus-run-session Xvfb xdotool weston >> /captures/versions.txt; true'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: captures, path: captures }
