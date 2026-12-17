@@ -8,10 +8,14 @@ ListView {
     readonly property var pal: f.pal
     function reculer() { if (f.rchemin === "") { f.rid = ""; f.rmessage = ""; } else f.parcourir(f.rid, f.parent(f.rchemin)); }
     property Item avant: null                   // le bouton qui a ouvert cette page : le clavier y revient en sortant
-    onVisibleChanged: Qt.callLater(() => { const i = visible ? headerItem?.retour : avant; if (i) i.forceActiveFocus(Qt.OtherFocusReason); })
+    function viser() { const i = visible ? headerItem?.retour : avant; if (i) i.forceActiveFocus(Qt.OtherFocusReason); }
+    onVisibleChanged: Qt.callLater(viser)
     Keys.onEscapePressed: reculer()
     clip: true; boundsBehavior: Flickable.StopAtBounds
-    model: f.entrees; currentIndex: -1; keyNavigationEnabled: false
+    model: f.entrees; keyNavigationEnabled: false
+    // Sans « ligne courante », qui prendrait le clavier à chaque nouvelle liste
+    onCurrentIndexChanged: currentIndex = -1
+    onCountChanged: { currentIndex = -1; if (visible) Qt.callLater(viser); }
     ScrollBar.vertical: ScrollBar { id: sb; policy: ScrollBar.AsNeeded; padding: 3; width: 11
         contentItem: Rectangle { radius: 3; color: v.pal.texte; opacity: sb.active && sb.size < 1 ? .32 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } } }
 
