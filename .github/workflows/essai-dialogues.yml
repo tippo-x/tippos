@@ -1,0 +1,16 @@
+name: Essai dialogues (temporaire)
+on: { push: { branches: [ui-dialogues] } }
+permissions: { contents: read }
+concurrency: { group: essai-dialogues, cancel-in-progress: true }
+jobs:
+  voir:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          sudo docker run --rm ghcr.io/tippo-x/tippos-amd:essai bash -c '
+            rpm -q plasma-workspace polkit-kde xdg-desktop-portal-kde spectacle plasma-milou plasma-milou libplasma kf6-kirigami kf6-kirigami-addons kf6-prison qt6-qtbase kwin layer-shell-qt kquickimageeditor kf6-kdeclarative plasma-desktop
+            for p in polkit-kde xdg-desktop-portal-kde spectacle plasma-milou; do echo "== $p"; rpm -ql $p | grep -v "locale\|/doc/\|license" | head -60; rpm -q --requires $p | sort -u | tr "\n" " "; echo; done
+            ls /usr/share/plasma/shells/org.kde.plasma.desktop/contents; rpm -qf /usr/bin/krunner; find / -path "*krunner*" -name "*.qml" 2>/dev/null
+            ls /usr/lib64/qt6/qml/org/kde; rpm -qa | grep -i "imageedit"
+            which cage kwin_wayland grim spectacle qml-qt6 dbus-run-session Xvfb weston wtype pkexec plasmawindowed'
