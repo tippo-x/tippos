@@ -6,12 +6,12 @@ import QtQuick.Controls.impl
 ApplicationWindow {
     id: f
     visible: true
-    width: 700; height: 840; minimumWidth: 560; minimumHeight: 560
+    width: 760; height: 800; minimumWidth: 620; minimumHeight: 560
     title: t("My PC", "Mon PC", "このPC")
     SystemPalette { id: systeme }
     readonly property bool sombre: systeme.window.hslLightness < .5
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: sombre ? "#3ddc97" : "#0b7a4b", alerte: sombre ? "#ff7b7b" : "#c22f2f", attention: sombre ? "#ffb454" : "#a85d00" })
-    color: Qt.alpha(systeme.window, .72)
+    color: Qt.alpha(systeme.window, .80)
     font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
@@ -161,6 +161,27 @@ ApplicationWindow {
         "manette.presente": ["A controller is connected.", "Une manette est branchée.", "コントローラーが接続されています。"],
         "manette.aucune": ["No controller. Not a problem: plug one in when you want to play.", "Pas de manette. Pas un problème : branches-en une quand tu veux jouer.", "コントローラーはありません。遊ぶときに接続すれば問題ありません。"] })
 
+    // En une ligne dans la liste, quand il n'y a rien à faire ; la phrase entière est au survol et dans le rapport
+    readonly property var courts: ({
+        "gpu.bon": ["Right for your card (%1)", "Adapté à ta carte (%1)", "カードに適しています (%1)"], "gpu.virtuel": ["Simulated by the virtual machine", "Simulé par la machine virtuelle", "仮想マシンによるエミュレート"],
+        "gpu.reserve": ["Set aside for a virtual machine", "Carte réservée à une machine virtuelle", "仮想マシン用に確保"], "gpu.autre": ["Unknown driver (%1)", "Pilote inconnu (%1)", "不明なドライバー (%1)"], "gpu.aucune_carte": ["Graphics card not found", "Carte graphique introuvable", "グラフィックカードが見つかりません"],
+        "3d.bonne": ["Active on the graphics card", "Active sur la carte graphique", "グラフィックカードで動作中"], "3d.vm": ["Simulated by the virtual machine", "Simulée par la machine virtuelle", "仮想マシンによるエミュレート"], "3d.sans_outil": ["Can't be checked here", "Vérification impossible ici", "確認できません"],
+        "son.bon": ["Ready", "Prêt", "準備完了"], "son.service": ["Doesn't answer right now", "Ne répond pas pour l'instant", "現在応答がありません"],
+        "micro.bon": ["Ready", "Prêt", "準備完了"], "micro.aucun": ["None on this PC", "Aucun sur ce PC", "このPCにはありません"], "micro.service": ["Doesn't answer right now", "Ne répond pas pour l'instant", "現在応答がありません"],
+        "webcam.bonne": ["Ready", "Prête", "準備完了"], "webcam.aucune": ["None on this PC", "Aucune sur ce PC", "このPCにはありません"],
+        "wifi.connecte": ["Connected", "Connecté", "接続済み"], "wifi.aucun": ["No Wi-Fi card, a cable works", "Pas de carte Wi-Fi, le câble suffit", "Wi-Fiカードなし（有線は使えます）"], "wifi.libre": ["Unused, you're on a cable", "Inutilisé, tu es sur câble", "未使用（有線で接続中）"], "wifi.service": ["Can't be checked right now", "Vérification impossible pour l'instant", "現在確認できません"],
+        "bluetooth.allume": ["On", "Activé", "オン"], "bluetooth.aucun": ["None on this PC", "Absent de ce PC", "このPCにはありません"], "bluetooth.service": ["Can't be checked right now", "Vérification impossible pour l'instant", "現在確認できません"],
+        "espace.bon": ["%1 GB free out of %2 GB", "%1 Go libres sur %2 Go", "空き %1 GB / %2 GB"], "espace.sans_mesure": ["Can't be measured", "Mesure impossible", "測定できません"],
+        "disques.bon": ["No problem reported", "Aucun problème signalé", "問題なし"], "disques.jamais_lu": ["Can't be read without an administrator", "Illisible sans administrateur", "管理者権限が必要です"], "disques.desactive": ["Not reported by the disk", "Le disque ne la donne pas", "ディスクが報告していません"],
+        "disques.non_supporte": ["Not reported by the disk", "Le disque ne la donne pas", "ディスクが報告していません"], "disques.indisponible": ["Can't be checked right now", "Vérification impossible pour l'instant", "現在確認できません"], "disques.aucun": ["Not reported, that's normal here", "Non communiquée, c'est normal ici", "報告なし（ここでは正常）"],
+        "temperatures.bon": ["Normal", "Normales", "正常"], "temperatures.aucun_capteur": ["Can't be read on this PC", "Illisibles sur ce PC", "このPCでは読み取れません"],
+        "batterie.bonne": ["In good shape, %1% worn", "En bon état, usée à %1 %", "良好（劣化 %1%）"], "batterie.invisible": ["Not found", "Introuvable", "見つかりません"], "batterie.aucune": ["None, normal for a desktop PC", "Aucune, normal pour un PC de bureau", "なし（デスクトップPCでは正常）"], "batterie.sans_mesure": ["Doesn't report its wear", "Ne donne pas son usure", "劣化度の報告なし"],
+        "maj.rien": ["Nothing is waiting", "Rien en attente", "待機中の更新なし"], "maj.illisible": ["Can't be checked right now", "Vérification impossible pour l'instant", "現在確認できません"],
+        "secureboot.actif": ["On", "Activé", "オン"], "secureboot.inactif": ["Off, nothing wrong with that", "Désactivé, rien d'anormal", "オフ（問題ありません）"], "secureboot.bios": ["Not available in classic BIOS mode", "N'existe pas en mode BIOS classique", "従来のBIOSモードでは利用不可"], "secureboot.illisible": ["Can't be read", "Illisible", "読み取れません"],
+        "manette.presente": ["Connected", "Branchée", "接続済み"], "manette.aucune": ["None connected", "Aucune branchée", "接続なし"] })
+    readonly property var dessins: ({ gpu: ["carte", "violet"], "3d": ["cube", "violet"], son: ["son", "rose"], micro: ["micro", "rose"], webcam: ["camera", "rose"], wifi: ["wifi", "bleu"], bluetooth: ["bluetooth", "bleu"], espace: ["disque", "orange"], disques: ["coeur", "orange"],
+        temperatures: ["temperature", "lagon"], batterie: ["batterie", "lagon"], maj: ["telecharger", "bleu"], secureboot: ["cadenas", "nuit"], manette: ["manette", "gris"] })
+
     function tempsTexte(v) {
         if (!v || !v.max) return "";
         const n = { cpu: t("processor", "processeur", "プロセッサー"), gpu: t("graphics card", "carte graphique", "グラフィックカード"), disque: t("disk", "disque", "ディスク") }; const r = [];
@@ -168,7 +189,10 @@ ApplicationWindow {
         return r.join(", ");
     }
     function phrase(c) {
-        const p = phrases[c.id + "." + c.code];
+        return remplir(phrases[c.id + "." + c.code], c);
+    }
+    function court(c) { return remplir(courts[c.id + "." + c.code] || phrases[c.id + "." + c.code], c); }
+    function remplir(p, c) {
         if (!p) return t("I can't tell.", "Je ne sais pas.", "判断できません。");
         const v = c.valeur; let a = "", b = "";
         if (c.id === "espace" && v) { a = String(v.libre_go).replace(".", t(".", ",", ".")); b = String(v.total_go); }
@@ -178,8 +202,6 @@ ApplicationWindow {
         return t(p[0], p[1], p[2]).replace("%1", a).replace("%2", b);
     }
     function titreDe(id) { const x = titres[id]; return x ? t(x[0], x[1], x[2]) : id; }
-    function couleur(e) { return e === "ok" ? pal.ok : e === "regarder" ? pal.attention : e === "probleme" ? pal.alerte : Qt.alpha(pal.texte, .5); }
-    function signe(e) { return e === "ok" ? "✓" : e === "regarder" ? "!" : e === "probleme" ? "✕" : e === "inconnu" ? "?" : "–"; }
     function motEtat(e) { return e === "ok" ? t("OK", "OK", "OK") : e === "regarder" ? t("CHECK", "À REGARDER", "要確認") : e === "probleme" ? t("PROBLEM", "PROBLÈME", "問題") : e === "inconnu" ? t("UNKNOWN", "JE NE SAIS PAS", "不明") : t("NOT PRESENT (normal)", "ABSENT (normal)", "なし (問題なし)"); }
     function libelleAction(a) {
         if (a === "corriger:wifi") return t("Turn Wi-Fi on", "Activer le Wi-Fi", "Wi-Fiをオンにする");
@@ -210,6 +232,27 @@ ApplicationWindow {
     readonly property int nRegarder: controles.filter(c => c.etat === "regarder").length
     readonly property int nInconnu: controles.filter(c => c.etat === "inconnu").length
     readonly property string verdict: charge || controles.length === 0 ? "attente" : nProbleme > 0 ? "probleme" : nRegarder > 0 ? "regarder" : "ok"
+
+    readonly property var aRegarder: triees.filter(c => c.etat === "probleme" || c.etat === "regarder")
+    // Pendant la première lecture, la liste a déjà sa forme : rien ne saute à l'arrivée des réponses
+    readonly property var autres: controles.length > 0 ? triees.filter(c => c.etat !== "probleme" && c.etat !== "regarder") : charge ? Object.keys(titres).map(id => ct(id, "", "")) : []
+    readonly property string bilan: verdict === "attente" ? (charge ? t("Taking a look…", "Je regarde…", "確認しています…") : t("I couldn't check this PC.", "Je n'ai pas pu vérifier ce PC.", "このPCを確認できませんでした。"))
+        : verdict === "ok" ? (nInconnu ? t(nInconnu > 1 ? "Everything looks fine. %1 things can't be checked." : "Everything looks fine. %1 thing can't be checked.", nInconnu > 1 ? "Tout va bien. %1 points impossibles à vérifier." : "Tout va bien. %1 point impossible à vérifier.", "すべて順調です（確認できない項目 %1 件）。").arg(nInconnu) : t("Everything looks fine.", "Tout va bien.", "すべて順調です。"))
+        : verdict === "regarder" ? t("Mostly fine, %1 to look at.", "Presque tout va bien, %1 à regarder.", "ほぼ順調です（要確認 %1 件）。").arg(nRegarder)
+        : [t(nProbleme > 1 ? "%1 things to fix" : "%1 thing to fix", nProbleme > 1 ? "%1 points à régler" : "%1 point à régler", "問題 %1 件").arg(nProbleme), nRegarder ? t("%1 to look at", "%1 à regarder", "要確認 %1 件").arg(nRegarder) : ""].filter(x => x).join(t(", ", ", ", "、")) + t(".", ".", "")
+    function taille(go) { return go >= 1000 ? (go / 1000).toFixed(go % 1000 ? 1 : 0).replace(".", t(".", ",", ".")) + t(" TB", " To", " TB") : go + t(" GB", " Go", " GB"); }
+    readonly property var machine: {          // les lignes de « ta machine » : dessin, teinte, titre, détail, valeur
+        const r = resume, L = [];
+        if (!r) return charge ? [["puce", "nuit", t("Processor", "Processeur", "プロセッサー")], ["memoire", "gris", t("Memory", "Mémoire", "メモリ")], ["carte", "violet", t("Graphics card", "Carte graphique", "グラフィックカード")], ["ecran", "bleu", t("Screen", "Écran", "画面")], ["disque", "orange", t("Disk", "Disque", "ディスク")], ["", "bleu", "TippOS"]].map(x => x.concat(["…", ""])) : [];
+        L.push(["puce", "nuit", t("Processor", "Processeur", "プロセッサー"), t("%1 cores, %2 threads", "%1 cœurs, %2 threads", "%1 コア、%2 スレッド").replace("%1", r.cpu.coeurs).replace("%2", r.cpu.threads), r.cpu.nom]);
+        L.push(["memoire", "gris", t("Memory", "Mémoire", "メモリ"), t("For the apps you open", "Pour les applis ouvertes", "開いているアプリ用"), taille(r.memoire_go)]);
+        for (const g of r.gpus) L.push(["carte", "violet", t("Graphics card", "Carte graphique", "グラフィックカード"), g.pilote ? t("Driver: ", "Pilote : ", "ドライバー: ") + g.pilote : t("No driver", "Aucun pilote", "ドライバーなし"), g.nom || "?"]);
+        if (r.ecrans.length) for (const e of r.ecrans) L.push(["ecran", "bleu", t("Screen", "Écran", "画面"), e.hz + " Hz", e.resolution]);
+        else L.push(["ecran", "bleu", t("Screen", "Écran", "画面"), t("Not detected", "Non détecté", "検出できません"), ""]);
+        for (const d of r.disques) L.push(["disque", "orange", t("Disk", "Disque", "ディスク"), d.nom, taille(d.go)]);
+        L.push(["", "bleu", "TippOS", t("Linux kernel ", "Noyau Linux ", "Linux カーネル ") + r.noyau + (r.virtuel ? t(", virtual machine", ", machine virtuelle", "、仮想マシン") : ""), r.tippos]);
+        return L;
+    }
 
     // ---------- le rapport ----------
     function ecran() { return (resume && resume.ecrans || []).map(e => e.resolution + " @ " + e.hz + " Hz").join(", "); }
@@ -295,194 +338,129 @@ ApplicationWindow {
         }
     }
 
-    component Etiquette: Text { color: Qt.alpha(f.pal.texte, .62); font.pixelSize: 12; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: .6 }
-    component Doux: Text { color: Qt.alpha(f.pal.texte, .72); wrapMode: Text.Wrap; Layout.fillWidth: true }
-    component Pastille: Rectangle {
-        property string etat: "ok"
-        property int taille: 28
-        implicitWidth: taille; implicitHeight: taille; radius: taille / 2
-        color: Qt.alpha(f.couleur(etat), .18); border { width: 1.5; color: f.couleur(etat) }
-        Text { anchors.centerIn: parent; text: f.signe(parent.etat); color: f.couleur(parent.etat); font.pixelSize: parent.taille * .52; font.weight: Font.Bold }
+    onOngletChanged: { vues.choix = onglet; page.contentY = 0; }
+
+    // Un contrôle : son dessin, une phrase, ce qu'on peut faire, et son état toujours dans la même colonne
+    component Controle: Ligne {
+        id: co
+        property var c
+        readonly property bool alerte: c.etat === "probleme" || c.etat === "regarder"
+        readonly property bool essai: c.action === "essayer:webcam"
+        pal: f.pal; glyphe: (f.dessins[c.id] || ["info"])[0]; teinte: (f.dessins[c.id] || ["", "gris"])[1]
+        titre: f.titreDe(c.id); detail: c.etat === "" ? "…" : alerte ? f.phrase(c) : f.court(c); info: alerte || c.etat === "" || f.court(c) === f.phrase(c) ? "" : f.phrase(c)
+        cliquable: essai; valeur: essai ? f.libelleAction(c.action) : ""; onClic: f.agir(c)
+        Bouton { pal: f.pal; visible: !!co.c.action && !co.essai; principal: co.c.etat === "probleme"; text: f.libelleAction(co.c.action || ""); Accessible.name: text + ", " + co.titre; onClicked: f.agir(co.c) }
+        Signe { pal: f.pal; etat: co.c.etat; mot: co.c.etat === "" ? "" : f.motEtat(co.c.etat); anchors.verticalCenter: parent.verticalCenter }
     }
-    // Un fait sur la machine : un titre et une ou plusieurs lignes
-    component Fait: Carte {
-        id: fa
-        property string titre
-        property var lignes: []
-        pal: f.pal
-        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.alignment: Qt.AlignTop
-        implicitHeight: colF.implicitHeight + 32
-        ColumnLayout { id: colF; anchors { fill: parent; margins: 16 } spacing: 4
-            Etiquette { text: fa.titre; Layout.fillWidth: true }
-            Repeater { model: fa.lignes
-                Text { text: modelData; color: f.pal.texte; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: index === 0 ? 16 : 13; font.weight: index === 0 ? Font.DemiBold : Font.Normal; opacity: index === 0 ? 1 : .72 } }
+    component Message: Text { width: parent.width; height: visible ? implicitHeight : 0; wrapMode: Text.Wrap; color: f.pal.alerte; font { pixelSize: 13; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting } }
+    component Cote: Rectangle {          // gauche ou droite : s'allume avec le son
+        property string lettre
+        property bool allume: false
+        width: 34; height: 34; radius: 17; color: allume ? "#5f80ff" : Qt.alpha(f.pal.texte, .07); border { width: 1; color: Qt.alpha(f.pal.texte, .10) }
+        Behavior on color { ColorAnimation { duration: 80 } }
+        Text { anchors.centerIn: parent; text: parent.lettre; color: parent.allume ? "white" : Qt.alpha(f.pal.texte, .7); font { pixelSize: 13; weight: Font.Bold; hintingPreference: Font.PreferNoHinting } }
+    }
+    component Page: Column { width: parent.width; spacing: 10 }
+
+    Defilement {
+        id: page
+        anchors.fill: parent; pal: f.pal
+        EnTete { width: parent.width; pal: f.pal; icone: "tippos-monpc"; titre: f.title; phrase: f.bilan
+            Bouton { pal: f.pal; visible: f.onglet === 0; enabled: !f.charge; text: f.t("Check again", "Revérifier", "再チェック"); onClicked: f.lire() } }
+        Item { width: parent.width; height: 58
+            Segments { id: vues; y: 12; pal: f.pal; modele: [f.t("Overview", "Aperçu", "概要"), f.t("Try", "Essayer", "試す"), f.t("Get help", "Demander de l'aide", "ヘルプを依頼")]; onChoisi: i => f.onglet = i } }
+
+        // ===== Aperçu =====
+        Page { visible: f.onglet === 0
+            Groupe { pal: f.pal; width: parent.width; visible: f.aRegarder.length > 0
+                Repeater { model: f.aRegarder; Controle { c: modelData } } }
+            Intertitre { pal: f.pal; visible: f.aRegarder.length > 0 && f.machine.length > 0; text: f.t("Your machine", "Ta machine", "あなたのPC") }
+            Groupe { pal: f.pal; width: parent.width; visible: f.machine.length > 0
+                Repeater { model: f.machine
+                    Ligne { pal: f.pal; icone: modelData[0] ? "" : "tippos"; glyphe: modelData[0]; teinte: modelData[1]; titre: modelData[2]; detail: modelData[3]; valeur: modelData[4]; info: modelData[4].length > 30 ? modelData[4] : "" } } }
+            Intertitre { pal: f.pal; visible: f.autres.length > 0; text: f.t("Checks", "Vérifications", "チェック") }
+            Groupe { pal: f.pal; width: parent.width; visible: f.autres.length > 0
+                Repeater { model: f.autres; Controle { c: modelData } } }
         }
-    }
-    component Barre: Item {
-        property real value: 0
-        implicitHeight: 10
-        Rectangle { anchors.fill: parent; radius: 5; color: Qt.alpha(f.pal.texte, .12) }
-        Rectangle { radius: 5; height: parent.height; width: Math.max(height, parent.width * parent.value); color: parent.value > .85 ? f.pal.attention : f.pal.ok; Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } } }
-    }
 
-    ScrollView {
-        anchors.fill: parent; contentWidth: availableWidth; clip: true
-        ColumnLayout {
-            width: f.width - 64; x: 32; spacing: 14
-            Item { Layout.preferredHeight: 18 }
-            RowLayout { spacing: 14; Layout.fillWidth: true
-                IconImage { name: "tippos-monpc"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
-                Text { text: f.title; color: f.pal.texte; font.pixelSize: 28; font.weight: Font.Bold; Layout.fillWidth: true }
-            }
-            Flow { Layout.fillWidth: true; spacing: 10
-                Bouton { pal: f.pal; principal: f.onglet === 0; text: f.t("My PC", "Mon PC", "このPC"); onClicked: f.onglet = 0 }
-                Bouton { pal: f.pal; principal: f.onglet === 1; text: f.t("Try", "Essayer", "試す"); onClicked: f.onglet = 1 }
-                Bouton { pal: f.pal; principal: f.onglet === 2; text: f.t("Get help", "Demander de l'aide", "ヘルプを依頼"); onClicked: f.onglet = 2 }
-            }
-
-            // ===== Mon PC =====
-            Carte { pal: f.pal; visible: f.onglet === 0; Layout.fillWidth: true; implicitHeight: ver.implicitHeight + 36
-                border.color: f.verdict === "attente" ? Qt.alpha(f.pal.texte, .10) : f.couleur(f.verdict)
-                RowLayout { id: ver; anchors { fill: parent; margins: 18 } spacing: 16
-                    Pastille { etat: f.verdict === "attente" ? "inconnu" : f.verdict; taille: 48; visible: f.verdict !== "attente" }
-                    ColumnLayout { spacing: 3; Layout.fillWidth: true
-                        Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: f.pal.texte; font.pixelSize: 20; font.weight: Font.Bold
-                            text: f.verdict === "attente" ? f.t("Taking a look…", "Je regarde…", "確認しています…")
-                                : f.verdict === "ok" ? f.t("Everything looks fine", "Tout va bien", "すべて順調です")
-                                : f.verdict === "regarder" ? f.t("Mostly fine, a few things to look at", "Presque tout va bien, quelques points à regarder", "ほぼ順調ですが、確認したい点があります")
-                                : f.t("Something needs your attention", "Quelque chose demande ton attention", "対処が必要なものがあります") }
-                        Doux { font.pixelSize: 13; visible: f.verdict !== "attente"
-                            text: [f.nProbleme ? f.t("%1 to fix", "%1 à régler", "問題 %1 件").arg(f.nProbleme) : "", f.nRegarder ? f.t("%1 to look at", "%1 à regarder", "要確認 %1 件").arg(f.nRegarder) : "", f.nInconnu ? f.t("%1 I can't check", "%1 que je ne peux pas vérifier", "確認できない項目 %1 件").arg(f.nInconnu) : ""].filter(x => x).join(", ") || f.t("Everything I can check works.", "Tout ce que je peux vérifier marche.", "確認できる項目はすべて正常です。") }
-                        Barre { visible: f.verdict === "attente"; Layout.fillWidth: true; value: 0.3
-                            SequentialAnimation on value { running: f.verdict === "attente"; loops: Animation.Infinite; NumberAnimation { to: .9; duration: 1200 } NumberAnimation { to: .15; duration: 1200 } } }
-                    }
-                    Bouton { pal: f.pal; text: f.t("Check again", "Revérifier", "再チェック"); enabled: !f.charge; visible: f.verdict !== "attente"; onClicked: f.lire() }
+        // ===== Essayer =====
+        Page { visible: f.onglet === 1
+            Groupe { pal: f.pal; width: parent.width
+                Ligne { pal: f.pal; glyphe: "son"; teinte: "rose"; titre: f.t("Sound", "Son", "サウンド")
+                    detail: f.t("A short sound on the left, then one on the right.", "Un petit son à gauche, puis un autre à droite.", "左で短い音、続いて右で別の音が鳴ります。")
+                    dessous: Column { width: parent.width; height: visible ? implicitHeight : 0; visible: f.sonMsg !== ""; spacing: 8
+                        Message { color: f.sonMsg === "ok" ? Qt.alpha(f.pal.texte, .8) : f.pal.alerte
+                            text: f.sonMsg === "ok" ? f.t("Heard nothing? Turn up the volume or check the settings.", "Rien entendu ? Monte le volume ou regarde les réglages.", "聞こえない場合は、音量を上げるか設定を確認してください。") : f.t("I couldn't play the sound. Check the settings.", "Je n'ai pas pu jouer le son. Regarde les réglages.", "音を再生できませんでした。設定を確認してください。") }
+                        Bouton { pal: f.pal; text: f.t("Sound settings", "Réglages du son", "サウンド設定"); onClicked: f.agir({ action: "son" }) } }
+                    Cote { lettre: f.t("L", "G", "左"); allume: f.cote === "g" }
+                    Bouton { pal: f.pal; principal: true; enabled: !f.joue; width: Math.max(implicitWidth, 96); text: f.joue ? f.t("Playing…", "Lecture…", "再生中…") : f.t("Play", "Jouer", "鳴らす"); Accessible.name: f.t("Play a sound", "Jouer un son", "音を鳴らす"); onClicked: f.jouer() }
+                    Cote { lettre: f.t("R", "D", "右"); allume: f.cote === "d" }
                 }
-            }
-
-            Etiquette { visible: f.onglet === 0 && f.resume !== null; text: f.t("Your machine", "Ta machine", "あなたのPC") }
-            GridLayout { visible: f.onglet === 0 && f.resume !== null; columns: f.width > 640 ? 2 : 1; columnSpacing: 14; rowSpacing: 14; Layout.fillWidth: true
-                Fait { titre: f.t("Processor", "Processeur", "プロセッサー"); lignes: f.resume ? [f.resume.cpu.nom, f.t("%1 cores, %2 threads", "%1 cœurs, %2 threads", "%1 コア、%2 スレッド").replace("%1", f.resume.cpu.coeurs).replace("%2", f.resume.cpu.threads)] : [] }
-                Fait { titre: f.t("Memory", "Mémoire", "メモリ"); lignes: f.resume ? [f.resume.memoire_go + f.t(" GB", " Go", " GB")] : [] }
-                Fait { titre: f.t("Graphics", "Graphique", "グラフィック")
-                    lignes: { const r = []; if (f.resume) for (const g of f.resume.gpus) { r.push(g.nom || "?"); r.push(f.t("Driver in use: ", "Pilote utilisé : ", "使用中のドライバー: ") + (g.pilote || f.t("none", "aucun", "なし"))); } return r; } }
-                Fait { titre: f.t("Screen", "Écran", "画面"); lignes: f.resume && f.resume.ecrans.length ? f.resume.ecrans.map(e => e.resolution + " · " + e.hz + " Hz") : [f.t("Not detected", "Non détecté", "検出できません")] }
-                Fait { titre: f.t("Disks", "Disques", "ディスク")
-                    lignes: { const r = []; if (f.resume) { for (const d of f.resume.disques) r.push(d.nom + " · " + (d.go >= 1000 ? (d.go / 1000).toFixed(d.go % 1000 ? 1 : 0) + f.t(" TB", " To", " TB") : d.go + f.t(" GB", " Go", " GB"))); r.push(f.t("%1 GB free out of %2 GB", "%1 Go libres sur %2 Go", "%2 GB 中 %1 GB 空き").replace("%1", f.resume.espace.libre_go).replace("%2", f.resume.espace.total_go)); } return r; } }
-                Fait { titre: "TippOS"; lignes: f.resume ? ["TippOS " + f.resume.tippos, f.t("Linux kernel ", "Noyau Linux ", "Linux カーネル ") + f.resume.noyau].concat(f.resume.virtuel ? [f.t("Virtual machine", "Machine virtuelle", "仮想マシン")] : []) : [] }
-            }
-
-            Etiquette { visible: f.onglet === 0 && f.controles.length > 0; text: f.t("Is everything working?", "Est-ce que tout marche ?", "すべて動いていますか？") }
-            Carte { pal: f.pal; visible: f.onglet === 0 && f.controles.length > 0; Layout.fillWidth: true; implicitHeight: liste.implicitHeight + 12
-                ColumnLayout { id: liste; anchors { fill: parent; topMargin: 6; bottomMargin: 6; leftMargin: 18; rightMargin: 18 } spacing: 0
-                    Repeater { model: f.triees
-                        ColumnLayout { Layout.fillWidth: true; spacing: 0
-                            Rectangle { visible: index > 0; Layout.fillWidth: true; Layout.preferredHeight: 1; color: Qt.alpha(f.pal.texte, .08) }
-                            RowLayout { Layout.fillWidth: true; Layout.topMargin: 12; Layout.bottomMargin: 12; spacing: 14
-                                Pastille { etat: modelData.etat; Layout.alignment: Qt.AlignTop }
-                                ColumnLayout { Layout.fillWidth: true; spacing: 2
-                                    Text { text: f.titreDe(modelData.id); color: f.pal.texte; font.weight: Font.DemiBold; font.pixelSize: 15; Layout.fillWidth: true; elide: Text.ElideRight }
-                                    Doux { text: f.phrase(modelData); font.pixelSize: 13; color: Qt.alpha(f.pal.texte, modelData.etat === "absent" || modelData.etat === "inconnu" ? .6 : .78) }
-                                }
-                                Bouton { visible: !!modelData.action; Layout.alignment: Qt.AlignTop; pal: f.pal; principal: modelData.etat === "probleme"; text: f.libelleAction(modelData.action || ""); implicitHeight: 36; onClicked: f.agir(modelData) }
-                            }
-                        }
-                    }
+                Ligne { pal: f.pal; glyphe: "micro"; teinte: "rose"; titre: f.t("Microphone", "Micro", "マイク"); detail: f.t("Say a few words: the bar should move.", "Dis quelques mots : la barre doit bouger.", "何か話すと、バーが動きます。")
+                    info: f.t("What you say is not recorded.", "Ce que tu dis n'est pas enregistré.", "話した内容は録音されません。")
+                    dessous: Column { width: parent.width; spacing: 8
+                        Avancement { pal: f.pal; width: parent.width; valeur: f.niveau / 100; couleur: f.niveau > 85 ? f.pal.attention : f.pal.ok }
+                        Message { visible: f.microMsg === "erreur"; text: f.t("I couldn't listen to the microphone. It may be muted or missing.", "Je n'ai pas pu écouter le micro. Il est peut-être coupé ou absent.", "マイクを聞き取れませんでした。ミュートか、接続されていない可能性があります。") } }
+                    Bouton { pal: f.pal; principal: !f.ecoute; text: f.ecoute ? f.t("Stop", "Arrêter", "止める") : f.t("Listen", "Écouter", "聞き取る"); Accessible.name: f.ecoute ? f.t("Stop listening", "Arrêter d'écouter", "聞き取りを止める") : text; onClicked: f.basculerEcoute() }
                 }
-            }
-
-            // ===== Essayer =====
-            Doux { visible: f.onglet === 1; text: f.t("Quick tests to be sure it really works. Nothing is recorded or kept.", "De petits essais pour être sûr que ça marche vraiment. Rien n'est enregistré ni gardé.", "実際に動くか確かめる簡単なテストです。録音や保存は一切しません。") }
-
-            Carte { pal: f.pal; visible: f.onglet === 1; Layout.fillWidth: true; implicitHeight: cSon.implicitHeight + 36
-                ColumnLayout { id: cSon; anchors { fill: parent; margins: 18 } spacing: 10
-                    Text { text: f.t("Sound", "Son", "サウンド"); color: f.pal.texte; font.pixelSize: 18; font.weight: Font.Bold }
-                    Doux { text: f.t("You should hear a short sound on the left, then another on the right.", "Tu dois entendre un petit son à gauche, puis un autre à droite.", "左で短い音、続いて右で別の音が聞こえるはずです。") }
-                    RowLayout { spacing: 14
-                        Rectangle { width: 46; height: 46; radius: 23; color: Qt.alpha(f.pal.accent, f.cote === "g" ? .9 : .12); border { width: 1; color: Qt.alpha(f.pal.texte, .2) }
-                            Text { anchors.centerIn: parent; text: f.t("L", "G", "左"); color: f.cote === "g" ? "white" : f.pal.texte; font.weight: Font.Bold } Behavior on color { ColorAnimation { duration: 80 } } }
-                        Bouton { pal: f.pal; principal: true; enabled: !f.joue; text: f.joue ? f.t("Playing…", "Lecture…", "再生中…") : f.t("Play a sound", "Jouer un son", "音を鳴らす"); onClicked: f.jouer() }
-                        Rectangle { width: 46; height: 46; radius: 23; color: Qt.alpha(f.pal.accent, f.cote === "d" ? .9 : .12); border { width: 1; color: Qt.alpha(f.pal.texte, .2) }
-                            Text { anchors.centerIn: parent; text: f.t("R", "D", "右"); color: f.cote === "d" ? "white" : f.pal.texte; font.weight: Font.Bold } }
-                    }
-                    Text { visible: f.sonMsg !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold; color: f.sonMsg === "ok" ? f.pal.ok : f.pal.alerte
-                        text: f.sonMsg === "ok" ? f.t("Heard nothing? Turn up the volume or check the sound settings.", "Rien entendu ? Monte le volume ou regarde les réglages du son.", "聞こえない場合は、音量を上げるかサウンド設定を確認してください。") : f.t("I couldn't play the sound. Check the sound settings.", "Je n'ai pas pu jouer le son. Regarde les réglages du son.", "音を再生できませんでした。サウンド設定を確認してください。") }
-                    Bouton { visible: f.sonMsg !== ""; pal: f.pal; text: f.t("Sound settings", "Réglages du son", "サウンド設定"); onClicked: f.agir({ action: "son" }) }
-                }
-            }
-
-            Carte { pal: f.pal; visible: f.onglet === 1; Layout.fillWidth: true; implicitHeight: cMicro.implicitHeight + 36
-                ColumnLayout { id: cMicro; anchors { fill: parent; margins: 18 } spacing: 10
-                    Text { text: f.t("Microphone", "Micro", "マイク"); color: f.pal.texte; font.pixelSize: 18; font.weight: Font.Bold }
-                    Doux { text: f.t("Say a few words: the bar should move. What you say is not recorded.", "Dis quelques mots : la barre doit bouger. Ce que tu dis n'est pas enregistré.", "何か話してください。バーが動くはずです。話した内容は録音されません。") }
-                    Barre { Layout.fillWidth: true; value: f.niveau / 100 }
-                    Bouton { pal: f.pal; principal: !f.ecoute; text: f.ecoute ? f.t("Stop listening", "Arrêter d'écouter", "聞き取りを止める") : f.t("Listen", "Écouter", "聞き取る"); onClicked: f.basculerEcoute() }
-                    Text { visible: f.microMsg === "erreur"; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold; color: f.pal.alerte
-                        text: f.t("I couldn't listen to the microphone. It may be muted or missing.", "Je n'ai pas pu écouter le micro. Il est peut-être coupé ou absent.", "マイクを聞き取れませんでした。ミュートか、接続されていない可能性があります。") }
-                }
-            }
-
-            Carte { pal: f.pal; visible: f.onglet === 1; Layout.fillWidth: true; implicitHeight: cCam.implicitHeight + 36
-                ColumnLayout { id: cCam; anchors { fill: parent; margins: 18 } spacing: 10
-                    Text { text: f.t("Webcam", "Webcam", "Webカメラ"); color: f.pal.texte; font.pixelSize: 18; font.weight: Font.Bold }
-                    Doux { text: f.t("A live preview, only on your screen. Nothing is recorded.", "Un aperçu en direct, seulement sur ton écran. Rien n'est enregistré.", "画面上だけのライブプレビューです。録画はしません。") }
-                    Rectangle { visible: f.apercu !== null || f.demo && f.onglet === 1; Layout.fillWidth: true; Layout.preferredHeight: 220; radius: 14; color: Qt.alpha(f.pal.texte, .10); clip: true
-                        Item { id: zoneVideo; anchors.fill: parent }
-                        Text { visible: f.apercu === null; anchors.centerIn: parent; text: f.t("(preview)", "(aperçu)", "(プレビュー)"); color: Qt.alpha(f.pal.texte, .5) } }
-                    Bouton { pal: f.pal; principal: f.apercu === null; text: f.apercu ? f.t("Stop the preview", "Arrêter l'aperçu", "プレビューを止める") : f.t("Show the preview", "Voir l'aperçu", "プレビューを表示"); onClicked: f.basculerApercu() }
-                    Text { visible: f.webcamMsg !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold; color: f.pal.alerte
+                Ligne { pal: f.pal; glyphe: "camera"; teinte: "rose"; titre: f.t("Webcam", "Webcam", "Webカメラ"); detail: f.t("A live preview, only on your screen.", "Un aperçu en direct, seulement sur ton écran.", "この画面だけのライブプレビューです。")
+                    info: f.t("Nothing is recorded.", "Rien n'est enregistré.", "録画はしません。")
+                    dessous: Message { visible: f.webcamMsg !== ""
                         text: f.webcamMsg === "aucune_appli" ? f.t("I couldn't show it here and no camera app is installed.", "Je n'ai pas pu l'afficher ici et aucune appli de caméra n'est installée.", "ここで表示できず、カメラアプリも入っていません。") : f.t("The webcam doesn't answer. Is it plugged in, or blocked by a switch on your PC?", "La webcam ne répond pas. Est-elle branchée, ou bloquée par un interrupteur de ton PC ?", "Webカメラが応答しません。接続されているか、PCのスイッチでブロックされていないか確認してください。") }
+                    Bouton { pal: f.pal; principal: f.apercu === null; text: f.apercu ? f.t("Stop", "Arrêter", "止める") : f.t("Show", "Voir", "表示"); Accessible.name: f.apercu ? f.t("Stop the preview", "Arrêter l'aperçu", "プレビューを止める") : f.t("Show the preview", "Voir l'aperçu", "プレビューを表示"); onClicked: f.basculerApercu() }
                 }
+                Item { width: parent.width; height: 236; visible: f.apercu !== null || f.demo && f.onglet === 1
+                    Rectangle { anchors { fill: parent; leftMargin: 16; rightMargin: 16; bottomMargin: 16 } radius: 11; color: Qt.alpha(f.pal.texte, .08); clip: true
+                        Item { id: zoneVideo; anchors.fill: parent }
+                        IconImage { visible: f.apercu === null; anchors.centerIn: parent; width: 36; height: 36; source: "glyphes/camera.svg"; sourceSize: Qt.size(72, 72); color: f.pal.texte; opacity: .3 } } }
             }
-
-            Carte { pal: f.pal; visible: f.onglet === 1; Layout.fillWidth: true; implicitHeight: cClav.implicitHeight + 36
-                ColumnLayout { id: cClav; anchors { fill: parent; margins: 18 } spacing: 10
-                    Text { text: f.t("Keyboard", "Clavier", "キーボード"); color: f.pal.texte; font.pixelSize: 18; font.weight: Font.Bold }
-                    Doux { text: f.t("Click the box, then press keys: each one should show up. A key that doesn't appear is not working.", "Clique dans le cadre, puis appuie sur des touches : chacune doit s'afficher. Une touche qui n'apparaît pas ne marche pas.", "枠をクリックしてからキーを押してください。押したキーが表示されるはずです。表示されないキーは動いていません。") }
-                    Rectangle { id: zoneClavier; Layout.fillWidth: true; Layout.preferredHeight: 110; radius: 14; color: Qt.alpha(f.pal.texte, .06); border { width: activeFocus ? 2 : 1; color: activeFocus ? f.pal.accent : Qt.alpha(f.pal.texte, .14) }
+            Groupe { pal: f.pal; width: parent.width
+                Ligne { pal: f.pal; glyphe: "clavier"; teinte: "nuit"; titre: f.t("Keyboard", "Clavier", "キーボード"); detail: f.t("Each key you press should show up.", "Chaque touche pressée doit s'afficher.", "押したキーが表示されるはずです。")
+                    info: f.t("A key that doesn't appear is not working.", "Une touche qui n'apparaît pas ne marche pas.", "表示されないキーは動いていません。")
+                    Bouton { opacity: f.touches.length > 0 ? 1 : 0; enabled: f.touches.length > 0; pal: f.pal; text: f.t("Clear", "Effacer", "クリア"); onClicked: { f.touches = []; f.tenues = ({}); zoneClavier.forceActiveFocus(); } } }
+                Item { width: parent.width; height: 126
+                    Rectangle { id: zoneClavier; anchors { fill: parent; leftMargin: 16; rightMargin: 16; bottomMargin: 16 } radius: 11; color: Qt.alpha(f.pal.texte, .05); border { width: activeFocus ? 2 : 1; color: activeFocus ? f.pal.accent : Qt.alpha(f.pal.texte, .10) }
                         activeFocusOnTab: true
+                        Accessible.role: Accessible.EditableText; Accessible.name: f.t("Keyboard test area", "Zone d'essai du clavier", "キーボードのテスト欄")
                         Keys.onPressed: (e) => { f.touchePressee(e); e.accepted = true; }
                         Keys.onReleased: (e) => { f.toucheRelachee(e); e.accepted = true; }
                         MouseArea { anchors.fill: parent; onClicked: zoneClavier.forceActiveFocus() }
-                        Text { visible: f.touches.length === 0; anchors.centerIn: parent; width: parent.width - 24; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, .55)
+                        Text { visible: f.touches.length === 0; anchors.centerIn: parent; width: parent.width - 24; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, .55); font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
                             text: zoneClavier.activeFocus ? f.t("Press any key…", "Appuie sur une touche…", "キーを押してください…") : f.t("Click here first", "Clique ici d'abord", "最初にここをクリック") }
-                        Flow { anchors { fill: parent; margins: 12 } spacing: 8
+                        Flow { anchors { fill: parent; margins: 14 } spacing: 8
                             Repeater { model: f.touches
-                                Rectangle { height: 34; width: Math.max(34, lab.implicitWidth + 20); radius: 8; color: f.tenues[modelData] ? f.pal.accent : Qt.alpha(f.pal.texte, .12); border { width: 1; color: Qt.alpha(f.pal.texte, .18) }
-                                    Text { id: lab; anchors.centerIn: parent; text: modelData; color: f.tenues[modelData] ? "white" : f.pal.texte; font.weight: Font.DemiBold } } }
+                                Rectangle { readonly property bool tenue: !!f.tenues[modelData]; height: 36; width: Math.max(36, lab.implicitWidth + 22); radius: 9; color: tenue ? "#5f80ff" : Qt.alpha(f.pal.texte, .11); border { width: 1; color: Qt.alpha(tenue ? "white" : f.pal.texte, .16) }
+                                    Text { id: lab; anchors.centerIn: parent; text: modelData; color: parent.tenue ? "white" : f.pal.texte; font { pixelSize: 14; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting } } } }
                         }
-                    }
-                    Bouton { visible: f.touches.length > 0; pal: f.pal; text: f.t("Clear", "Effacer", "クリア"); onClicked: { f.touches = []; f.tenues = ({}); zoneClavier.forceActiveFocus(); } }
-                }
+                    } }
             }
+        }
 
-            // ===== Rapport =====
-            Carte { pal: f.pal; visible: f.onglet === 2; Layout.fillWidth: true; implicitHeight: cRap.implicitHeight + 36
-                ColumnLayout { id: cRap; anchors { fill: parent; margins: 18 } spacing: 10
-                    Text { text: f.t("Ask for help", "Demander de l'aide", "ヘルプを依頼"); color: f.pal.texte; font.pixelSize: 18; font.weight: Font.Bold }
-                    Doux { text: f.t("This makes a text that describes your PC and what works. You can copy it or save it, then send it to whoever helps you. Nothing is sent by TippOS.", "Ça fabrique un texte qui décrit ton PC et ce qui marche. Tu peux le copier ou l'enregistrer, puis l'envoyer à la personne qui t'aide. TippOS n'envoie rien.", "PCの構成と動作状況を説明するテキストを作ります。コピーまたは保存して、助けてくれる人に送ってください。TippOS が自動で送信することはありません。") }
-                    Doux { font.pixelSize: 13; text: f.t("Always removed: your user name, your computer's name, IP and MAC addresses, serial numbers, identifiers, Wi-Fi network names and personal folders. Read it before you share it.", "Toujours retiré : ton nom d'utilisateur, le nom de ta machine, les adresses IP et MAC, les numéros de série, les identifiants, les noms de réseaux Wi-Fi et tes dossiers personnels. Relis-le avant de le partager.", "常に削除されるもの: ユーザー名、コンピューター名、IPアドレスとMACアドレス、シリアル番号、識別子、Wi-Fiネットワーク名、個人用フォルダー。共有する前に必ず読み返してください。") }
-                    Bouton { pal: f.pal; principal: f.texteRapport === ""; enabled: !f.rapportEnCours && f.controles.length > 0; text: f.rapportEnCours ? f.t("Preparing…", "Préparation…", "準備中…") : f.texteRapport === "" ? f.t("Prepare the report", "Préparer le rapport", "レポートを作成") : f.t("Prepare it again", "Le refaire", "作り直す"); onClicked: f.preparer() }
+        // ===== Demander de l'aide =====
+        Page { visible: f.onglet === 2
+            Groupe { pal: f.pal; width: parent.width
+                Ligne { pal: f.pal; glyphe: "document"; teinte: "bleu"; titre: f.t("A report for whoever helps you", "Un rapport pour la personne qui t'aide", "助けてくれる人に渡すレポート")
+                    couleurDetail: f.rapportMsg === "erreur" && f.texteRapport === "" ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
+                    detail: f.rapportMsg === "erreur" && f.texteRapport === "" ? f.t("I couldn't prepare the report. Try again in a moment.", "Je n'ai pas pu préparer le rapport. Réessaie dans un instant.", "レポートを作成できませんでした。しばらくしてからもう一度お試しください。") : f.t("It describes your PC and what works. TippOS sends nothing.", "Il décrit ton PC et ce qui marche. TippOS n'envoie rien.", "PCの構成と動作状況をまとめます。自動で送信はしません。")
+                    Bouton { pal: f.pal; principal: f.texteRapport === ""; enabled: !f.rapportEnCours && f.controles.length > 0; text: f.rapportEnCours ? f.t("Preparing…", "Préparation…", "準備中…") : f.texteRapport === "" ? f.t("Prepare", "Préparer", "作成") : f.t("Redo", "Refaire", "作り直す"); Accessible.name: f.texteRapport === "" ? f.t("Prepare the report", "Préparer le rapport", "レポートを作成") : f.t("Prepare it again", "Refaire le rapport", "レポートを作り直す"); onClicked: f.preparer() }
                 }
+                Ligne { pal: f.pal; glyphe: "cadenas"; teinte: "nuit"; titre: f.t("Nothing personal in it", "Rien de personnel dedans", "個人情報は含みません")
+                    detail: f.t("Names, addresses, serial numbers and personal folders are removed. Read it before you share it.", "Noms, adresses, numéros de série et dossiers personnels sont retirés. Relis-le avant de le partager.", "名前、アドレス、シリアル番号、個人用フォルダーは削除されます。共有する前に読み返してください。")
+                    info: f.t("Always removed: your user name, your computer's name, IP and MAC addresses, serial numbers, identifiers, Wi-Fi network names and personal folders.", "Toujours retiré : ton nom d'utilisateur, le nom de ta machine, les adresses IP et MAC, les numéros de série, les identifiants, les noms de réseaux Wi-Fi et tes dossiers personnels.", "常に削除されるもの: ユーザー名、コンピューター名、IPアドレスとMACアドレス、シリアル番号、識別子、Wi-Fiネットワーク名、個人用フォルダー。") }
             }
-            Carte { pal: f.pal; visible: f.onglet === 2 && f.texteRapport !== ""; Layout.fillWidth: true; implicitHeight: cTxt.implicitHeight + 36
-                ColumnLayout { id: cTxt; anchors { fill: parent; margins: 18 } spacing: 10
-                    Etiquette { text: f.t("This is exactly what will be copied", "Voici exactement ce qui sera copié", "コピーされる内容そのままです") }
-                    TextArea { id: zoneRapport; Layout.fillWidth: true; text: f.texteRapport; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; color: f.pal.texte; font.family: "monospace"; font.pixelSize: 12; padding: 12
-                        background: Rectangle { radius: 12; color: Qt.alpha(f.pal.texte, .06); border { width: 1; color: Qt.alpha(f.pal.texte, .12) } } }
-                    Flow { Layout.fillWidth: true; spacing: 10
-                        Bouton { pal: f.pal; principal: true; text: f.t("Copy", "Copier", "コピー"); onClicked: f.copier() }
-                        Bouton { pal: f.pal; text: f.t("Save to Documents", "Enregistrer dans Documents", "ドキュメントに保存"); onClicked: f.enregistrer() }
-                    }
-                    Text { visible: f.rapportMsg !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold; color: f.rapportMsg === "erreur" ? f.pal.alerte : f.pal.ok
-                        text: f.rapportMsg === "copie" ? f.t("Copied. You can paste it into a message.", "Copié. Tu peux le coller dans un message.", "コピーしました。メッセージに貼り付けられます。")
-                            : f.rapportMsg === "enregistre" ? f.t("Saved in Documents as ", "Enregistré dans Documents sous le nom ", "ドキュメントに保存しました: ") + f.fichierRapport
-                            : f.t("That didn't work. Try again.", "Ça n'a pas marché. Réessaie.", "うまくいきませんでした。もう一度お試しください。") }
+            Intertitre { pal: f.pal; visible: f.texteRapport !== ""; text: f.t("Your report", "Ton rapport", "レポート") }
+            Groupe { pal: f.pal; width: parent.width; visible: f.texteRapport !== ""
+                Ligne { pal: f.pal; titre: f.rapportMsg === "copie" ? f.t("Copied", "Copié", "コピーしました") : f.rapportMsg === "enregistre" ? f.t("Saved in Documents", "Enregistré dans Documents", "ドキュメントに保存しました") : f.rapportMsg === "erreur" ? f.t("That didn't work", "Ça n'a pas marché", "うまくいきませんでした") : f.t("Ready to share", "Prêt à partager", "共有できます")
+                    couleurDetail: f.rapportMsg === "erreur" ? f.pal.alerte : f.rapportMsg !== "" ? f.pal.ok : Qt.alpha(f.pal.texte, .58)
+                    detail: f.rapportMsg === "copie" ? f.t("You can paste it into a message.", "Tu peux le coller dans un message.", "メッセージに貼り付けられます。") : f.rapportMsg === "enregistre" ? f.fichierRapport : f.rapportMsg === "erreur" ? f.t("Try again.", "Réessaie.", "もう一度お試しください。") : f.t("This is exactly what will be copied.", "Voici exactement ce qui sera copié.", "この内容がそのままコピーされます。")
+                    Bouton { pal: f.pal; text: f.t("Save", "Enregistrer", "保存"); Accessible.name: f.t("Save to Documents", "Enregistrer dans Documents", "ドキュメントに保存"); onClicked: f.enregistrer() }
+                    Bouton { pal: f.pal; principal: true; text: f.t("Copy", "Copier", "コピー"); onClicked: f.copier() }
                 }
+                Item { width: parent.width; height: zoneRapport.implicitHeight + 16
+                    TextArea { id: zoneRapport; x: 16; width: parent.width - 32; text: f.texteRapport; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; color: Qt.alpha(f.pal.texte, .85); font.family: "monospace"; font.pixelSize: 12; padding: 14
+                        Accessible.name: f.t("Your report", "Ton rapport", "レポート")
+                        background: Rectangle { radius: 11; color: Qt.alpha(f.pal.texte, .05); border { width: 1; color: Qt.alpha(f.pal.texte, .08) } } } }
             }
-            Text { visible: f.onglet === 2 && f.rapportMsg === "erreur" && f.texteRapport === ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: f.pal.alerte; font.weight: Font.DemiBold
-                text: f.t("I couldn't prepare the report. Try again in a moment.", "Je n'ai pas pu préparer le rapport. Réessaie dans un instant.", "レポートを作成できませんでした。しばらくしてからもう一度お試しください。") }
-            Item { Layout.preferredHeight: 18 }
         }
     }
 }

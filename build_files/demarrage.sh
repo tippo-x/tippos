@@ -39,7 +39,7 @@ ExecStart=/usr/bin/touch %t/tippos-bureau-pret
 WantedBy=plasma-workspace.target
 U
 # L'écran d'attente reste jusqu'à la fin, même sur un disque lent : avant, systemd l'arrêtait au bout de 40 s et le bureau se construisait sous les yeux
-mkdir -p "$G/plasma-ksplash.service.d"; printf '[Service]\nTimeoutStartSec=180\n' > "$G/plasma-ksplash.service.d/10-tippos.conf"
+mkdir -p "$G/plasma-ksplash.service.d"; printf '[Service]\nTimeoutStartSec=85\n' > "$G/plasma-ksplash.service.d/10-tippos.conf"
 systemctl disable tippos-apres-bureau.timer 2>/dev/null; rm -f "$D/tippos-apres-bureau.timer"; systemctl enable tippos-apres-bureau.service; systemctl --global enable tippos-bureau-pret.service
 # 3. La connexion n'attend plus Internet, ni les comptes d'un réseau d'entreprise
 sed -E '/^After=/s/ ?(network\.target|remote-fs\.target|nss-user-lookup\.target)//g; /^After=$/d' $S/systemd-user-sessions.service > /tmp/u && install -m644 /tmp/u "$D/systemd-user-sessions.service"

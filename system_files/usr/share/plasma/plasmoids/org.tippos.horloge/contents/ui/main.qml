@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.clock as PlasmaClock
@@ -25,7 +26,9 @@ PlasmoidItem {
     Plasmoid.contextualActions: [
         PlasmaCore.Action { text: appli.t("Date and time settings", "Régler la date et l'heure", "日付と時刻の設定"); icon.name: "preferences-system-time"; onTriggered: appli.reglages() }
     ]
-    Detache { id: detachement; contenu: appli.fullRepresentationItem; bouton: appli.compactRepresentationItem; largeur: 344 }
+    // Le grand texte de « Confort » agrandit tout le calendrier, tant qu'il tient dans l'écran
+    readonly property real echelle: Math.max(1, Math.min(1.5, Kirigami.Theme.defaultFont.pointSize / 10, (Screen.height - 84) / 400))
+    Detache { id: detachement; contenu: appli.fullRepresentationItem; bouton: appli.compactRepresentationItem; largeur: Math.round(344 * appli.echelle) }
     onExpandedChanged: if (appli.expanded) { detachement.placer(); if (fullRepresentationItem) fullRepresentationItem.ouvrir(); }
 
     compactRepresentation: MouseArea {

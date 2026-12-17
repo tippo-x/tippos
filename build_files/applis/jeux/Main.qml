@@ -6,11 +6,11 @@ import QtQuick.Controls.impl
 ApplicationWindow {
     id: f
     visible: true
-    width: 700; height: 840; minimumWidth: 560; minimumHeight: 560
+    width: 760; height: 800; minimumWidth: 560; minimumHeight: 560
     title: t("Games", "Jeux", "ゲーム")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
-    color: Qt.alpha(systeme.window, .72)
+    color: Qt.alpha(systeme.window, .80)
     font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
@@ -77,114 +77,80 @@ ApplicationWindow {
         }
     }
 
-    component Etiquette: Text { color: Qt.alpha(f.pal.texte, .62); font.pixelSize: 12; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: .6 }
-    component Doux: Text { color: Qt.alpha(f.pal.texte, .72); wrapMode: Text.Wrap; Layout.fillWidth: true }
-
-    // Une boutique : son nom, ce qu'elle est, son état réel et un seul bouton
-    component Boutique: Carte {
+    // Une boutique : une ligne, son état réel et un seul bouton
+    component Boutique: Ligne {
         id: c
         property string cle
-        property string nom
-        property string detail
+        property string quoi
         readonly property bool ici: !!f.installe[cle]
         readonly property bool actif: f.en_cours === cle
-        readonly property bool pris: f.en_cours !== ""
         readonly property string msg: f.messages[cle] ?? ""
         pal: f.pal
-        Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1
-        implicitHeight: col.implicitHeight + 36
-        border.color: ici ? f.pal.ok : Qt.alpha(f.pal.texte, .10)
-        ColumnLayout { id: col; anchors { fill: parent; margins: 18 } spacing: 8
-            Text { text: c.nom; color: f.pal.texte; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true; elide: Text.ElideRight }
-            Doux { text: c.detail; font.pixelSize: 13 }
-            Text { Layout.fillWidth: true; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.Wrap
-                color: c.msg === "reseau" || c.msg === "erreur" ? f.pal.alerte : c.ici || c.msg === "lance" ? f.pal.ok : Qt.alpha(f.pal.texte, .62)
-                text: c.actif ? (f.phase === "telecharge" ? f.t("Downloading…", "Téléchargement…", "ダウンロード中…") : f.phase === "installe" ? f.t("Installing…", "Installation…", "インストール中…") + (f.mo > 4 ? f.t(" %1 MB received", " %1 Mo reçus", " %1 MB 受信済み").arg(f.mo) : "") : f.t("Getting ready…", "Préparation…", "準備中…"))
-                    : c.msg === "reseau" ? f.t("No Internet connection. Check your network and try again.", "Pas d'Internet. Vérifie ta connexion et réessaie.", "インターネットに接続できません。接続を確認してもう一度お試しください。")
-                    : c.msg === "erreur" ? f.t("That didn't work. Try again in a moment.", "Ça n'a pas marché. Réessaie dans un instant.", "うまくいきませんでした。しばらくしてからもう一度お試しください。")
-                    : c.msg === "lance" ? f.t("The installer is opening. The first time, it takes 2 to 3 minutes. Then accept Blizzard's terms in its window.", "L'installateur s'ouvre. La première fois, compte 2 à 3 minutes. Accepte ensuite les conditions de Blizzard dans sa fenêtre.", "インストーラーを開いています。初回は2〜3分かかります。そのあと、ウィンドウで Blizzard の規約に同意してください。")
-                    : c.ici ? f.t("Installed", "Installé", "インストール済み") : f.t("Not installed", "Pas installé", "未インストール") }
-            Barre { visible: c.actif; Layout.fillWidth: true; indeterminate: f.pct < 0; value: Math.max(0, f.pct) / 100 }
-            Bouton { pal: f.pal; principal: !c.ici; enabled: !c.pris
-                text: c.actif ? f.t("Please wait…", "Un instant…", "お待ちください…") : c.ici ? f.t("Open", "Ouvrir", "開く") : f.t("Install", "Installer", "インストール")
-                onClicked: c.ici ? f.ouvrir(c.cle) : f.installer(c.cle) }
-        }
+        couleurDetail: msg === "reseau" || msg === "erreur" ? f.pal.alerte : msg === "lance" ? f.pal.ok : Qt.alpha(f.pal.texte, .58)
+        detail: actif ? (f.phase === "telecharge" ? f.t("Downloading…", "Téléchargement…", "ダウンロード中…") : f.phase === "installe" ? f.t("Installing…", "Installation…", "インストール中…") + (f.mo > 4 ? f.t(" %1 MB received", " %1 Mo reçus", " %1 MB 受信済み").arg(f.mo) : "") : f.t("Getting ready…", "Préparation…", "準備中…"))
+            : msg === "reseau" ? f.t("No Internet connection. Check your network and try again.", "Pas d'Internet. Vérifie ta connexion et réessaie.", "インターネットに接続できません。接続を確認してもう一度お試しください。")
+            : msg === "erreur" ? f.t("That didn't work. Try again in a moment.", "Ça n'a pas marché. Réessaie dans un instant.", "うまくいきませんでした。しばらくしてからもう一度お試しください。")
+            : msg === "lance" ? f.t("The installer is opening. The first time, it takes 2 to 3 minutes. Then accept Blizzard's terms in its window.", "L'installateur s'ouvre. La première fois, compte 2 à 3 minutes. Accepte ensuite les conditions de Blizzard dans sa fenêtre.", "インストーラーを開いています。初回は2〜3分かかります。そのあと、ウィンドウで Blizzard の規約に同意してください。")
+            : quoi
+        dessous: Barre { visible: c.actif; width: parent.width; indeterminate: f.pct < 0; value: Math.max(0, f.pct) / 100 }
+        Bouton { pal: f.pal; principal: !c.ici && !c.actif; enabled: f.en_cours === ""
+            text: c.actif ? f.t("Please wait…", "Un instant…", "お待ちください…") : c.ici ? f.t("Open", "Ouvrir", "開く") : f.t("Install", "Installer", "インストール")
+            Accessible.name: text + " " + c.titre
+            onClicked: c.ici ? f.ouvrir(c.cle) : f.installer(c.cle) }
     }
     component Barre: Item {
         property bool indeterminate: false
         property real value: 0
-        implicitHeight: 6
+        height: visible ? 6 : 0
         clip: true
         Rectangle { anchors.fill: parent; radius: 3; color: Qt.alpha(f.pal.texte, .12) }
         property real va: 0
-        SequentialAnimation on va { running: parent.indeterminate; loops: Animation.Infinite
+        SequentialAnimation on va { running: parent.indeterminate && parent.visible; loops: Animation.Infinite
             NumberAnimation { from: 0; to: 1; duration: 1100 } NumberAnimation { to: 0; duration: 1100 } }
         Rectangle { radius: 3; color: f.pal.accent; height: parent.height
             width: parent.indeterminate ? parent.width * .3 : parent.width * parent.value
             x: parent.indeterminate ? parent.va * parent.width * .7 : 0 }
     }
 
-    ScrollView {
-        anchors.fill: parent; contentWidth: availableWidth; clip: true
-        ColumnLayout {
-            width: f.width - 64; x: 32; spacing: 14
-            Item { Layout.preferredHeight: 18 }
-            RowLayout { spacing: 14; Layout.fillWidth: true
-                IconImage { name: "tippos-jeux"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 52; Layout.preferredHeight: 52 }
-                Text { text: f.title; color: f.pal.texte; font.pixelSize: 28; font.weight: Font.Bold; Layout.fillWidth: true }
-            }
-            Doux { text: f.t("Pick your store, click Install, and play. Nothing is installed until you ask.", "Choisis ta boutique, clique sur Installer, et joue. Rien n'est installé tant que tu ne le demandes pas.", "ストアを選んで「インストール」を押すだけ。あなたが選ぶまで何もインストールされません。") }
+    Defilement {
+        anchors.fill: parent; pal: f.pal
+        EnTete { width: parent.width; pal: f.pal; icone: "tippos-jeux"; titre: f.title; phrase: f.t("Pick your store and play.", "Choisis ta boutique et joue.", "ストアを選んで、すぐに遊べます。") }
 
-            Etiquette { text: f.t("Stores", "Boutiques", "ストア") }
-            GridLayout { uniformCellHeights: true; columns: f.width > 640 ? 2 : 1; columnSpacing: 14; rowSpacing: 14; Layout.fillWidth: true
-                Boutique { cle: "steam"; nom: "Steam"; detail: f.t("Your Steam library and the Steam store.", "Ta bibliothèque Steam et la boutique Steam.", "Steam のライブラリとストア。") }
-                Boutique { cle: "epic"; nom: "Epic Games"; detail: f.t("Your Epic Games library, through the Heroic app.", "Ta bibliothèque Epic Games, grâce à l'appli Heroic.", "Heroic アプリで Epic Games のライブラリを使えます。") }
-                Boutique { cle: "gog"; nom: "GOG"; detail: f.t("Your GOG library, through the Heroic app.", "Ta bibliothèque GOG, grâce à l'appli Heroic.", "Heroic アプリで GOG のライブラリを使えます。") }
-                Boutique { cle: "battlenet"; nom: "Battle.net"; detail: f.t("Blizzard's launcher, installed with the official installer.", "Le lanceur de Blizzard, installé avec l'installateur officiel.", "Blizzard のランチャー。公式インストーラーを使います。") }
-            }
+        Intertitre { pal: f.pal; text: f.t("Stores", "Boutiques", "ストア") }
+        Groupe { pal: f.pal; width: parent.width
+            Boutique { cle: "steam"; icone: "steam"; titre: "Steam"; quoi: f.t("Your library and the Steam store", "Ta bibliothèque et la boutique Steam", "ライブラリと Steam ストア") }
+            Boutique { cle: "epic"; glyphe: "manette"; teinte: "gris"; titre: "Epic Games"; quoi: f.t("Through the Heroic app", "Par l'appli Heroic", "Heroic アプリで利用") }
+            Boutique { cle: "gog"; glyphe: "manette"; teinte: "violet"; titre: "GOG"; quoi: f.t("Through the Heroic app", "Par l'appli Heroic", "Heroic アプリで利用") }
+            Boutique { cle: "battlenet"; glyphe: "manette"; teinte: "bleu"; titre: "Battle.net"; quoi: f.t("Blizzard games, with the official installer", "Les jeux Blizzard, avec l'installateur officiel", "Blizzard のゲーム（公式インストーラー）") }
+        }
 
-            Etiquette { text: f.t("Performance", "Performances", "パフォーマンス") }
-            Carte { pal: f.pal; Layout.fillWidth: true; implicitHeight: perf.implicitHeight + 36
-                ColumnLayout { id: perf; anchors { fill: parent; margins: 18 } spacing: 8
-                    RowLayout { Layout.fillWidth: true; spacing: 12
-                        Text { text: f.t("See performance in games", "Voir les performances", "パフォーマンスを表示"); color: f.pal.texte; font.pixelSize: 16; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        Interrupteur { pal: f.pal; checked: f.mesures; onToggled: f.regler(checked) }
-                    }
-                    Doux { text: f.t("Shows frames per second, temperature and load on top of your game. Works in Steam, Heroic and Battle.net games that use Vulkan, which is most of them. Restart the store to apply it.",
-                        "Affiche les images par seconde, la température et la charge par-dessus ton jeu. Ça marche dans les jeux de Steam, Heroic et Battle.net qui utilisent Vulkan, donc presque tous. Relance la boutique pour que ça s'applique.",
-                        "ゲーム画面の上にフレームレート、温度、負荷を表示します。Vulkan を使うほとんどのゲームで、Steam・Heroic・Battle.net に対応します。反映するにはストアを再起動してください。") }
-                    Text { visible: f.mesuresMessage === "reseau" || f.mesuresMessage === "partiel"; Layout.fillWidth: true; wrapMode: Text.Wrap; color: f.pal.alerte; font.weight: Font.DemiBold
-                        text: f.mesuresMessage === "reseau" ? f.t("No Internet: it will not work in Heroic and Battle.net until you are online. Switch it on again then.", "Pas d'Internet : ça ne marchera pas dans Heroic et Battle.net tant que tu n'es pas connecté. Réactive-le à ce moment-là.", "インターネットに接続できないため、Heroic と Battle.net ではまだ使えません。接続後にもう一度オンにしてください。")
-                            : f.t("It could not be set up everywhere. It works in Steam; try again in a moment for the others.", "Ça n'a pas pu être réglé partout. Ça marche dans Steam ; réessaie dans un instant pour les autres.", "すべてには設定できませんでした。Steam では使えます。他はしばらくしてからもう一度お試しください。") }
-                }
+        Intertitre { pal: f.pal; text: f.t("While you play", "Pendant le jeu", "プレイ中") }
+        Groupe { pal: f.pal; width: parent.width
+            Ligne { pal: f.pal; glyphe: "jauge"; teinte: "lagon"; titre: f.t("See performance", "Voir les performances", "パフォーマンスを表示")
+                couleurDetail: f.mesuresMessage === "reseau" || f.mesuresMessage === "partiel" ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
+                detail: f.mesuresMessage === "reseau" ? f.t("No Internet: it will not work in Heroic and Battle.net until you are online. Switch it on again then.", "Pas d'Internet : ça ne marchera pas dans Heroic et Battle.net tant que tu n'es pas connecté. Réactive-le à ce moment-là.", "インターネットに接続できないため、Heroic と Battle.net ではまだ使えません。接続後にもう一度オンにしてください。")
+                    : f.mesuresMessage === "partiel" ? f.t("It could not be set up everywhere. It works in Steam; try again in a moment for the others.", "Ça n'a pas pu être réglé partout. Ça marche dans Steam ; réessaie dans un instant pour les autres.", "すべてには設定できませんでした。Steam では使えます。他はしばらくしてからもう一度お試しください。")
+                    : f.mesures ? f.t("On. Restart the store to see it in your games.", "Activé. Relance la boutique pour le voir dans tes jeux.", "オン。反映するにはストアを再起動してください。")
+                    : f.t("Frames per second, temperature and load", "Images par seconde, température et charge", "フレームレート、温度、負荷")
+                info: f.t("Works in Steam, Heroic and Battle.net games that use Vulkan, which is most of them.", "Ça marche dans les jeux de Steam, Heroic et Battle.net qui utilisent Vulkan, donc presque tous.", "Vulkan を使うほとんどのゲーム（Steam・Heroic・Battle.net）に対応します。")
+                Interrupteur { pal: f.pal; checked: f.mesures; onToggled: f.regler(checked); Accessible.name: f.t("See performance", "Voir les performances", "パフォーマンスを表示") }
             }
+        }
 
-            Etiquette { text: f.t("Controllers", "Manettes", "コントローラー") }
-            Carte { pal: f.pal; Layout.fillWidth: true; implicitHeight: man.implicitHeight + 36
-                ColumnLayout { id: man; anchors { fill: parent; margins: 18 } spacing: 10
-                    Repeater { model: f.manettes
-                        RowLayout { Layout.fillWidth: true; spacing: 12
-                            Text { text: modelData.nom; color: f.pal.texte; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
-                            Text { visible: modelData.batterie !== null && modelData.batterie !== undefined; color: Qt.alpha(f.pal.texte, .72)
-                                text: f.t("Battery ", "Batterie ", "バッテリー ") + modelData.batterie + " %" }
-                        }
-                    }
-                    Doux { visible: f.manettes.length === 0
-                        text: f.t("No controller found. Plug one in with its cable, or turn it on to pair it by Bluetooth. It shows up here by itself.", "Aucune manette trouvée. Branche-en une avec son câble, ou allume-la pour l'associer en Bluetooth. Elle apparaîtra ici toute seule.", "コントローラーが見つかりません。ケーブルで接続するか、電源を入れて Bluetooth でペアリングしてください。ここに自動で表示されます。") }
-                }
+        Intertitre { pal: f.pal; text: f.t("Controllers", "Manettes", "コントローラー") }
+        Groupe { pal: f.pal; width: parent.width
+            Repeater { model: f.manettes
+                Ligne { pal: f.pal; glyphe: "manette"; teinte: "nuit"; titre: modelData.nom; detail: f.t("Connected", "Connectée", "接続済み")
+                    valeur: modelData.batterie !== null && modelData.batterie !== undefined ? modelData.batterie + " %" : "" }
             }
+            Ligne { pal: f.pal; visible: f.manettes.length === 0; glyphe: "manette"; teinte: "nuit"; titre: f.t("No controller", "Aucune manette", "コントローラーなし")
+                detail: f.t("Plug one in, or turn it on to pair it by Bluetooth.", "Branche-en une, ou allume-la pour l'associer en Bluetooth.", "ケーブルで接続するか、電源を入れて Bluetooth でペアリングしてください。") }
+        }
 
-            Etiquette { text: f.t("Will my game work?", "Est-ce que mon jeu marche ?", "このゲームは動く？") }
-            Carte { pal: f.pal; Layout.fillWidth: true; implicitHeight: aide.implicitHeight + 36
-                ColumnLayout { id: aide; anchors { fill: parent; margins: 18 } spacing: 10
-                    Doux { text: f.t("Most games run well. Some online games refuse to start on Linux because of their anti-cheat. Look yours up first.", "La plupart des jeux tournent bien. Certains jeux en ligne refusent de démarrer sous Linux à cause de leur anti-triche. Cherche le tien avant.", "ほとんどのゲームは問題なく動きます。ただし、一部のオンラインゲームはアンチチートのため Linux では起動できません。事前に確認しましょう。") }
-                    Flow { Layout.fillWidth: true; spacing: 10
-                        Bouton { pal: f.pal; text: "ProtonDB"; onClicked: f.web("https://www.protondb.com") }
-                        Bouton { pal: f.pal; text: "Are We Anti-Cheat Yet?"; onClicked: f.web("https://areweanticheatyet.com") }
-                    }
-                }
-            }
-            Item { Layout.preferredHeight: 18 }
+        Intertitre { pal: f.pal; text: f.t("Will my game work?", "Est-ce que mon jeu marche ?", "このゲームは動く？") }
+        Groupe { pal: f.pal; width: parent.width
+            Ligne { pal: f.pal; cliquable: true; valeur: "protondb.com"; titre: f.t("Look up a game", "Chercher un jeu", "ゲームを調べる"); detail: f.t("Most games run well", "La plupart des jeux tournent bien", "ほとんどのゲームは問題なく動きます"); onClic: f.web("https://www.protondb.com") }
+            Ligne { pal: f.pal; cliquable: true; valeur: "areweanticheatyet.com"; titre: f.t("Online games", "Jeux en ligne", "オンラインゲーム"); detail: f.t("Some refuse Linux because of their anti-cheat", "Certains refusent Linux à cause de leur anti-triche", "アンチチートのため Linux で起動できないものがあります"); onClic: f.web("https://areweanticheatyet.com") }
         }
     }
 }

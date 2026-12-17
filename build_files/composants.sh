@@ -50,12 +50,12 @@ compiler() { # nom dépôt révision options…
   local nom=$1 repo=$2 rev=$3; shift 3
   ( set -e
     git clone -q "$repo" "/tmp/src/$nom"; cd "/tmp/src/$nom"; git checkout -q "$rev"
-    [ "$nom" = darkly ] && { python3 /ctx/boutons-fenetre.py "$PWD" || alerte "Boutons de fenêtre non modifiés"; }
+    [ "$nom" = darkly ] && { python3 /ctx/boutons-fenetre.py "$PWD" || alerte "Boutons de fenêtre non modifiés"; python3 /ctx/menus.py darkly "$PWD" || alerte "Menus des applis : dessin d'origine"; }
     [ "$nom" = glass ] && { python3 /ctx/verre.py "$PWD" || alerte "Coins du verre non corrigés"; }
     cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF "$@"
     cmake --build build -j"$(nproc)"
     DESTDIR="/out/$nom" cmake --install build --strip
-  ) && echo "== $nom compilé" || { rm -rf "/out/$nom"; alerte "$nom n'a pas compilé (KWin $KWIN, Plasma $PLASMA)"; }
+  ); if [ $? = 0 ]; then echo "== $nom compilé"; else rm -rf "/out/$nom"; alerte "$nom n'a pas compilé (KWin $KWIN, Plasma $PLASMA)"; fi      # pas de « && » après la parenthèse : il annule set -e, et une révision introuvable donnait la dernière version du dépôt, sans un mot
 }
 [ "$DEVEL" = "$KWIN" ] && compiler glass "$GLASS_REPO" "$GLASS_REV" -DGLASS_X11=OFF
 compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
@@ -63,7 +63,7 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
 # Dock : barre d'icônes de KDE (même version que Plasma) + loupe, rebond et enfoncement
 ( set -e; mkdir -p /tmp/src/dock; V=$(rpm -q --qf '%{VERSION}' plasma-desktop)
   curl -fsSL "https://github.com/KDE/plasma-desktop/archive/refs/tags/v$V.tar.gz" | tar xz -C /tmp/src/dock --strip-components=1
-  python3 /ctx/dock.py /tmp/src/dock "$V"; cd /tmp/src/dock
+  python3 /ctx/dock.py /tmp/src/dock "$V"; python3 /ctx/menus.py dock /tmp/src/dock || alerte "Clic droit du Dock : menu d'origine"; cd /tmp/src/dock
   cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF; cmake --build build -j"$(nproc)"
   DESTDIR=/out/dock cmake --install build --strip; find /out/dock -type f
 ) ; find /out/dock -name '*taskmanager*.so' 2>/dev/null | grep -q . && echo "== dock compilé" || { rm -rf /out/dock; alerte "Dock animé non compilé (Plasma $PLASMA) : barre d'icônes d'origine"; }
@@ -82,9 +82,16 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
   DESTDIR=/out/bulles cmake --install build --strip; find /out/bulles -type f
 ) ; [ "$(find /out/bulles -name '*.so' 2>/dev/null | wc -l)" -ge 2 ] && echo "== bulles compilées" || { rm -rf /out/bulles; alerte "Bulles non compilées (Plasma $PLASMA) : affichage d'origine"; }
 
+# Clic droit du bureau, infobulles de la barre, icônes des menus
+python3 /ctx/menus.py bureau /out/menus "$PLASMA"; [ $? = 0 ] || { rm -rf /out/menus; alerte "Menus du bureau non compilés (Plasma $PLASMA) : ceux de KDE"; }
+
+# Réglages (appli de KDE, rangée et redessinée) et écran de connexion (programme de KDE, notre dessin). En cas d'échec, l'image garde ceux de KDE.
+bash /ctx/reglages.sh; [ $? = 0 ] || { rm -rf /out/reglages; alerte "Réglages non compilés (Plasma $PLASMA) : appli d'origine"; }
+bash /ctx/verrou.sh; [ $? = 0 ] || { rm -rf /out/verrou; alerte "Écran de connexion non compilé (Plasma $PLASMA) : celui de KDE"; }
+
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608
-  mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ) || alerte "Icônes Colloid absentes"
+  mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ); [ $? = 0 ] || { rm -rf /out/icones; alerte "Icônes Colloid absentes"; }
 python3 /ctx/icones-lumiere.py /out/icones/usr/share/icons/Colloid || alerte "Icônes d'applis : lumière TippOS non appliquée"
 
 # PIN de connexion (module PAM). S'il ne compile pas, l'image ne doit pas sortir avec une connexion à moitié branchée : build.sh vérifie sa présence.

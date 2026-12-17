@@ -1,0 +1,13 @@
+# Applis cachées dans la boutique : celles qui sont déjà dans TippOS (une copie ferait double emploi)
+blocklists:
+  - priority: 0
+    block:
+    - io.github.kolunmi.Bazaar
+    - com.valvesoftware.Steam
+    - org.kde.dolphin
+    - org.kde.kwalletmanager5
+    - org.kde.kwalletmanager
+    - org.kde.ark
+    - org.kde.kfind
+    - org.kde.konsole
+    - org.kde.filelight

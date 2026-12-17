@@ -1,0 +1,13 @@
+#!/bin/sh
+# Écran de connexion (greeter) et son fond (wallpaper) : ceux de TippOS, sinon ceux de KDE. Appelé par les services plasma-login et plasma-wallpaper.
+# S'il s'arrête sur une erreur, KDE prend la suite tout de suite : on peut toujours se connecter.
+p=plasma-login-$1
+t=/usr/libexec/tippos/$p
+case $1 in greeter) k=/usr/libexec/$p ;; wallpaper) k=/usr/bin/$p ;; *) exit 2 ;; esac
+if [ -x "$t" ]; then
+    trap 'kill "$e" 2>/dev/null; exit 0' TERM INT
+    "$t" & e=$!
+    wait "$e" && exit 0
+    echo "TippOS : $p arrêté ($?), celui de KDE prend la suite" >&2
+fi
+exec "$k"

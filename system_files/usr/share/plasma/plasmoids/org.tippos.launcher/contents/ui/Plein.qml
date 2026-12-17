@@ -73,7 +73,7 @@ FocusScope {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: page.marge }
         height: Math.round(50 * page.taille)
         radius: height / 2
-        color: Qt.alpha(Kirigami.Theme.textColor, .08)
+        color: Kirigami.Theme.textColor.hslLightness > .5 ? Qt.alpha(Kirigami.Theme.textColor, .08) : Qt.alpha("white", .55)
         border { width: 1; color: Qt.alpha(Kirigami.Theme.textColor, champ.activeFocus ? .20 : .10) }
         Icone { id: loupe; anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter } nom: "loupe"; taille: 20; opacity: .75 }
         QQC2.TextField {
@@ -83,7 +83,7 @@ FocusScope {
             background: null
             color: Kirigami.Theme.textColor
             placeholderText: page.tr("rechercher")
-            placeholderTextColor: Qt.alpha(Kirigami.Theme.textColor, .62)
+            placeholderTextColor: Qt.alpha(Kirigami.Theme.textColor, Kirigami.Theme.textColor.hslLightness > .5 ? .62 : .72)
             font { family: Kirigami.Theme.defaultFont.family; pixelSize: Math.round(16 * page.taille); weight: 500 }
             verticalAlignment: Text.AlignVCenter
             focus: true

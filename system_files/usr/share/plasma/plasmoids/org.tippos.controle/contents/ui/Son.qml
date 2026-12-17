@@ -23,8 +23,8 @@ Carte {
         Layout.fillWidth: true
         visible: s.sortie !== null && appareil.text !== ""
         implicitHeight: Math.max(28, appareil.implicitHeight + 8)
-        Texte { id: appareil; anchors { left: parent.left; right: vers.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: s.sortie ? s.sortie.description : ""; px: 13; opacity: z.containsMouse ? .95 : .62; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
-        Icone { id: vers; nom: "chevron"; taille: 16; opacity: z.containsMouse ? .8 : .35; anchors { right: parent.right; rightMargin: -3; verticalCenter: parent.verticalCenter } }
+        Texte { id: appareil; anchors { left: parent.left; right: vers.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: s.sortie ? s.sortie.description : ""; px: 13; opacity: z.containsMouse ? .95 : clair ? .72 : .62; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+        Icone { id: vers; nom: "chevron"; taille: 16; opacity: z.containsMouse ? .8 : s.clair ? .5 : .35; anchors { right: parent.right; rightMargin: -3; verticalCenter: parent.verticalCenter } }
         MouseArea { id: z; anchors.fill: parent; hoverEnabled: true; onClicked: s.centre.ouvrir("kcm_pulseaudio") }
     }
 }

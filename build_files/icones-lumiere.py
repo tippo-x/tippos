@@ -1,13 +1,12 @@
 """Donne aux icônes d'applis du thème Colloid (Firefox, Steam, Discord…) la forme et la lumière des icônes TippOS, pour qu'elles se ressemblent toutes côte à côte.
-  icones-lumiere.py <dossier du thème>      Les dessins ne changent pas : même forme de fond, rien ne dépasse, un reflet en haut et un liseré."""
-import glob, math, os, re, sys
-def ellipse(n, r, c=32, pas=96):
-    q = []
-    for i in range(pas):
-        a = 2 * math.pi * i / pas; ca, sa = math.cos(a), math.sin(a)
-        q.append((c + r * math.copysign(abs(ca) ** (2 / n), ca), c + r * math.copysign(abs(sa) ** (2 / n), sa)))
-    return "M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in q) + "Z"
-FORME, DEDANS = ellipse(4.6, 28.5), ellipse(4.6, 28.0); faits = 0
+  icones-lumiere.py <dossier du thème>      Les dessins ne changent pas : même carré arrondi, rien ne dépasse, même arête claire et même ombre."""
+import glob, os, re, sys
+X, L, R = 3.5, 57, 15.39      # la tuile TippOS sur une grille de 64 ; R : 27 % du côté
+def arete(e):                 # le croissant clair entre la tuile et la même tuile descendue de e
+    a = f"a{R} {R} 0 0"; h = L - 2 * R
+    return f"M{X} {X+R:.2f}{a} 1 {R} {-R}h{h:.2f}{a} 1 {R} {R}v{e}{a} 0 {-R} {-R}h{-h:.2f}{a} 0 {-R} {R}z"
+OMBRE = "".join(f'<rect x="{X-d:.1f}" y="{X-d+1.7:.1f}" width="{L+2*d:.1f}" height="{L+2*d:.1f}" rx="{R+d:.2f}" fill-opacity="{o}"/>' for d, o in ((1.8, .05), (1, .06), (.2, .09)))
+prets = []      # d'abord tout calculer, n'écrire qu'à la fin : jamais un thème à moitié refait
 for f in glob.glob(f"{sys.argv[1]}/apps/scalable/*.svg"):
     if os.path.islink(f): continue
     s = open(f, encoding="utf-8", errors="replace").read()
@@ -16,12 +15,13 @@ for f in glob.glob(f"{sys.argv[1]}/apps/scalable/*.svg"):
     v = re.search(r'viewBox="0 0 ([\d.]+) ', m[1]); k = (float(v[1]) if v else 64) / 64
     nb = lambda c: float((re.search(rf'\b{c}="([\d.]+)"', r[0]) or [0, "0"])[1]) / k
     if not (55 < nb("width") < 57 and 55 < nb("height") < 57 and 3 < nb("x") < 5): continue      # seulement les icônes posées sur le carré arrondi de Colloid
-    tete, corps = m[1], m[2]; i = re.match(r"\s*<image\b.*?/>", corps, re.S); ombre, corps = (i[0], corps[i.end():]) if i else ("", corps)
+    tete, corps = m[1], m[2]; i = re.match(r"\s*<image\b.*?/>", corps, re.S)
+    if i: corps = corps[i.end():]                                                                # l'ombre en image de Colloid : remplacée par la nôtre
     t = f' transform="scale({k:.6f})"' if abs(k - 1) > 1e-6 else ""
     e = 57.4 / 56; c = 32 * k
-    open(f, "w", encoding="utf-8").write(f'''{tete}{ombre}<defs><mask id="tipposm" maskUnits="userSpaceOnUse" x="0" y="0" width="{64*k:.3f}" height="{64*k:.3f}"><path d="{FORME}" fill="#fff"{t}/></mask>
-<linearGradient id="tipposr" x1="32" y1="3" x2="32" y2="61" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".35" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient>
-<radialGradient id="tipposl" cx="32" cy="2" r="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
-<g mask="url(#tipposm)"><g transform="translate({c:.4f} {c:.4f}) scale({e:.5f}) translate({-c:.4f} {-c:.4f})">{corps}</g></g><g{t}><path d="{FORME}" fill="url(#tipposl)"/><path d="{DEDANS}" fill="none" stroke="url(#tipposr)" stroke-width="1.1"/></g></svg>
-'''); faits += 1
-print(f"{faits} icônes mises à la lumière de TippOS"); sys.exit(faits < 500)
+    prets.append((f, f'''{tete}<g fill="#000014"{t}>{OMBRE}</g><defs><mask id="tipposm" maskUnits="userSpaceOnUse" x="0" y="0" width="{64*k:.3f}" height="{64*k:.3f}"><rect x="{X}" y="{X}" width="{L}" height="{L}" rx="{R}" fill="#fff"{t}/></mask></defs>
+<g mask="url(#tipposm)"><g transform="translate({c:.4f} {c:.4f}) scale({e:.5f}) translate({-c:.4f} {-c:.4f})">{corps}</g></g><path d="{arete(1.2)}" fill="#fff" fill-opacity=".35"{t}/></svg>
+'''))
+if len(prets) < 500: sys.exit(f"seulement {len(prets)} icônes reconnues, thème laissé tel quel")
+for f, s in prets: open(f, "w", encoding="utf-8").write(s)
+print(f"{len(prets)} icônes mises à la lumière de TippOS")

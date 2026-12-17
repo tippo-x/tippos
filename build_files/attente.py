@@ -11,7 +11,7 @@ def changer(f, *paires):
         s = s.replace(a, b)
     open(f"{S}/{f}", "w", encoding="utf-8").write(s)
 
-changer("splashwindow.cpp", ("QTimer::singleShot(30000, this, &QWindow::close);", "QTimer::singleShot(170000, this, &QWindow::close);"))
+changer("splashwindow.cpp", ("QTimer::singleShot(30000, this, &QWindow::close);", "QTimer::singleShot(75000, this, &QWindow::close);"))
 changer("splashapp.h", ("    void setStage(int stage);\n", "    void setStage(int stage);\n    void tipposAttendre();\n"))
 changer("splashapp.cpp",
  ('#include "splashwindow.h"\n', '#include "splashwindow.h"\n#include <QDBusConnectionInterface>\n#include <QElapsedTimer>\n#include <QFile>\n#include <QTimer>\n'),

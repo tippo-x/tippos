@@ -1,20 +1,36 @@
 #!/usr/bin/python3
 """1. Compte venu d'un autre système KDE (Bazzite, Kinoite…) : range son ancien bureau et laisse TippOS poser le sien.
 2. Pose les raccourcis TippOS dans le compte. KDE ne lit pas ceux du système : il faut les écrire ici, avant KWin.
-Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé."""
-import os, re, shutil, time, urllib.parse
+Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé.
+  preparer-session retour     avant de revenir à la version d'avant (appelé par « versions retour ») : défait ce qu'une version plus ancienne ne sait pas lire"""
+import json, os, re, shutil, subprocess, sys, time, urllib.parse
 VERSION = "5"
 E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); M = f"{E}/raccourcis"
 C = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "kglobalshortcutsrc")
 def actif(v): return re.split(r"(?<!\\),", v)[0]
 def lire(p):
     d, g = {}, ""
-    try: t = open(p, encoding="utf-8").read().splitlines()
+    try: t = open(p, encoding="utf-8", errors="surrogateescape").read().splitlines()
     except OSError: return d
     for l in t:
         if l.startswith("["): g = l; d.setdefault(g, {})
         elif "=" in l and not l.startswith("#"): k, v = l.split("=", 1); d.setdefault(g, {})[k] = v
     return d
+
+# ---- Retour à la version d'avant. La 1.5 ne connaît ni l'horloge TippOS (une icône d'erreur prenait sa place, plus d'heure à l'écran) ni la nouvelle police.
+# Sans leurs témoins, la 1.6 refait tout cela si on y revient.
+def retour():
+    conf = os.path.dirname(C); j = f"{E}/confort.json"
+    def remplacer(p, a, b):
+        try: t = open(p, encoding="utf-8").read()
+        except (OSError, ValueError): return
+        n = re.sub(a, b, t)
+        if n != t: open(p + ".tmp", "w", encoding="utf-8").write(n); shutil.copymode(p, p + ".tmp"); os.replace(p + ".tmp", p)
+    remplacer(f"{conf}/plasma-org.kde.plasma.desktop-appletsrc", r"(?m)^plugin=org\.tippos\.horloge$", "plugin=org.kde.plasma.digitalclock")
+    if os.path.exists(j): remplacer(f"{conf}/kdeglobals", r"(?m)^((?:font|menuFont|toolBarFont|smallestReadableFont|activeFont)=)Google Sans Flex,", r"\1Inter,"); remplacer(j, '"Google Sans Flex,', '"Inter,')
+    for n in ("horloge", "police"):
+        if os.path.exists(f"{E}/{n}"): os.remove(f"{E}/{n}")
+if sys.argv[1:] == ["retour"]: retour(); sys.exit()
 
 # ---- 1. Migration, une seule fois. Rien n'est effacé : tout va dans ~/.config/avant-tippos-<date>.
 def migrer():
@@ -32,16 +48,21 @@ def migrer():
             if os.path.exists(src): os.makedirs(os.path.dirname(f"{garde}/{f}"), exist_ok=True); shutil.move(src, f"{garde}/{f}")
     open(temoin, "w").write("bureau repris" if ancien else "compte neuf")
 try: migrer()
-except OSError: pass                                                 # ne jamais empêcher l'ouverture de la session
+except (OSError, ValueError): pass                                   # ne jamais empêcher l'ouverture de la session ; ValueError : fichier qui n'est pas en UTF-8
 
-# L'horloge de KDE laisse sa place à celle de TippOS, une seule fois (1.6) : remise à la main ensuite, celle de KDE reste
+# L'horloge de KDE laisse sa place à celle de TippOS, une seule fois (1.6) : remise à la main ensuite, celle de KDE reste.
+# Elle reste aussi si la personne l'avait réglée pour montrer ce que la nôtre ne montre pas : d'autres fuseaux, les secondes, 12 ou 24 h, les numéros de semaine, un autre calendrier.
 def horloge():
     temoin = f"{E}/horloge"; p = f"{os.path.dirname(C)}/plasma-org.kde.plasma.desktop-appletsrc"
     if os.path.exists(temoin): return
     try: t = open(p, encoding="utf-8").read()
     except OSError: t = ""
     for n in re.findall(r"(?m)^\[Containments\]\[(\d+)\]\n(?:(?!\[).*\n)*?plugin=org\.kde\.panel$", t):
-        t = re.sub(rf"(?m)^(\[Containments\]\[{n}\]\[Applets\]\[\d+\]\n(?:(?!\[).*\n)*?plugin=)org\.kde\.plasma\.digitalclock$", r"\1org.tippos.horloge", t)
+        def changer(m):
+            r = "".join(re.findall(rf"(?m)^\[Containments\]\[{n}\]\[Applets\]\[{m[2]}\]\[Configuration\]\[\w+\]\n((?:(?!\[).*\n?)*)", t))
+            garde = re.search(r"(?m)^(selectedTimeZones=(?!Local$).|showSeconds=2|use24hFormat=|showWeekNumbers=true|enabledCalendarPlugins=.*(astronomical|alternate))", r)
+            return m[0] if garde else f"{m[1]}org.tippos.horloge"
+        t = re.sub(rf"(?m)^(\[Containments\]\[{n}\]\[Applets\]\[(\d+)\]\n(?:(?!\[).*\n)*?plugin=)org\.kde\.plasma\.digitalclock$", changer, t)
     if t: open(p + ".tmp", "w", encoding="utf-8").write(t); os.replace(p + ".tmp", p)
     os.makedirs(E, exist_ok=True); open(temoin, "w").close()
 # Barre du haut : seulement le réseau, le son et la saisie (1.6). Rien n'est changé si la personne a déjà choisi ses icônes.
@@ -64,20 +85,41 @@ def zone():
     if r: open(q + ".tmp", "w", encoding="utf-8").write(r); os.replace(q + ".tmp", q)
     os.makedirs(E, exist_ok=True); open(temoin, "w").close()
 try: zone()
-except OSError: pass
+except (OSError, ValueError): pass
 try: horloge()
-except OSError: pass
+except (OSError, ValueError): pass
+
+# Taille du texte choisie dans « Confort » avant la 1.6 : elle avait écrit l'ancienne police de TippOS (Inter) dans le compte, qui restait alors en Inter partout. Une seule fois.
+def police():
+    temoin = f"{E}/police"; j = f"{E}/confort.json"; k = f"{os.path.dirname(C)}/kdeglobals"
+    if os.path.exists(temoin): return
+    neuve = lambda v: re.sub(r"^Inter,([^,]*,[^,]*,[^,]*),400,", r"Google Sans Flex,\1,500,", v).replace("Inter,", "Google Sans Flex,", 1) if v.startswith("Inter,") else v
+    try: e = json.load(open(j, encoding="utf-8")); bases = e["bases"]; b = {c: neuve(v) for c, v in bases.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError): b = bases = {}
+    if b != bases:                                                   # seulement si c'est Confort qui l'a écrite
+        t = open(k, encoding="utf-8").read()
+        t = re.sub(r"(?m)^((?:font|menuFont|toolBarFont|smallestReadableFont|activeFont)=)(Inter,.*)$", lambda m: m[1] + neuve(m[2]), t)
+        e["bases"] = b
+        open(k + ".tmp", "w", encoding="utf-8").write(t); shutil.copymode(k, k + ".tmp"); os.replace(k + ".tmp", k)
+        open(j + ".tmp", "w", encoding="utf-8").write(json.dumps(e, ensure_ascii=False, indent=1)); os.replace(j + ".tmp", j)
+    os.makedirs(E, exist_ok=True); open(temoin, "w").close()
+try: police()
+except (OSError, ValueError): pass
 
 # Fond d'écran introuvable (image supprimée, clé retirée) : KDE laissait un écran blanc de plusieurs secondes à chaque ouverture de session. On remet celui de TippOS.
 def fond():
     p = f"{os.path.dirname(C)}/plasma-org.kde.plasma.desktop-appletsrc"
     try: t = open(p, encoding="utf-8").read()
     except OSError: return
-    def voir(m): return m[0] if not m[2].startswith("/") or os.path.lexists(urllib.parse.unquote(m[2])) else f"{m[1]}/usr/share/wallpapers/TippOS/"
+    # Un autre disque ou un partage réseau n'est souvent pas encore monté ici : on garde le choix de la personne, sans même regarder (un partage muet bloquerait l'ouverture)
+    ailleurs = ("/run/", "/var/run/", "/media/", "/mnt/", "/var/mnt/", "/net/")
+    def voir(m):
+        f = urllib.parse.unquote(m[2])
+        return m[0] if not f.startswith("/") or f.startswith(ailleurs) or os.path.lexists(f) or os.path.lexists(m[2]) else f"{m[1]}/usr/share/wallpapers/TippOS/"
     n = re.sub(r"(?m)^(Image=(?:file://)?)(.*)$", voir, t)
     if n != t: open(p + ".tmp", "w", encoding="utf-8").write(n); os.replace(p + ".tmp", p)
 try: fond()
-except OSError: pass
+except (OSError, ValueError): pass
 
 # ---- 2. Explorateur de fichiers : masquer le système en lecture seule, affiché comme un disque sans nom « plein à 100 % »
 def masquer_systeme():
@@ -88,7 +130,7 @@ def masquer_systeme():
     e = ' <separator>\n  <info>\n   <metadata owner="http://www.kde.org">\n    <UDI>/org/kde/fstab/overlay/</UDI>\n    <isSystemItem>true</isSystemItem>\n    <IsHidden>true</IsHidden>\n   </metadata>\n  </info>\n </separator>\n'
     i = t.rindex("</xbel>"); open(p + ".tmp", "w", encoding="utf-8").write(t[:i] + e + t[i:]); os.replace(p + ".tmp", p)
 try: masquer_systeme()
-except OSError: pass
+except (OSError, ValueError): pass
 
 # ---- 3. Raccourcis
 try: fait = open(M).read() == VERSION
@@ -103,6 +145,10 @@ if not fait:
             if len(p) >= 2 and p[0] != p[1] and p[0] != (poses.get(g, {}).get(k) or ANCIENS.get((g, k), "")): continue        # modifié à la main
             u[g][k] = v if len(p) < 3 or not p[2] else ",".join(v.split(",")[:2] + p[2:])
     os.makedirs(os.path.dirname(C), exist_ok=True); os.makedirs(E, exist_ok=True)
-    open(C + ".tmp", "w", encoding="utf-8").write("\n".join(g + "\n" + "".join(f"{k}={v}\n" for k, v in kv.items()) for g, kv in u.items())); os.replace(C + ".tmp", C)
+    open(C + ".tmp", "w", encoding="utf-8", errors="surrogateescape").write("\n".join(g + "\n" + "".join(f"{k}={v}\n" for k, v in kv.items()) for g, kv in u.items())); os.replace(C + ".tmp", C)
     open(f"{E}/raccourcis-poses.ini", "w", encoding="utf-8").write("\n".join(g + "\n" + "".join(f"{k}={actif(v)}\n" for k, v in kv.items()) for g, kv in lire("/usr/share/tippos/raccourcis.ini").items()))
     open(M, "w").write(VERSION)
+
+# ---- 4. Applis GTK : même thème, même mode clair ou sombre que le bureau
+try: subprocess.run(["/usr/libexec/tippos/gtk"], timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+except (OSError, subprocess.SubprocessError): pass

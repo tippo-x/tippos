@@ -1,0 +1,6 @@
+[Unit]
+Description=Accorde les applis GTK au mode clair ou sombre
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/tippos/gtk

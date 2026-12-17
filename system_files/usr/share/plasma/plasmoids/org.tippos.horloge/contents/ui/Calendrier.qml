@@ -1,6 +1,7 @@
 // Le panneau : titre, mois, événements du jour choisi. Toutes les cotes sont celles de la maquette (344 px, marge 20).
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.kirigami as Kirigami
 import "Formats.js" as F
 
@@ -9,13 +10,13 @@ FocusScope {
     required property var racine
     required property var detache
     readonly property var loc: racine.loc
-    readonly property int largeur: detache ? detache.largeur : 344          // detache est nul un instant à la fermeture de la session
-    readonly property int margeG: detache ? detache.margeG : 0
+    readonly property real echelle: racine ? racine.echelle : 1     // les cotes restent celles de la maquette ; tout est agrandi d'un bloc
+    readonly property int margeG: detache ? detache.margeG : 0             // detache est nul un instant à la fermeture de la session
     readonly property int margeH: detache ? detache.margeH : 0
     readonly property int premier: loc.firstDayOfWeek % 7
     readonly property bool sombre: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     readonly property color encre: sombre ? "#ffffff" : "#16171f"
-    readonly property color accent: sombre ? "#9db4ff" : "#3f5ce0"
+    readonly property color accent: sombre ? "#9db4ff" : "#2d49cc"
     function duree(ms) { return Math.round(ms * Kirigami.Units.longDuration / 200); }     // 0 quand les animations sont réduites
 
     // ---- Aujourd'hui, jour choisi, mois montré
@@ -53,7 +54,7 @@ FocusScope {
     readonly property var duJour: jourVisible ? agenda[cleChoisi] || [] : []
     property var montres: []                                    // garde les derniers le temps de la fermeture
     onDuJourChanged: if (duJour.length) montres = duJour
-    function teinte(e) { return e.couleur && !e.ferie ? e.couleur : e.ferie ? (sombre ? "#ff8f6b" : "#f0703f") : sombre ? "#7ea0ff" : "#4f6dff"; }
+    function teinte(e) { return e.couleur && !e.ferie ? e.couleur : e.ferie ? (sombre ? "#ff8f6b" : "#e8602c") : sombre ? "#7ea0ff" : "#4f6dff"; }
     function quand(e) {
         const a = new Date(e.debut), z = new Date(e.fin);
         if (e.entier || !isNaN(z) && F.cle(a) !== F.cle(z)) return racine.t("All day", "Toute la journée", "終日");
@@ -77,12 +78,13 @@ FocusScope {
     // ---- Taille : le panneau s'étire en douceur quand le mois ou les événements changent
     property bool anime: false
     readonly property int hautGrille: 108
+    readonly property real placeEv: Math.max(37, Math.min(212, (Screen.height - 84) / echelle - 374))          // 374 : mois de six rangées et marges
     property real basGrille: hautGrille + page.rangees * 38
-    property real hautEvenements: duJour.length ? Math.min(colEv.implicitHeight, 212) + 25 : 0
+    property real hautEvenements: duJour.length ? Math.min(colEv.implicitHeight, placeEv) + 25 : 0
     Behavior on basGrille { enabled: vue.anime; NumberAnimation { duration: vue.duree(220); easing.type: Easing.OutCubic } }
     Behavior on hautEvenements { enabled: vue.anime; NumberAnimation { duration: vue.duree(220); easing.type: Easing.OutCubic } }
     Layout.preferredWidth: detache.largeurUtile; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth
-    Layout.preferredHeight: Math.round(basGrille + hautEvenements) + 13 - detache.margeH - detache.margeB
+    Layout.preferredHeight: Math.round((Math.round(basGrille + hautEvenements) + 13) * echelle) - detache.margeH - detache.margeB
     Layout.minimumHeight: Layout.preferredHeight; Layout.maximumHeight: Layout.preferredHeight
 
     focus: true
@@ -108,8 +110,8 @@ FocusScope {
 
     Item {                                                      // repère de la maquette : 0,0 = coin du panneau visible
         id: cadre
-        x: -vue.margeG; width: vue.largeur; height: parent.height
-        transform: Translate { id: decale; y: -vue.margeH }
+        x: -vue.margeG; width: 344; height: parent.height / vue.echelle
+        transform: [Scale { xScale: vue.echelle; yScale: vue.echelle }, Translate { id: decale; y: -vue.margeH }]
         NumberAnimation { id: entree; target: decale; property: "y"; from: -vue.margeH - 8; to: -vue.margeH; duration: vue.duree(200); easing.type: Easing.OutCubic }
 
         MouseArea {                                             // titre : revient à aujourd'hui
@@ -149,7 +151,7 @@ FocusScope {
             Texte {
                 required property int index
                 x: 20 + Math.round((index + .5) * grille.width / 7) - width / 2; y: 86; width: 32; horizontalAlignment: Text.AlignHCenter
-                taille: 12; font.weight: 700; color: vue.encre; opacity: vue.sombre ? .45 : .5
+                taille: 12; font.weight: 700; color: vue.encre; opacity: vue.sombre ? .45 : .7
                 text: vue.loc.standaloneDayName((vue.premier + index) % 7, Locale.NarrowFormat)
             }
         }
@@ -189,7 +191,7 @@ FocusScope {
             Rectangle { x: 20; y: 12; width: 304; height: 1; color: vue.encre; opacity: .10 }
             Flickable {
                 x: 20; y: 25; width: 304; height: parent.height - 25
-                contentHeight: colEv.implicitHeight; interactive: contentHeight > 212; boundsBehavior: Flickable.StopAtBounds
+                contentHeight: colEv.implicitHeight; interactive: contentHeight > vue.placeEv; boundsBehavior: Flickable.StopAtBounds
                 clip: interactive
                 Column {
                     id: colEv
@@ -205,7 +207,7 @@ FocusScope {
                                 id: textes
                                 x: 14; width: parent.width - x
                                 Texte { width: parent.width; taille: 14.5; font.weight: 600; color: vue.encre; text: ev.modelData.titre; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
-                                Texte { width: parent.width; taille: 13; font.weight: 500; color: vue.encre; opacity: .6; text: vue.quand(ev.modelData); elide: Text.ElideRight }
+                                Texte { width: parent.width; taille: 13; font.weight: 500; color: vue.encre; opacity: vue.sombre ? .6 : .72; text: vue.quand(ev.modelData); elide: Text.ElideRight }
                             }
                         }
                     }

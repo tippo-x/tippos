@@ -1,0 +1,5 @@
+# Boutique TippOS. Les messages de Bazzite (« installe plutôt avec Brew ») sont retirés : Brew n'est pas dans TippOS.
+yaml-blocklist-paths:
+  - /usr/share/ublue-os/bazaar/blocklist.yaml
+override-eol-markings:
+  - com.obsproject.Studio
