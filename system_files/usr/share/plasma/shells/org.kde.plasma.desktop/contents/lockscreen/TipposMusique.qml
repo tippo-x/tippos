@@ -9,6 +9,7 @@ Item {
     readonly property string domaine: "plasma_shell_org.kde.plasma.desktop"
     readonly property real u: Commun.u
     visible: lecteurs.count > 0
+    property Item fond
     implicitWidth: 340 * u
     implicitHeight: 68 * u
     Repeater {
@@ -19,7 +20,7 @@ Item {
             required property var model
             width: m.implicitWidth; height: m.implicitHeight
             enabled: model.canControl
-            Verre { anchors.fill: parent; rayon: 20 * m.u }
+            Verre { anchors.fill: parent; rayon: 20 * m.u; fond: m.fond }
             Rectangle {
                 x: 10 * m.u; y: x; width: 48 * m.u; height: width; radius: 12 * m.u
                 color: Qt.rgba(1, 1, 1, 0.12)

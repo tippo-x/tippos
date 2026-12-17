@@ -6,7 +6,7 @@ jobs:
   voir:
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { partie: [verrou] } }
+    strategy: { fail-fast: false, matrix: { partie: [verrou, connexion] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: mkdir -p captures && sudo docker run --rm --privileged -v "$PWD:/depot:ro" -v "$PWD/captures:/captures" ghcr.io/tippo-x/tippos-amd:essai bash /depot/.github/essai-verrou.sh ${{ matrix.partie }}

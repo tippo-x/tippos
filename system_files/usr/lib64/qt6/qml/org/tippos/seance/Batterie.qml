@@ -5,6 +5,7 @@ import org.kde.ki18n
 // Charge de la batterie, seulement sur un portable
 Item {
     id: b
+    property Item fond
     readonly property int charge: modele.percent
     visible: modele.hasInternalBatteries
     implicitWidth: rangee.width + 32 * Commun.u
@@ -12,7 +13,7 @@ Item {
     Accessible.role: Accessible.StaticText
     Accessible.name: KI18n.i18nd("plasma_lookandfeel_org.kde.lookandfeel", "Battery at %1%", charge)
     BatteryControlModel { id: modele }
-    Verre { anchors.fill: parent }
+    Verre { anchors.fill: parent; fond: b.fond }
     Row {
         id: rangee
         anchors.centerIn: parent

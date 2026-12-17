@@ -8,7 +8,7 @@ Item {
     id: f
     property Item source
     property bool actif: true
-    property real teinte: Commun.clair ? 0.5 : 0.34
+    property real teinte: Commun.clair ? 0.46 : 0.34
     readonly property bool dessinable: GraphicsInfo.api !== GraphicsInfo.Software
     opacity: actif ? 1 : 0
     visible: opacity > 0
@@ -30,9 +30,9 @@ Item {
         visible: f.dessinable && f.source !== null
         autoPaddingEnabled: false
         blurEnabled: true
-        blurMax: 32
-        blur: 0.62
-        saturation: 0.25
+        blurMax: 64
+        blur: 0.65
+        saturation: Commun.clair ? 0.5 : 0.25
     }
-    Rectangle { anchors.fill: parent; color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, f.dessinable ? f.teinte : 0.6) }
+    Rectangle { anchors.fill: parent; color: Qt.rgba(8 / 255, 8 / 255, (Commun.clair ? 64 : 24) / 255, f.dessinable ? f.teinte : 0.6) }
 }

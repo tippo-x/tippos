@@ -23,7 +23,7 @@ Item {
         id: date
         anchors.horizontalCenter: parent.horizontalCenter
         taille: 24
-        font { weight: 600; letterSpacing: -0.24 * Commun.u }
+        font { weight: 650; letterSpacing: -0.24 * Commun.u }
         opacity: 0.92
         text: Commun.jour(temps.dateTime)
     }
@@ -32,7 +32,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 110 * Commun.u - height / 2
         taille: 136
-        font { weight: 650; letterSpacing: -5.44 * Commun.u }
+        font { weight: 690; letterSpacing: -5.44 * Commun.u }
         color: Qt.rgba(1, 1, 1, 0.94)
         text: Commun.heure(temps.dateTime)
     }

@@ -114,7 +114,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         readonly property bool clair: Application.styleHints.colorScheme === Qt.ColorScheme.Light
-        color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, clair ? 0.6 : 0.5)
+        color: clair ? Qt.rgba(8 / 255, 10 / 255, 56 / 255, 0.58) : Qt.rgba(8 / 255, 8 / 255, 24 / 255, 0.48)
     }
     MouseArea {
         anchors.fill: parent

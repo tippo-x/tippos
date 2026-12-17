@@ -13,6 +13,7 @@ FocusScope {
     property bool montrer: false
     property bool fleche: true
     property string nomFleche
+    property Item fond
     signal valide()
     width: 300 * Commun.u
     height: 46 * Commun.u
@@ -21,10 +22,10 @@ FocusScope {
     opacity: enabled ? 1 : 0.6
     Behavior on opacity { NumberAnimation { duration: 120 } }
 
-    Verre { anchors.fill: parent }
+    Verre { anchors.fill: parent; fond: c.fond; voile: c.fond ? Qt.rgba(28 / 255, 28 / 255, 48 / 255, 0.46) : Qt.rgba(0.05, 0.13, 0.5, 0.42) }
     MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: saisie.forceActiveFocus() }
     Texte {
-        anchors { left: saisie.left; right: saisie.right; verticalCenter: parent.verticalCenter }
+        anchors { left: saisie.left; right: saisie.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: 1.5 * Commun.u }
         visible: saisie.text === "" && saisie.preeditText === ""
         text: c.invite
         taille: 15.5
@@ -38,11 +39,12 @@ FocusScope {
         focus: true
         clip: true
         verticalAlignment: Text.AlignVCenter
+        topPadding: 2 * Commun.u
         color: "#ffffff"
         selectionColor: Qt.rgba(1, 1, 1, 0.28)
         selectedTextColor: "#ffffff"
         selectByMouse: true
-        font { family: Commun.police; pixelSize: (points ? 22 : 15.5) * Commun.u; weight: points ? 700 : 500; letterSpacing: points ? 1.5 * Commun.u : 0; hintingPreference: Font.PreferNoHinting }
+        font { family: Commun.police; pixelSize: (points ? 22 : 15.5) * Commun.u; weight: points ? 700 : 560; letterSpacing: points ? 1.5 * Commun.u : 0; hintingPreference: Font.PreferNoHinting }
         readonly property bool points: c.secret && !c.montrer && text !== ""
         renderType: Screen.devicePixelRatio % 1 === 0 ? Text.NativeRendering : Text.QtRendering
         echoMode: c.secret && !c.montrer ? TextInput.Password : TextInput.Normal

@@ -25,7 +25,13 @@ Item {
         anchors.fill: parent
         focus: true
         source: choix[rang]
-        onStatusChanged: if (status === Loader.Error && rang < 2) Qt.callLater(() => { console.warn("TippOS : écran de verrouillage", choix[rang], "illisible, suivant"); rang++; })
+        onStatusChanged: if (status === Loader.Error) Qt.callLater(suivant)
+        function suivant() {                   // une boucle : d'une erreur à l'autre, « status » ne change pas et n'avertit donc pas
+            while (status === Loader.Error && rang < choix.length - 1) {
+                console.warn("TippOS : écran de verrouillage", choix[rang], "illisible, suivant");
+                rang++;
+            }
+        }
         onLoaded: if (rang === 2) item.locked = Qt.binding(() => root.locked)
     }
 }

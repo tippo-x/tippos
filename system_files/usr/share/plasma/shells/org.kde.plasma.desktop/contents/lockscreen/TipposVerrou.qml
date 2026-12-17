@@ -140,16 +140,18 @@ FocusScope {
             width: parent.width
             height: parent.height * 0.45
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, Commun.clair ? 0.55 : 0.2) }
-                GradientStop { position: 0.5; color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, Commun.clair ? 0.4 : 0.12) }
+                GradientStop { position: 0; color: Qt.rgba(8 / 255, 12 / 255, Commun.clair ? 90 / 255 : 24 / 255, Commun.clair ? 0.5 : 0.2) }
+                GradientStop { position: 0.5; color: Qt.rgba(8 / 255, 12 / 255, Commun.clair ? 90 / 255 : 24 / 255, Commun.clair ? 0.4 : 0.12) }
                 GradientStop { position: 1; color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, 0) }
             }
             visible: config.alwaysShowClock
         }
         Fond {
+            id: flou
             anchors.fill: parent
             source: typeof wallpaper === "undefined" ? null : wallpaper
             actif: zone.uiVisible
+            onActifChanged: Commun.place++
         }
 
         Horloge {
@@ -167,6 +169,8 @@ FocusScope {
             width: parent.width
             height: 202 * ui.u
             readonly property real bas: parent.height - 356 * ui.u
+            onYChanged: Commun.place++
+            onWidthChanged: Commun.place++
             y: Math.round(Keyboards.KWinVirtualKeyboard.visible ? Math.min(bas, parent.height * 0.5 - height) : bas)
             Behavior on y { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 220 : 0; easing.type: Easing.OutCubic } }
             opacity: zone.uiVisible ? 1 : 0
@@ -192,10 +196,11 @@ FocusScope {
                 elide: Text.ElideRight
                 text: kscreenlocker_userName
                 taille: 22
-                font { weight: 650; letterSpacing: -0.264 * ui.u }
+                font { weight: 700; letterSpacing: -0.264 * ui.u }
             }
             Champ {
                 id: champ
+                fond: flou
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 156 * ui.u
                 focus: true
@@ -262,6 +267,7 @@ FocusScope {
                             taille: 36
                             tailleIcone: 18
                             iconeTheme: iconName
+                            fond: flou
                             text: tooltip
                             enabled: functional
                             accent: authenticator.authenticator === type
@@ -292,6 +298,7 @@ FocusScope {
             visible: boutons.visible
             opacity: boutons.opacity
             source: "TipposMusique.qml"
+            onLoaded: item.fond = flou
         }
         Row {
             id: boutons
@@ -300,10 +307,12 @@ FocusScope {
             opacity: zone.uiVisible ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 220 : 0 } }
-            Batterie {}
-            Disposition {}
+            onWidthChanged: Commun.place++
+            Batterie { fond: flou }
+            Disposition { fond: flou }
             BoutonRond {
                 icone: "clavier"
+                fond: flou
                 text: i18ndc(ui.domaine, "Button to show/hide virtual keyboard", "Virtual Keyboard")
                 accent: Keyboards.KWinVirtualKeyboard.visible
                 onClicked: {
@@ -313,18 +322,21 @@ FocusScope {
             }
             BoutonRond {
                 icone: "utilisateurs"
+                fond: flou
                 visible: session.canSwitchUser
                 text: Commun.sansRaccourci(i18ndc(ui.domaine, "@action:button", "Switch &User"))
                 onClicked: session.switchUser()
             }
             BoutonRond {
                 icone: "hiberner"
+                fond: flou
                 visible: session.canHibernate
                 text: Commun.sansRaccourci(i18ndc(ui.domaine, "@action:button", "&Hibernate"))
                 onClicked: session.hibernate()
             }
             BoutonRond {
                 icone: "veille"
+                fond: flou
                 visible: session.canSuspend
                 text: Commun.sansRaccourci(i18ndc(ui.domaine, "@action:button", "Slee&p"))
                 onClicked: session.suspend()

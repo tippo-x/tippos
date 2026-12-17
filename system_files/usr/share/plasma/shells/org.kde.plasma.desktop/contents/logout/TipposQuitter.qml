@@ -54,7 +54,7 @@ FocusScope {
         width: Math.min(implicitWidth, parent.width - 48)
         elide: Text.ElideRight
         taille: 22
-        font { weight: 650; letterSpacing: -0.264 * q.u }
+        font { weight: 700; letterSpacing: -0.264 * q.u }
         text: ["en", "fr", "ja"].includes(Commun.langue) ? Commun.t("See you soon, " + q.nom, "À bientôt, " + q.nom, "またね、" + q.nom + "さん", "") : q.nom
     }
     Row {
@@ -100,6 +100,7 @@ FocusScope {
         tailleIcone: 26
         legende: true
         accent: activeFocus
+        voile: Commun.clair ? Qt.rgba(0.12, 0.12, 0.36, 0.46) : Qt.rgba(0.22, 0.13, 0.64, 0.48)
         Keys.onPressed: event => { AutoTriggerTimer.cancelAutoTrigger(); event.accepted = false; }
     }
 

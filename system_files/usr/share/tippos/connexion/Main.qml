@@ -157,7 +157,7 @@ Item {
                         elide: Text.ElideRight
                         text: d.nomComplet
                         taille: d.choisi ? 22 : 16
-                        font { weight: 650; letterSpacing: -0.264 * root.u }
+                        font { weight: 700; letterSpacing: -0.264 * root.u }
                     }
                     MouseArea { id: survol; anchors.fill: parent; hoverEnabled: !d.choisi; enabled: !d.choisi; onClicked: { liste.currentIndex = d.index; secret.text = ""; root.viser(); } }
                 }
@@ -168,7 +168,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 106 * root.u
                 taille: 22
-                font { weight: 650; letterSpacing: -0.264 * root.u }
+                font { weight: 700; letterSpacing: -0.264 * root.u }
                 text: Commun.t("Other account", "Autre compte", "別のアカウント", i18nd("plasma_login", "Type in Username and Password"))
             }
             Champ {
