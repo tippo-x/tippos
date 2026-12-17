@@ -1,4 +1,4 @@
-window { background: #0a1233; color: #f2f3f7; font-family: Inter, "Noto Sans CJK JP", sans-serif; font-size: 16px; }
+window { background: #0a1233; color: #f2f3f7; font-family: "Google Sans Flex", Inter, "Noto Sans CJK JP", sans-serif; font-size: 16px; font-weight: 500; }
 .titre { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; }
 .bienvenue { font-size: 58px; font-weight: 700; letter-spacing: -1.2px; }
 .sous { color: alpha(white, .72); font-size: 16px; }

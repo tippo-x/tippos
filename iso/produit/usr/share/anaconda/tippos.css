@@ -1,6 +1,6 @@
 /* Habillage TippOS de l'installateur : sombre, arrondi, aéré. */
 @define-color fond #11131b; @define-color carte #1c1f2b; @define-color carte2 #262a3a; @define-color texte #f2f3f7; @define-color doux #a3a8b8; @define-color accent #4f7cff;
-window, dialog, AnacondaSpokeWindow, AnacondaHubWindow, AnacondaStandaloneWindow { background-color: @fond; color: @texte; font-family: Inter; }
+window, dialog, AnacondaSpokeWindow, AnacondaHubWindow, AnacondaStandaloneWindow { background-color: @fond; color: @texte; font-family: "Google Sans Flex", Inter; font-weight: 500; }
 .logo-sidebar { background-image: url('/usr/share/anaconda/pixmaps/sidebar-bg.png'); background-size: cover; background-color: #0a1233; }
 .logo { background-image: url('/usr/share/anaconda/pixmaps/sidebar-logo.png'); background-position: 50% 28px; background-repeat: no-repeat; background-color: transparent; }
 AnacondaSpokeWindow #nav-box { background-image: url('/usr/share/anaconda/pixmaps/topbar-bg.png'); background-size: cover; background-color: #0a1233; color: white; padding: 6px; }

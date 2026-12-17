@@ -1,5 +1,6 @@
 // Socle commun des applis TippOS : une petite fenêtre QML (Main.qml de l'appli), et des commandes exécutées sans bloquer l'interface.
 #include <QApplication>
+#include <QFont>
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -64,6 +65,8 @@ int main(int argc, char **argv) {
     const double agrandi = agrandissement();
     if (agrandi > 1) qputenv("QT_SCALE_FACTOR", QByteArray::number(agrandi));
     QApplication app(argc, argv);
+    // Sans les réglages de KDE (autre bureau, essais), la police de TippOS quand même
+    if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QLatin1String("KDE"))) { QFont p(QStringLiteral("Google Sans Flex"), 10); p.setWeight(QFont::Medium); QApplication::setFont(p); }
     QApplication::setApplicationName(QStringLiteral("tippos-" TIPPOS_NOM));
     QApplication::setDesktopFileName(QStringLiteral("org.tippos." TIPPOS_NOM));
     QQuickStyle::setStyle(QStringLiteral("Basic"));

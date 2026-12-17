@@ -11,7 +11,7 @@ ApplicationWindow {
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
     color: Qt.alpha(systeme.window, .72)
-    font.family: "Inter"; font.pixelSize: 14
+    font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
     function t(en, fr, ja) { return l === 1 ? fr : l === 2 ? ja : en; }

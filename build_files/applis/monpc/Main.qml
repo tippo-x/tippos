@@ -12,7 +12,7 @@ ApplicationWindow {
     readonly property bool sombre: systeme.window.hslLightness < .5
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: sombre ? "#3ddc97" : "#0b7a4b", alerte: sombre ? "#ff7b7b" : "#c22f2f", attention: sombre ? "#ffb454" : "#a85d00" })
     color: Qt.alpha(systeme.window, .72)
-    font.family: "Inter"; font.pixelSize: 14
+    font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
     function t(en, fr, ja) { return l === 1 ? fr : l === 2 ? ja : en; }

@@ -1,10 +1,10 @@
 [General]
 ColorScheme=TippOSDark
 AccentColor=79,124,255
-font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-toolBarFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+font=Google Sans Flex,10,-1,5,500,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Google Sans Flex,10,-1,5,500,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Google Sans Flex,10,-1,5,500,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Google Sans Flex,9,-1,5,500,0,0,0,0,0,0,0,0,0,0,1
 fixed=Fira Code,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [Icons]
@@ -151,7 +151,7 @@ ForegroundPositive=61,220,151
 ForegroundVisited=230,220,255
 
 [WM]
-activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
+activeFont=Google Sans Flex,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
 activeBackground=28,30,38,158
 activeBlend=242,243,247
 activeForeground=242,243,247

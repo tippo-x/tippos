@@ -1,5 +1,6 @@
 // Assistant de bienvenue TippOS : une petite fenêtre QML, et des commandes exécutées sans bloquer l'interface.
 #include <QApplication>
+#include <QFont>
 #include <QIcon>
 #include <QProcess>
 #include <QQmlApplicationEngine>
@@ -31,6 +32,8 @@ Q_SIGNALS:
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+    // Sans les réglages de KDE (autre bureau, essais), la police de TippOS quand même
+    if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QLatin1String("KDE"))) { QFont p(QStringLiteral("Google Sans Flex"), 10); p.setWeight(QFont::Medium); QApplication::setFont(p); }
     QApplication::setApplicationName(QStringLiteral("tippos-bienvenue"));
     QApplication::setDesktopFileName(QStringLiteral("org.tippos.bienvenue"));
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("tippos")));

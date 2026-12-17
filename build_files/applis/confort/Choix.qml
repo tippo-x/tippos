@@ -34,7 +34,7 @@ RowLayout {
                 spacing: 2
                 Item { Layout.fillWidth: true; Layout.fillHeight: true; visible: b.modelData.apercu !== undefined
                     Text { anchors.centerIn: parent; text: b.modelData.apercu ?? ""; color: c.pal.texte
-                        font.pixelSize: b.modelData.taille ?? 24; font.family: b.modelData.famille ?? "Inter"; font.weight: Font.DemiBold }
+                        font.pixelSize: b.modelData.taille ?? 24; font.family: b.modelData.famille ?? Qt.application.font.family; font.weight: Font.DemiBold }
                 }
                 Text { Layout.fillWidth: true; Layout.fillHeight: b.modelData.apercu === undefined; text: b.text; color: c.pal.texte; wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; font.pixelSize: 13; font.weight: b.choisie ? Font.DemiBold : Font.Normal; opacity: b.enabled ? 1 : .6 }

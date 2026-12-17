@@ -19,7 +19,7 @@ heure.writeConfig("dateDisplayFormat", "BesideTime");
 heure.writeConfig("dateFormat", "custom");
 heure.writeConfig("customDateFormat", "ddd d MMM");
 heure.writeConfig("autoFontAndSize", false);
-heure.writeConfig("fontFamily", "Inter");
+heure.writeConfig("fontFamily", "Google Sans Flex");
 heure.writeConfig("fontWeight", 500);
 heure.writeConfig("fontSize", 10);
 

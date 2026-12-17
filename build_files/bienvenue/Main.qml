@@ -11,7 +11,7 @@ ApplicationWindow {
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window })
     color: Qt.alpha(systeme.window, .72)
-    font.family: "Inter"; font.pixelSize: 14
+    font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
     Component.onCompleted: { Systeme.verre(f); Systeme.executer("etat", ["tippos-clavier", "etat"]); }
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
