@@ -1,6 +1,7 @@
 // Le panneau : titre, mois, événements du jour choisi. Toutes les cotes sont celles de la maquette (344 px, marge 20).
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.kirigami as Kirigami
 import "Formats.js" as F
 
@@ -9,8 +10,8 @@ FocusScope {
     required property var racine
     required property var detache
     readonly property var loc: racine.loc
-    readonly property int largeur: detache ? detache.largeur : 344          // detache est nul un instant à la fermeture de la session
-    readonly property int margeG: detache ? detache.margeG : 0
+    readonly property real echelle: racine ? racine.echelle : 1     // les cotes restent celles de la maquette ; tout est agrandi d'un bloc
+    readonly property int margeG: detache ? detache.margeG : 0             // detache est nul un instant à la fermeture de la session
     readonly property int margeH: detache ? detache.margeH : 0
     readonly property int premier: loc.firstDayOfWeek % 7
     readonly property bool sombre: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
@@ -77,12 +78,13 @@ FocusScope {
     // ---- Taille : le panneau s'étire en douceur quand le mois ou les événements changent
     property bool anime: false
     readonly property int hautGrille: 108
+    readonly property real placeEv: Math.max(37, Math.min(212, (Screen.height - 84) / echelle - 374))          // 374 : mois de six rangées et marges
     property real basGrille: hautGrille + page.rangees * 38
-    property real hautEvenements: duJour.length ? Math.min(colEv.implicitHeight, 212) + 25 : 0
+    property real hautEvenements: duJour.length ? Math.min(colEv.implicitHeight, placeEv) + 25 : 0
     Behavior on basGrille { enabled: vue.anime; NumberAnimation { duration: vue.duree(220); easing.type: Easing.OutCubic } }
     Behavior on hautEvenements { enabled: vue.anime; NumberAnimation { duration: vue.duree(220); easing.type: Easing.OutCubic } }
     Layout.preferredWidth: detache.largeurUtile; Layout.minimumWidth: Layout.preferredWidth; Layout.maximumWidth: Layout.preferredWidth
-    Layout.preferredHeight: Math.round(basGrille + hautEvenements) + 13 - detache.margeH - detache.margeB
+    Layout.preferredHeight: Math.round((Math.round(basGrille + hautEvenements) + 13) * echelle) - detache.margeH - detache.margeB
     Layout.minimumHeight: Layout.preferredHeight; Layout.maximumHeight: Layout.preferredHeight
 
     focus: true
@@ -108,8 +110,8 @@ FocusScope {
 
     Item {                                                      // repère de la maquette : 0,0 = coin du panneau visible
         id: cadre
-        x: -vue.margeG; width: vue.largeur; height: parent.height
-        transform: Translate { id: decale; y: -vue.margeH }
+        x: -vue.margeG; width: 344; height: parent.height / vue.echelle
+        transform: [Scale { xScale: vue.echelle; yScale: vue.echelle }, Translate { id: decale; y: -vue.margeH }]
         NumberAnimation { id: entree; target: decale; property: "y"; from: -vue.margeH - 8; to: -vue.margeH; duration: vue.duree(200); easing.type: Easing.OutCubic }
 
         MouseArea {                                             // titre : revient à aujourd'hui
@@ -189,7 +191,7 @@ FocusScope {
             Rectangle { x: 20; y: 12; width: 304; height: 1; color: vue.encre; opacity: .10 }
             Flickable {
                 x: 20; y: 25; width: 304; height: parent.height - 25
-                contentHeight: colEv.implicitHeight; interactive: contentHeight > 212; boundsBehavior: Flickable.StopAtBounds
+                contentHeight: colEv.implicitHeight; interactive: contentHeight > vue.placeEv; boundsBehavior: Flickable.StopAtBounds
                 clip: interactive
                 Column {
                     id: colEv
