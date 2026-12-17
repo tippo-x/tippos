@@ -45,7 +45,10 @@ Item {
             Text { text: l.detail; visible: text !== ""; color: l.couleurDetail; Layout.fillWidth: true; wrapMode: Text.Wrap; font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
             Column { id: bas; Layout.fillWidth: true; visible: children.length > 0; topPadding: childrenRect.height > 0 ? 6 : 0 }
         }
-        Text { text: l.valeur; visible: text !== ""; color: Qt.alpha(l.pal.texte, .6); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; Layout.maximumWidth: l.width * .5; font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
-        Row { id: droite; visible: children.length > 0; spacing: 8; Layout.alignment: Qt.AlignVCenter }
+        Row { spacing: 14; Layout.alignment: Qt.AlignVCenter
+        // Row ignore ce qui est vide ou masqué : la valeur reste collée au bord quand il n'y a pas de bouton
+        Text { text: l.valeur; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, l.width * .5); visible: text !== ""; color: Qt.alpha(l.pal.texte, .6); horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
+        Row { id: droite; anchors.verticalCenter: parent.verticalCenter; spacing: 8 }
+        }
     }
 }
