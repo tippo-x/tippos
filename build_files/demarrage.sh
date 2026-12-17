@@ -89,6 +89,8 @@ cat > "$G/tippos-kdeconnect.timer" <<'U'
 [Unit]
 Description=TippOS : KDE Connect, 20 s après l'ouverture de la session
 PartOf=graphical-session.target
+# Seulement si un téléphone a déjà été associé ; sinon KDE Connect démarre quand on l'ouvre
+ConditionPathExists=%h/.config/kdeconnect/trusted_devices
 [Timer]
 OnActiveSec=20s
 AccuracySec=1s
@@ -97,4 +99,7 @@ WantedBy=plasma-workspace.target
 U
 [ "$D" = "$S" ] && rm -f /etc/xdg/autostart/org.kde.kdeconnect.daemon.desktop
 systemctl --global enable tippos-kdeconnect.timer
+# Son icône le réveillait à chaque ouverture : elle n'apparaît plus que s'il tourne déjà
+M=/usr/share/plasma/plasmoids/org.kde.kdeconnect/metadata.json
+[ "$D" = "$S" ] && [ -f $M ] && python3 -c 'import json, sys; p = sys.argv[1]; d = json.load(open(p, encoding="utf-8")); d["X-Plasma-DBusActivationService"] = "org.kde.kdeconnect"; json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=4)' $M
 rm -f /tmp/u; echo "démarrage : repoussés après le bureau :$L"
