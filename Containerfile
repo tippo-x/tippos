@@ -9,7 +9,7 @@ COPY system_files /system_files
 # Étape 1 : compiler le verre liquide et l'assistant contre les versions exactes de l'image
 FROM ${BASE} AS composants
 # (seulement ses propres fichiers : modifier build.sh ne doit pas tout recompiler)
-COPY build_files/composants.sh build_files/boutons-fenetre.py build_files/dock.py build_files/attente.py build_files/notifications.py build_files/verre.py build_files/icones-lumiere.py build_files/reglages.py build_files/reglages.sh build_files/verrou.py build_files/verrou.sh build_files/menus.py build_files/panneaux.py build_files/panneaux.sh build_files/dialogues.py build_files/dialogues.sh /ctx/
+COPY build_files/composants.sh build_files/boutons-fenetre.py build_files/dock.py build_files/attente.py build_files/notifications.py build_files/verre.py build_files/icones-lumiere.py build_files/reglages.py build_files/reglages.sh build_files/verrou.py build_files/verrou.sh build_files/menus.py build_files/panneaux.py build_files/panneaux.sh build_files/dialogues.py build_files/dialogues.sh build_files/vue.* /ctx/
 COPY build_files/repos /ctx/repos
 COPY build_files/bienvenue /ctx/bienvenue
 COPY build_files/applis /ctx/applis

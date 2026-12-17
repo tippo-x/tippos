@@ -59,14 +59,14 @@ rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org
 
 # Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
 # Un composant compilé pour d'autres bibliothèques que celles de cette image ne se chargerait pas : il est écarté, bruyamment.
-for c in glass darkly dock attente bulles menus panneaux reglages verrou dialogues connexion bienvenue applis; do
+for c in glass darkly dock attente bulles menus panneaux vue reglages verrou dialogues connexion bienvenue applis; do
   [ -d "/composants/$c" ] || continue
   M=$(find "/composants/$c" -type f \( -name '*.so*' -o -path '*/bin/*' -o -path '*/libexec/*' \) -exec ldd {} \; 2>&1 | grep -E 'not found|no version information' | sort -u | head -5 || true)
   [ -z "$M" ] && continue
   echo "::warning title=TippOS::$c incompatible avec cette image, écarté : $(tr '\n' ' ' <<< "$M")"; ECARTES="${ECARTES:-} $c"
   [ "$c" = bienvenue ] || [ "$c" = applis ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }
 done
-for c in glass darkly dock attente bulles menus panneaux reglages verrou dialogues connexion icones bienvenue applis; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
+for c in glass darkly dock attente bulles menus panneaux vue reglages verrou dialogues connexion icones bienvenue applis; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
 [ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
 rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
 
@@ -108,6 +108,8 @@ chmod 0644 /etc/polkit-1/rules.d/49-tippos-clavier.rules
 if [ ! -f /usr/lib64/qt6/plugins/kwin/effects/plugins/glass.so ]; then
   sed -i 's/^glassEnabled=true/glassEnabled=false/; s/^blurEnabled=false/blurEnabled=true/' /etc/xdg/kwinrc
 fi
+# Vue d'ensemble TippOS : activée seulement si elle est là ; sinon celle de KWin reste
+if [ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/tippos_vue.so ]; then sed -i 's/^\[Plugins\]$/[Plugins]\ntippos_vueEnabled=true\noverviewEnabled=false/' /etc/xdg/kwinrc; fi
 if [ ! -f /usr/lib64/qt6/plugins/styles/darkly6.so ]; then
   sed -i 's/^widgetStyle=Darkly/widgetStyle=Breeze/' /etc/xdg/kdeglobals /usr/share/plasma/look-and-feel/org.tippos.*/contents/defaults
   sed -i 's/org.kde.darkly/org.kde.breeze/; s/theme=Darkly/theme=Breeze/' /etc/xdg/kwinrc /usr/share/plasma/look-and-feel/org.tippos.*/contents/defaults

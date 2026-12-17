@@ -87,6 +87,8 @@ python3 /ctx/menus.py bureau /out/menus "$PLASMA"; [ $? = 0 ] || { rm -rf /out/m
 
 # Réseau, son, Bluetooth, batterie, presse-papiers, zone d'icônes repliée
 bash /ctx/panneaux.sh "$PLASMA"; [ $? = 0 ] || { rm -rf /out/panneaux; alerte "Panneaux non compilés (Plasma $PLASMA) : ceux de KDE"; }
+# Vue d'ensemble (Win+W). Si elle ne se charge pas dans la session, celle de KWin s'ouvre à sa place (prouvé avec trois versions cassées exprès)
+bash /ctx/vue.sh; [ $? = 0 ] || { rm -rf /out/vue; alerte "Vue d'ensemble non compilée (KWin $KWIN) : celle de KDE"; }
 
 # Réglages (appli de KDE, rangée et redessinée) et écran de connexion (programme de KDE, notre dessin). En cas d'échec, l'image garde ceux de KDE.
 bash /ctx/reglages.sh; [ $? = 0 ] || { rm -rf /out/reglages; alerte "Réglages non compilés (Plasma $PLASMA) : appli d'origine"; }
