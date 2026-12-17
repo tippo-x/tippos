@@ -98,7 +98,7 @@ Item {
                     visible: !k.signe; text: k.signe ? "" : c.nom(modelData.b)
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: modelData.s !== "" && !/^[A-Z]$/.test(modelData.b) ? Text.AlignBottom : Text.AlignVCenter
-                    font { pixelSize: modelData.b.length > 1 && !/^F\d+$/.test(modelData.b) ? c.u * .30 : c.u * .38; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting }
+                    font { pixelSize: modelData.b.length > 1 && !/^F\d+$/.test(modelData.b) ? c.u * (modelData.b === "Zenkaku" ? .25 : .30) : c.u * .38; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting }
                     fontSizeMode: Text.Fit; minimumPixelSize: 6
                     color: k.allume ? "white" : Qt.alpha(c.app.pal.texte, .85)
                     elide: Text.ElideNone
