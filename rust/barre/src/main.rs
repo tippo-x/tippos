@@ -165,7 +165,7 @@ impl App {
     fn dessiner_barre(&mut self, p: &mut PixmapMut, s: f32) {
         let (c, v) = (self.couleurs, dessin::verre(&self.couleurs));
         let (l, h) = (p.width() as f32, p.height() as f32);
-        dessin::rectangle(p, 0., 0., l, h, c.fond, v.fond);
+        dessin::rectangle(p, 0., 0., l, h, v.barre.0, v.barre.1);
         if self.logo.as_ref().is_none_or(|(_, e)| *e != s) {
             let n = (24. * s).round() as u32;
             self.logo = dessin::icone(&self.theme, "tippos-start").map(|m| (dessin::tracer_icone(&m, n, n, n as f32 / 2., n as f32 / 2., 22. * s), s));

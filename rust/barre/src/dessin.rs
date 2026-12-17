@@ -28,9 +28,10 @@ fn degrade<'a>(a: Point, b: Point, arrets: &[(f32, f32)], blanc: f32) -> Paint<'
     Paint { shader: LinearGradient::new(a, b, s, SpreadMode::Pad, Transform::identity()).unwrap(), anti_alias: true, ..Default::default() }
 }
 /// Les mêmes valeurs que desktoptheme/tippos*/translucent/widgets/panel-background.svg
-pub struct Verre { pub fond: f32, liseres: [f32; 3], ombre: f32 }
+pub struct Verre { pub barre: ([u8; 3], f32), fond: f32, liseres: [f32; 3], ombre: f32 }
+// La barre de KDE est un peu plus dense que son SVG : teinte calculée sur les captures
 pub fn verre(c: &Couleurs) -> Verre {
-    if c.clair { Verre { fond: 0.48, liseres: [0.95, 0.775, 0.6], ombre: 0.11 } } else { Verre { fond: 0.30, liseres: [0.36, 0.23, 0.1], ombre: 0.34 } }
+    if c.clair { Verre { barre: (c.fond, 0.756), fond: 0.48, liseres: [0.95, 0.775, 0.6], ombre: 0.11 } } else { Verre { barre: ([16, 16, 46], 0.373), fond: 0.30, liseres: [0.36, 0.23, 0.1], ombre: 0.34 } }
 }
 /// Fond du Dock : teinte sur le flou de KWin, liseré plus lumineux en haut.
 pub fn cadre(p: &mut PixmapMut, l: f32, h: f32, s: f32, c: &Couleurs) {
