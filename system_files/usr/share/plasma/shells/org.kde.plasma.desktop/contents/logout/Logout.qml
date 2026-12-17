@@ -113,7 +113,8 @@ Item {
     // Le bureau flou (KWin), assombri. Un peu plus en thème clair : des fenêtres blanches rendraient le texte blanc illisible.
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, Application.styleHints.colorScheme === Qt.ColorScheme.Light ? 0.6 : 0.5)
+        readonly property bool clair: Application.styleHints.colorScheme === Qt.ColorScheme.Light
+        color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, clair ? 0.6 : 0.5)
     }
     MouseArea {
         anchors.fill: parent

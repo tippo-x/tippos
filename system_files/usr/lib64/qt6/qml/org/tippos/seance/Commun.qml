@@ -6,6 +6,8 @@ QtObject {
     readonly property string police: Qt.application.font.family
     // 1 = taille normale ; suit la taille de texte choisie dans les réglages
     readonly property real u: Math.max(0.8, Math.min(1.6, (Qt.application.font.pointSize > 0 ? Qt.application.font.pointSize : 10) / 10))
+    // Fond d'écran clair : il faut l'assombrir davantage pour que le texte blanc reste lisible
+    readonly property bool clair: Application.styleHints.colorScheme === Qt.ColorScheme.Light
     readonly property string langue: Qt.locale().name.slice(0, 2)
 
     // Textes TippOS ; « autre » (la phrase traduite par KDE) sert aux langues que TippOS n'écrit pas lui-même

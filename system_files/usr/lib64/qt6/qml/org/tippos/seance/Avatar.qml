@@ -30,7 +30,7 @@ Item {
             anchors.centerIn: parent
             text: (Array.from(a.nom.trim())[0] ?? "").toLocaleUpperCase()
             taille: a.taille * 38 / 88
-            font { weight: 650; letterSpacing: -0.02 * font.pixelSize }
+            font { weight: 650; letterSpacing: -0.02 * a.taille * 38 / 88 * Commun.u }
         }
     }
     Image { id: essai; visible: false; asynchronous: false; source: a.image.startsWith("qrc:") ? "" : a.image; sourceSize: Qt.size(a.width * Screen.devicePixelRatio, a.width * Screen.devicePixelRatio); fillMode: Image.PreserveAspectCrop }

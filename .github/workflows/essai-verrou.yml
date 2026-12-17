@@ -1,12 +1,12 @@
 name: Essai verrou (temporaire)
 on: { push: { branches: [ui-verrou] } }
 permissions: { contents: read }
-concurrency: { group: "essai-verrou-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "essai-verrou-${{ github.sha }}" }
 jobs:
   voir:
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { partie: [verrou, connexion] } }
+    strategy: { fail-fast: false, matrix: { partie: [verrou] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: mkdir -p captures && sudo docker run --rm --privileged -v "$PWD:/depot:ro" -v "$PWD/captures:/captures" ghcr.io/tippo-x/tippos-amd:essai bash /depot/.github/essai-verrou.sh ${{ matrix.partie }}

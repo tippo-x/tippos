@@ -136,6 +136,16 @@ FocusScope {
             onActiveChanged: if (!active) zone.uiVisible = false
         }
 
+        Rectangle {                            // en veille, le fond reste net : un léger voile derrière l'heure
+            width: parent.width
+            height: parent.height * 0.45
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, Commun.clair ? 0.55 : 0.2) }
+                GradientStop { position: 0.5; color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, Commun.clair ? 0.4 : 0.12) }
+                GradientStop { position: 1; color: Qt.rgba(8 / 255, 8 / 255, 24 / 255, 0) }
+            }
+            visible: config.alwaysShowClock
+        }
         Fond {
             anchors.fill: parent
             source: typeof wallpaper === "undefined" ? null : wallpaper

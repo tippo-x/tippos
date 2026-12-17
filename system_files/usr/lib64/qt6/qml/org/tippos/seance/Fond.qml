@@ -8,7 +8,7 @@ Item {
     id: f
     property Item source
     property bool actif: true
-    property real teinte: 0.34
+    property real teinte: Commun.clair ? 0.5 : 0.34
     readonly property bool dessinable: GraphicsInfo.api !== GraphicsInfo.Software
     opacity: actif ? 1 : 0
     visible: opacity > 0
