@@ -123,34 +123,38 @@ impl Service {
 }
 fn blocage(p: Profil, raison: &str, appli: &str) -> Infos { HashMap::from([("Profile", p.nom().into()), ("Reason", Value::from(raison.to_string())), ("ApplicationId", Value::from(appli.to_string()))]) }
 
-/// Les deux noms de l'interface (l'ancien et le nouveau) : mêmes méthodes, mêmes propriétés, chacun ses actions polkit.
-macro_rules! interface { ($type:ident, $nom:tt) => {
-    struct $type(Service);
-    #[zbus::interface(name = $nom)]
-    impl $type {
-        async fn hold_profile(&self, profile: String, reason: String, application_id: String, #[zbus(header)] h: Header<'_>) -> fdo::Result<u32> { self.0.bloquer(&profile, reason, application_id, h, $nom).await }
-        async fn release_profile(&self, cookie: u32, #[zbus(header)] h: Header<'_>) -> fdo::Result<()> { self.0.liberer(cookie, h, $nom).await }
-        #[allow(dead_code)]                                  // décrit le signal ; il est envoyé par `annoncer`, sur les deux interfaces à la fois
-        #[zbus(signal)]
-        async fn profile_released(emitter: &SignalEmitter<'_>, cookie: u32) -> zbus::Result<()>;
-        #[zbus(property)]
-        async fn active_profile(&self) -> String { self.0.etat().actif.nom().into() }
-        #[zbus(property)]
-        async fn set_active_profile(&self, profile: String, #[zbus(header)] h: Option<Header<'_>>) -> fdo::Result<()> { self.0.activer(&profile, h, $nom).await }
-        #[zbus(property)]
-        async fn profiles(&self) -> Vec<Infos> { Profil::TOUS.iter().map(|p| HashMap::from([("Profile", p.nom().into()), ("Driver", "tippos".into())])).collect() }
-        #[zbus(property)]
-        async fn actions(&self) -> Vec<String> { vec![] }
-        #[zbus(property)]
-        async fn performance_degraded(&self) -> String { self.0.etat().degrade.into() }
-        #[zbus(property)]
-        async fn active_profile_holds(&self) -> Vec<Infos> { self.0.etat().blocages.iter().map(|b| blocage(b.profil, &b.raison, &b.appli)).collect() }
-        #[zbus(property)]
-        async fn version(&self) -> String { "0.23".into() }          // l'interface suivie, comme tuned-ppd
-    }
-} }
-interface!(Ancien, "net.hadess.PowerProfiles");
-interface!(Nouveau, "org.freedesktop.UPower.PowerProfiles");
+#[allow(dead_code)]          // zbus écrit aussi de quoi envoyer chaque signal ; `annoncer` le fait pour les deux interfaces à la fois
+mod interfaces {
+    use super::*;
+    /// Les deux noms de l'interface (l'ancien et le nouveau) : mêmes méthodes, mêmes propriétés, chacun ses actions polkit.
+    macro_rules! interface { ($type:ident, $nom:tt) => {
+        pub struct $type(pub Service);
+        #[zbus::interface(name = $nom)]
+        impl $type {
+            async fn hold_profile(&self, profile: String, reason: String, application_id: String, #[zbus(header)] h: Header<'_>) -> fdo::Result<u32> { self.0.bloquer(&profile, reason, application_id, h, $nom).await }
+            async fn release_profile(&self, cookie: u32, #[zbus(header)] h: Header<'_>) -> fdo::Result<()> { self.0.liberer(cookie, h, $nom).await }
+            #[zbus(signal)]
+            async fn profile_released(emitter: &SignalEmitter<'_>, cookie: u32) -> zbus::Result<()>;
+            #[zbus(property)]
+            async fn active_profile(&self) -> String { self.0.etat().actif.nom().into() }
+            #[zbus(property)]
+            async fn set_active_profile(&self, profile: String, #[zbus(header)] h: Option<Header<'_>>) -> fdo::Result<()> { self.0.activer(&profile, h, $nom).await }
+            #[zbus(property)]
+            async fn profiles(&self) -> Vec<Infos> { Profil::TOUS.iter().map(|p| HashMap::from([("Profile", p.nom().into()), ("Driver", "tippos".into())])).collect() }
+            #[zbus(property)]
+            async fn actions(&self) -> Vec<String> { vec![] }
+            #[zbus(property)]
+            async fn performance_degraded(&self) -> String { self.0.etat().degrade.into() }
+            #[zbus(property)]
+            async fn active_profile_holds(&self) -> Vec<Infos> { self.0.etat().blocages.iter().map(|b| blocage(b.profil, &b.raison, &b.appli)).collect() }
+            #[zbus(property)]
+            async fn version(&self) -> String { "0.23".into() }          // l'interface suivie, comme tuned-ppd
+        }
+    } }
+    interface!(Ancien, "net.hadess.PowerProfiles");
+    interface!(Nouveau, "org.freedesktop.UPower.PowerProfiles");
+}
+use interfaces::{Ancien, Nouveau};
 
 /// Deux réglages passent par un programme, comme dans les scripts tuned de Bazzite : l'économie du Wi-Fi, et l'ordonnanceur de jeu s'il est activé.
 struct Annexe { wifi: Option<bool>, jeu: Option<Profil> }
