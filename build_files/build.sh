@@ -187,7 +187,7 @@ echo "$NOM" > /usr/share/tippos/variante
 if [ -e /usr/lib64/security/pam_tippos_pin.so ] && semodule -n -i /ctx/connexion/tippos_pin.cil && bash /usr/libexec/tippos/connexion-pam / non; then systemctl enable tippos-pin.socket; grep -H pam_tippos_pin /etc/pam.d/*
 else echo "::error::Connexion : le PIN n'a pas pu être branché"; exit 1; fi
 systemctl enable tippos-applis.service tippos-variante.service fwupd-refresh.timer
-systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer tippos-firmware.timer tippos-sauvegarde.path tippos-sauvegarde.timer
+systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer tippos-firmware.timer tippos-sauvegarde.path tippos-sauvegarde.timer tippos-navigateur.path
 # Message « Système de fichiers non pris en charge » à chaque clé USB : inquiétant et inutile
 systemctl --global disable ntfs-nag.service 2>/dev/null || true; rm -f /usr/lib/systemd/user/ntfs-nag.service
 

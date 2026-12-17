@@ -1,0 +1,26 @@
+#!/usr/bin/python3
+"""Remet le navigateur dans le Dock dès que Chrome est installé, une seule fois.
+À la toute première ouverture, Chrome se télécharge encore : KDE retire du Dock le navigateur introuvable et ne le remet jamais.
+Lancé par tippos-navigateur.path. Si la personne l'enlève ensuite, il n'est pas remis (témoin)."""
+import os, subprocess, sys, time
+E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); TEMOIN = f"{E}/navigateur-dock"
+if os.path.exists(TEMOIN): sys.exit()
+SCRIPT = r"""
+var la = 0;
+panels().forEach(function (p) { ["org.kde.plasma.icontasks", "org.kde.plasma.taskmanager"].forEach(function (g) { p.widgets(g).forEach(function (w) {
+    w.currentConfigGroup = ["General"];
+    var l = w.readConfig("launchers", ""); l = (Array.isArray(l) ? l : String(l).split(",")).filter(function (x) { return x; });
+    if (!l.length) return;
+    if (l.some(function (x) { return /preferred:\/\/browser|chrom|firefox|brave|vivaldi|opera|librewolf|edge/i.test(x); })) { la++; return; }
+    var i = l.findIndex(function (x) { return /filemanager|dolphin/i.test(x); });
+    l.splice(i + 1, 0, "preferred://browser");
+    w.writeConfig("launchers", l); w.reloadConfig();
+}); }); });
+print("la:" + la);
+"""
+for _ in range(30):                                  # Plasma n'est pas toujours prêt, et il refuse une appli qu'il ne connaît pas encore : fini seulement quand l'icône est restée
+    try: r = subprocess.run(["busctl", "--user", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", SCRIPT], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError): r = None
+    if r and r.returncode == 0 and "la:" in r.stdout and "la:0" not in r.stdout:
+        os.makedirs(E, exist_ok=True); open(TEMOIN, "w").close(); break
+    time.sleep(4)

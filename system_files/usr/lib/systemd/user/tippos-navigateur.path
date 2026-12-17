@@ -1,0 +1,8 @@
+[Unit]
+Description=TippOS : le navigateur arrive dans le Dock dès qu'il est installé
+PartOf=graphical-session.target
+After=plasma-plasmashell.service
+[Path]
+PathExists=/var/lib/flatpak/exports/share/applications/com.google.Chrome.desktop
+[Install]
+WantedBy=plasma-workspace.target

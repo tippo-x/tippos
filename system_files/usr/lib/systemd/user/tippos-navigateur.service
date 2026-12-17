@@ -1,0 +1,8 @@
+[Unit]
+Description=TippOS : remet le navigateur dans le Dock, une seule fois
+PartOf=graphical-session.target
+[Service]
+# exec, pas oneshot : tant qu'un service de la session « démarre », Plasma ignore la fermeture de session. Reste « actif » ensuite, sinon le .path le relancerait sans fin.
+Type=exec
+RemainAfterExit=yes
+ExecStart=/usr/libexec/tippos/navigateur
