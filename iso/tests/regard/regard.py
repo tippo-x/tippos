@@ -26,14 +26,11 @@ hostnamectl hostname tippos; useradd -m -G wheel -c 'Compte essai' {COMPTE} && h
 echo fr:oss > /etc/tippos/clavier; ln -sf ../usr/share/zoneinfo/Europe/Paris /etc/localtime; localectl set-locale LANG=fr_FR.UTF-8
 printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.conf.d/60-regard.conf; restorecon -R /etc/plasmalogin.conf.d /etc/tippos /etc/localtime; id {COMPTE}"""
 
-# Les panneaux de la zone d'icônes s'ouvrent par un raccourci posé pour la visite : leur place dans la barre change avec le matériel.
-PANNEAUX = {"reseau": ("Réseau", "org.kde.plasma.networkmanagement", "f5"), "son": ("Son", "org.kde.plasma.volume", "f6"), "bluetooth": ("Bluetooth", "org.kde.plasma.bluetooth", "f7"), "batterie": ("Batterie", "org.kde.plasma.battery", "f8")}
-RACCOURCIS = """var touches = %s, faits = [];
-panels().forEach(function (p) { p.widgets("org.kde.plasma.systemtray").forEach(function (z) {
-    z.currentConfigGroup = []; var zone = desktopById(z.readConfig("SystrayContainmentId"));
-    for (var t in touches) zone.widgets(t).forEach(function (w) { w.globalShortcut = touches[t]; faits.push(t); });
-}); });
-print(faits.join(" "));""" % json.dumps({v[1]: f"Meta+Shift+{v[2].upper()}" for v in PANNEAUX.values()})
+# Bluetooth est rangé sous la flèche de la zone d'icônes : un raccourci posé pour la visite ouvre son panneau. Plasma le relit à son démarrage.
+RACCOURCI = r"""import os, re
+p = os.path.expanduser("~/.config/plasma-org.kde.plasma.desktop-appletsrc"); t = open(p).read()
+for g in re.findall(r"(?m)^(\[Containments\]\[\d+\]\[Applets\]\[\d+\])\n(?:(?!\[).*\n)*?plugin=org\.kde\.plasma\.bluetooth$", t): t += f"\n{g}[Shortcuts]\nglobal=Meta+Shift+F7\n"; print("raccourci Bluetooth :", g)
+open(p, "w").write(t)"""
 
 def poser(chemin, texte): vm.sh(f"echo {base64.b64encode(texte.encode()).decode()} | base64 -d > {chemin}; chmod 755 {chemin}")
 def dans_session(c, delai=30): return vm.sh(f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus WAYLAND_DISPLAY=wayland-0 {c}", delai)
@@ -111,8 +108,16 @@ class Regard:
         raison = "l'écran est vide" if vide else "la barre ou le Dock manque" if len(bords) < 2 else ""
         vues.append((s.serie, "Bureau", None if raison else f, raison)); print(f"── {s.serie}, Bureau : {raison or 'réussie'} ; {json.dumps(list(s.vide.values()), ensure_ascii=False)}", flush=True)
     def appli(s, nom, titre, commande, classe): s.voir(nom, titre, lambda: lancer(f"--unit=regard-{nom} {commande}"), fenetre=(400, 300, classe), delai=45)
-    def panneau(s, nom):
-        titre, _, k = PANNEAUX[nom]; s.voir(nom, f"Panneau {titre}", lambda: vm.touche("meta_l", "shift", k), fenetre=(220, 120), delai=12)
+    def icones(s):
+        """Milieu des icônes de la barre, de droite à gauche, trouvées sur l'image du bureau : heure, centre de contrôle, flèche, son, réseau, batterie."""
+        z = s.base[8:27, LARGEUR // 2:].astype(np.int16); fond = np.median(z, 0); x = np.flatnonzero((np.abs(z - fond).max(2) > 60).any(0)) + LARGEUR // 2
+        g = np.split(x, np.flatnonzero(np.diff(x) > 12) + 1); return [int(i[0] + i[-1]) // 2 for i in g if len(i)][::-1]
+    def panneau(s, nom, titre, rang):
+        def ouvrir():
+            x = s.icones()
+            if len(x) <= rang: raise Echec(f"icône absente de la barre ({len(x)} trouvées : {x})")
+            vm.clic(x[rang], 17)
+        s.voir(nom, titre, ouvrir, fenetre=(180, 60), delai=12)
     def menu(s): s.voir("menu", "Menu", lambda: vm.touche("meta_l"), fenetre=(300, 300))
     def reglages(s): s.appli("reglages", "Réglages", "systemsettings", "systemsettings")
 
@@ -133,7 +138,9 @@ def visite(serie, dossier):          # les touches sont données par leur place 
     s = Regard(serie, dossier); s.bureau(); s.menu()
     s.voir("controle", "Centre de contrôle", lambda: vm.touche("meta_l", "q"), fenetre=(250, 250))
     s.voir("calendrier", "Calendrier", lambda: vm.clic(LARGEUR - 45, 17), fenetre=(250, 250))
-    for n in PANNEAUX: s.panneau(n)
+    print(f"   icônes de la barre : {s.icones()}", flush=True)
+    for n, t, r in (("reseau", "Panneau Réseau", 4), ("son", "Panneau Son", 3), ("batterie", "Panneau Batterie", 5), ("masquees", "Icônes sous la flèche", 2)): s.panneau(n, t, r)
+    s.voir("bluetooth", "Panneau Bluetooth", lambda: vm.touche("meta_l", "shift", "f7"), fenetre=(220, 120), delai=12)
     def copier():
         for t in ("sudo rpm-ostree status", "明日の打ち合わせは午後六時十五分からです。", "Rendez-vous jeudi à 14 h devant la gare, quai numéro 3.", "https://tippo-x.github.io/tippos"):
             dans_session(f"busctl --user call org.kde.klipper /klipper org.kde.klipper.klipper setClipboardContents s '{t}'"); time.sleep(.3)
@@ -183,8 +190,8 @@ def tout():
     try: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), min(420, max(1, o.fin - time.time() - 600)), "applis de base", 3)
     except Echec as e: constats.append(f"{e} : le menu et le Dock peuvent être incomplets")
     print(f"   applis de base prêtes après {time.monotonic() - debut:.0f} s", flush=True)
-    poser("/var/tmp/regard/raccourcis.js", RACCOURCIS); poser("/var/tmp/regard/raccourcis.sh", "qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \"$(cat /var/tmp/regard/raccourcis.js)\"")
-    print("   panneaux :", dans_session("bash /var/tmp/regard/raccourcis.sh"), "; batterie :", vm.sh("ls /sys/class/power_supply | tr '\\n' ' '"), "; Bluetooth :", vm.sh("bluetoothctl list; systemctl status regard-bluetooth --no-pager | tail -3"), flush=True)
+    poser("/var/tmp/regard/raccourci.py", RACCOURCI); dans_session("systemctl --user stop plasma-plasmashell"); print("  ", dans_session("HOME=/home/essai python3 /var/tmp/regard/raccourci.py"), flush=True); dans_session("systemctl --user start plasma-plasmashell"); bureau_pret("fr_FR"); calme(30)
+    print("   batterie :", vm.sh("ls /sys/class/power_supply | tr '\\n' ' '"), "; Bluetooth :", vm.sh("bluetoothctl list; bluetoothctl devices"), flush=True)
     serie("Français, sombre", lambda t: (apparence("sombre"), visite(t, "sombre"))); serie("Français, clair", lambda t: (apparence("clair"), visite(t, "clair"))); serie("Japonais, sombre", japonais)
 def serie(titre, faire):
     """Une série qui ne peut pas commencer n'empêche pas les suivantes."""
@@ -192,7 +199,8 @@ def serie(titre, faire):
     except Echec as e: vues.append((titre, "Toute la série", None, str(e))); print(f"── {titre} : MANQUÉE, {e}", flush=True)
 def japonais(titre):
     # La machine redémarre : la langue est lue à l'allumage, une simple reconnexion gardait le français
-    apparence("sombre"); avant = vm.sh("cat /proc/sys/kernel/random/boot_id"); vm.sh("localectl set-locale LANG=ja_JP.UTF-8; sync"); vm.envoyer("systemctl reboot")
+    apparence("sombre"); avant = vm.sh("cat /proc/sys/kernel/random/boot_id"); print("   japonais :", vm.sh(f"""localectl set-locale LANG=ja_JP.UTF-8; cat /etc/locale.conf; locale -a | grep -ci '^ja'; grep -rs LANG /home/{COMPTE}/.config/plasma-localerc /home/{COMPTE}/.config/environment.d /etc/environment /etc/xdg/plasma-localerc /var/lib/AccountsService/users
+        echo LANG=ja_JP.UTF-8 > /etc/locale.conf; runuser -u {COMPTE} -- env HOME=/home/{COMPTE} kwriteconfig6 --file plasma-localerc --group Formats --key LANG ja_JP.UTF-8; sync"""), flush=True); vm.envoyer("systemctl reboot")
     attendre(lambda: (b := vm.sh("cat /proc/sys/kernel/random/boot_id", 5)) and b != avant, 240, "redémarrage"); bureau_pret("ja_JP"); calme(30)
     s = Regard(titre, "japonais"); s.bureau(); s.menu(); s.reglages()
 
@@ -211,7 +219,7 @@ except Echec as e: constats.append(str(e))
 finally:
     if not vm.eteinte(): vm.p.kill()
 
-PREVUES = 1 + 2 * 21 + 3; bonnes = sum(bool(v[2]) for v in vues); complet = bonnes == PREVUES
+PREVUES = 1 + 2 * 22 + 3; bonnes = sum(bool(v[2]) for v in vues); complet = bonnes == PREVUES
 titre = f"{o.image} : {bonnes} captures sur {PREVUES}" + ("" if complet else ", À REGARDER")
 if vues: planche(o.sortie, vues, titre, f"{o.sortie}/planche.jpg")
 l = [f"## {titre}", "", "| Série | Écran | Résultat |", "|---|---|---|"] + [f"| {s} | {n} | {'réussie' if f else f'**manquée** : {r}'} |" for s, n, f, r in vues if not f]
