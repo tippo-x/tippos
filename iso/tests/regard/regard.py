@@ -32,6 +32,11 @@ p = os.path.expanduser("~/.config/plasma-org.kde.plasma.desktop-appletsrc"); t =
 for g in re.findall(r"(?m)^(\[Containments\]\[\d+\]\[Applets\]\[\d+\])\n(?:(?!\[).*\n)*?plugin=org\.kde\.plasma\.bluetooth$", t): t += f"\n{g}[Shortcuts]\nglobal=Meta+Shift+F7\n"; print("raccourci Bluetooth :", g)
 open(p, "w").write(t)"""
 
+RACCOURCI_JS = """var vu = [];
+for (var i = 1; i < 600; i++) { try { var c = desktopById(i) || panelById(i); if (!c) continue; vu.push(i + ":" + c.type);
+    c.widgets().forEach(function (w) { if (w.type == "org.kde.plasma.bluetooth") { w.globalShortcut = "Meta+Shift+F7"; vu.push("bluetooth " + w.id); } }); } catch (e) { vu.push(i + " " + e); } }
+print(vu.join(", ").slice(0, 1500));"""
+
 def poser(chemin, texte): vm.sh(f"echo {base64.b64encode(texte.encode()).decode()} | base64 -d > {chemin}; chmod 755 {chemin}")
 def dans_session(c, delai=30): return vm.sh(f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus WAYLAND_DISPLAY=wayland-0 {c}", delai)
 def lancer(c): return dans_session(f"systemd-run --user --collect --quiet {c}")
@@ -138,9 +143,13 @@ def visite(serie, dossier):          # les touches sont données par leur place 
     s = Regard(serie, dossier); s.bureau(); s.menu()
     s.voir("controle", "Centre de contrôle", lambda: vm.touche("meta_l", "q"), fenetre=(250, 250))
     s.voir("calendrier", "Calendrier", lambda: vm.clic(LARGEUR - 45, 17), fenetre=(250, 250))
+    def bluetooth():
+        vm.touche("meta_l", "shift", "f7")
+        try: attendre(lambda: set(fenetres()) - set(s.vide), 6, "raccourci", .3)
+        except Echec: constats.append(f"{serie} : panneau Bluetooth montré dans une fenêtre à part, son raccourci n'a pas répondu"); lancer("--unit=regard-bt plasmawindowed org.kde.plasma.bluetooth")
     print(f"   icônes de la barre : {s.icones()}", flush=True)
     for n, t, r in (("reseau", "Panneau Réseau", 4), ("son", "Panneau Son", 3), ("batterie", "Panneau Batterie", 5), ("masquees", "Icônes sous la flèche", 2)): s.panneau(n, t, r)
-    s.voir("bluetooth", "Panneau Bluetooth", lambda: vm.touche("meta_l", "shift", "f7"), fenetre=(220, 120), delai=12)
+    s.voir("bluetooth", "Panneau Bluetooth", bluetooth, fenetre=(220, 120), delai=20)
     def copier():
         for t in ("sudo rpm-ostree status", "明日の打ち合わせは午後六時十五分からです。", "Rendez-vous jeudi à 14 h devant la gare, quai numéro 3.", "https://tippo-x.github.io/tippos"):
             dans_session(f"busctl --user call org.kde.klipper /klipper org.kde.klipper.klipper setClipboardContents s '{t}'"); time.sleep(.3)
@@ -190,7 +199,8 @@ def tout():
     try: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), min(420, max(1, o.fin - time.time() - 600)), "applis de base", 3)
     except Echec as e: constats.append(f"{e} : le menu et le Dock peuvent être incomplets")
     print(f"   applis de base prêtes après {time.monotonic() - debut:.0f} s", flush=True)
-    poser("/var/tmp/regard/raccourci.py", RACCOURCI); dans_session("systemctl --user stop plasma-plasmashell"); print("  ", dans_session("HOME=/home/essai python3 /var/tmp/regard/raccourci.py"), flush=True); dans_session("systemctl --user start plasma-plasmashell"); bureau_pret("fr_FR"); calme(30)
+    poser("/var/tmp/regard/raccourci.py", RACCOURCI); dans_session("systemctl --user stop plasma-plasmashell"); print("   fichier :", dans_session("HOME=/home/essai python3 /var/tmp/regard/raccourci.py"), vm.sh("grep -nE '^\\[Cont|^plugin=|^Systray' /home/essai/.config/plasma-org.kde.plasma.desktop-appletsrc | cut -c1-90 | tail -n 90"), flush=True); dans_session("systemctl --user start plasma-plasmashell"); bureau_pret("fr_FR"); calme(30)
+    poser("/var/tmp/regard/raccourci.js", RACCOURCI_JS); poser("/var/tmp/regard/raccourci.sh", "qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \"$(cat /var/tmp/regard/raccourci.js)\""); print("   script :", dans_session("bash /var/tmp/regard/raccourci.sh"), flush=True)
     print("   batterie :", vm.sh("ls /sys/class/power_supply | tr '\\n' ' '"), "; Bluetooth :", vm.sh("bluetoothctl list; bluetoothctl devices"), flush=True)
     serie("Français, sombre", lambda t: (apparence("sombre"), visite(t, "sombre"))); serie("Français, clair", lambda t: (apparence("clair"), visite(t, "clair"))); serie("Japonais, sombre", japonais)
 def serie(titre, faire):

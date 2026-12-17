@@ -5,8 +5,6 @@ on:
   workflow_dispatch:
     inputs:
       image: { description: Image à photographier, default: "ghcr.io/tippo-x/tippos-amd:essai" }
-  pull_request:               # le temps de la mise au point
-    paths: ['.github/workflows/regard.yml', 'iso/tests/regard/**']
 permissions: { contents: read }
 concurrency: { group: "regard-${{ github.ref }}-${{ inputs.image }}", cancel-in-progress: true }
 jobs:
