@@ -1,0 +1,122 @@
+# Page « Sélection » de la boutique TippOS : six applis par envie, toutes présentes sur Flathub.
+rows:
+  - section:
+      title:
+        en: "Essentials"
+        fr: "Pour bien commencer"
+        ja: "まずはこれから"
+        de: "Für den Anfang"
+        es: "Para empezar"
+        ko: "처음이라면"
+      subtitle:
+        string:
+          en: "The ones everyone ends up installing."
+          fr: "Celles que tout le monde finit par installer."
+          ja: "だれもが入れる定番アプリ。"
+          de: "Die Apps, die am Ende alle haben."
+          es: "Las que todo el mundo acaba instalando."
+          ko: "누구나 결국 설치하는 앱."
+      appids:
+        list:
+          - org.videolan.VLC
+          - com.spotify.Client
+          - org.libreoffice.LibreOffice
+          - com.bitwarden.desktop
+          - org.localsend.localsend_app
+          - org.mozilla.Thunderbird
+  - section:
+      title:
+        en: "Play"
+        fr: "Jouer"
+        ja: "あそぶ"
+        de: "Spielen"
+        es: "Jugar"
+        ko: "게임"
+      subtitle:
+        string:
+          en: "Your games, wherever they come from."
+          fr: "Tes jeux, d’où qu’ils viennent."
+          ja: "どこで買ったゲームでも。"
+          de: "Deine Spiele, egal woher."
+          es: "Tus juegos, vengan de donde vengan."
+          ko: "어디서 샀든, 내 게임."
+      appids:
+        list:
+          - com.heroicgameslauncher.hgl
+          - org.prismlauncher.PrismLauncher
+          - org.libretro.RetroArch
+          - com.vysp3r.ProtonPlus
+          - org.vinegarhq.Sober
+          - sh.ppy.osu
+  - section:
+      title:
+        en: "Create"
+        fr: "Créer"
+        ja: "つくる"
+        de: "Gestalten"
+        es: "Crear"
+        ko: "만들기"
+      subtitle:
+        string:
+          en: "Draw, edit, film, compose."
+          fr: "Dessiner, retoucher, filmer, composer."
+          ja: "描く、編集する、撮る、作曲する。"
+          de: "Zeichnen, bearbeiten, filmen, komponieren."
+          es: "Dibujar, retocar, grabar, componer."
+          ko: "그리고, 편집하고, 찍고, 작곡하기."
+      appids:
+        list:
+          - org.blender.Blender
+          - org.kde.krita
+          - com.obsproject.Studio
+          - org.kde.kdenlive
+          - org.gimp.GIMP
+          - org.inkscape.Inkscape
+  - section:
+      title:
+        en: "Stay in touch"
+        fr: "Discuter"
+        ja: "つながる"
+        de: "In Kontakt bleiben"
+        es: "Hablar"
+        ko: "대화"
+      subtitle:
+        string:
+          en: "Messages, calls, communities."
+          fr: "Messages, appels, communautés."
+          ja: "メッセージ、通話、コミュニティ。"
+          de: "Nachrichten, Anrufe, Gruppen."
+          es: "Mensajes, llamadas, comunidades."
+          ko: "메시지, 통화, 커뮤니티."
+      appids:
+        list:
+          - com.discordapp.Discord
+          - org.signal.Signal
+          - org.telegram.desktop
+          - us.zoom.Zoom
+          - com.slack.Slack
+          - im.riot.Riot
+  - section:
+      title:
+        en: "Learn and remember"
+        fr: "Apprendre et retenir"
+        ja: "まなぶ・おぼえる"
+        de: "Lernen und merken"
+        es: "Aprender y recordar"
+        ko: "배우고 기억하기"
+      subtitle:
+        string:
+          en: "Notes, flashcards, stars."
+          fr: "Notes, cartes mémoire, étoiles."
+          ja: "ノート、暗記カード、星空。"
+          de: "Notizen, Karteikarten, Sterne."
+          es: "Notas, tarjetas, estrellas."
+          ko: "노트, 암기 카드, 별."
+      appids:
+        list:
+          - md.obsidian.Obsidian
+          - net.ankiweb.Anki
+          - org.zotero.Zotero
+          - org.geogebra.GeoGebra
+          - org.stellarium.Stellarium
+          - org.kde.gcompris
