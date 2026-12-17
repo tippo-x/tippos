@@ -21,7 +21,11 @@ def alt(bas): vm.qmp("input-send-event", events=[{"type": "key", "data": {"down"
 def W(): vm.touche("meta_l", "z")          # clavier AZERTY : la touche W est à la place du Z américain
 def session():
     vm.sh("systemctl restart plasmalogin", 60); time.sleep(8)
-    attendre(lambda: int(re.sub(r"\D", "", ses("timeout 5 qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panels().length)'", 10) or "") or 0) >= 2, 240, "barre et Dock")
+    try:
+        attendre(lambda: vm.sh(f"pgrep -x -u {C} plasmashell", 8), 90, "ouverture de la session")
+        attendre(lambda: (ses("timeout 5 qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panels().length)'", 10) or "").strip() in ("2", "3"), 180, "barre et Dock")
+    except Echec as e:
+        photo("session-manquee", False); dire(str(vm.sh("journalctl -b --no-pager -o cat | grep -iE 'plasmalogin|pam_|autologin|essai' | tail -30 | cut -c1-200; loginctl list-sessions; cat /etc/plasmalogin.conf.d/*"))); raise SystemExit(f"arrêt : {e}")
     attendre(lambda: not vm.sh("pgrep -x ksplashqml", 10), 120, "fin de l'attente", 1); time.sleep(4); vm.sh("pkill -f tippos-bienvenue; sleep 1"); vm.souris(330, 620); calme()
 def etape(nom, f):
     try: f()
@@ -73,7 +77,8 @@ def panne(n, quoi):
     dire("journal : " + str(vm.sh(f"journalctl --since @{depuis} --no-pager -o cat | grep -aE 'Vue TippOS|valeurJamais|Could not create a view' | sort | uniq -c | cut -c1-260"))); dire("plantages : " + str(vm.sh("coredumpctl --no-pager --no-legend list 2>&1 | tail -4")))
 try:
     vm.demarrer([("/tmp/disque/tippos.raw", "Disque")], ram="10G"); attendre(lambda: vm.sh("echo oui", 5) == "oui", 240, "démarrage"); attendre(lambda: vm.sh("systemctl is-active plasmalogin", 5) == "active", 240, "écran de connexion")
-    vm.sh(f"""systemctl stop uupd.timer tippos-maj-notif.timer; mkdir -p /etc/plasmalogin.conf.d /etc/tippos; useradd -m -G wheel -c 'Compte essai' {C}; echo fr:oss > /etc/tippos/clavier; localectl set-locale LANG=fr_FR.UTF-8
+    vm.sh(f"""systemctl stop uupd.timer tippos-maj-notif.timer; mkdir -p /etc/plasmalogin.conf.d /etc/tippos; hostnamectl hostname tippos; useradd -m -G wheel -c 'Compte essai' {C} && head -c 24 /dev/urandom | base64 | sed 's/^/{C}:/' | chpasswd
+echo fr:oss > /etc/tippos/clavier; localectl set-locale LANG=fr_FR.UTF-8
 printf '[Autologin]\\nUser={C}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.conf.d/60-essai.conf; restorecon -R /etc/plasmalogin.conf.d /etc/tippos""", 60)
     session(); etape("applis de base", lambda: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), 420, "applis de base", 3))
     etape("boutique", boutique); etape("effet sain", sain)
@@ -81,6 +86,7 @@ printf '[Autologin]\\nUser={C}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.c
     vm.sh(f"umount {SO}"); session(); fenetres(); etape("deux écrans", deux_ecrans)
     dire("erreurs QML : " + str(vm.sh("journalctl -b --no-pager -o cat | grep -aE 'tippos/vue|alttab|titres.js' | sort | uniq -c | sort -rn | head -12 | cut -c1-260")))
 except Echec as e: dire(f"!! interrompue : {e}")
+except SystemExit as e: dire(f'!! {e}')
 except Exception: traceback.print_exc(); dire("!! erreur du pilote")
 finally:
     open(f"{S}/bilan.txt", "w").write("\n".join(bilan))
