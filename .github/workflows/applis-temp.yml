@@ -1,0 +1,27 @@
+name: Applis hors ligne (essai temporaire)
+on:
+  push:
+    branches: [installation2]
+    paths: ['iso/applis-cle.sh', '.github/workflows/applis-temp.yml']
+permissions:
+  contents: read
+jobs:
+  depot:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fabriquer le dépôt hors ligne puis installer sans réseau
+        run: |
+          mkdir -p sortie && cat > essai.sh <<'FIN'
+          set -euxo pipefail
+          T=$(date +%s); bash /iso/applis-cle.sh /tippos/applis.txt /sortie/applis; echo "fabrication : $(( $(date +%s) - T )) s"
+          dnf -y install util-linux >/dev/null
+          export FLATPAK_SYSTEM_DIR=/tmp/essai-flatpak; mkdir -p $FLATPAK_SYSTEM_DIR/sideload-repos
+          flatpak remote-add --system flathub /etc/flatpak/remotes.d/flathub.flatpakrepo 2>/dev/null || flatpak remote-add --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          cp -a /sortie/applis/.ostree/repo $FLATPAK_SYSTEM_DIR/sideload-repos/tippos
+          mapfile -t A < <(grep -vE '^\s*(#|$)' /tippos/applis.txt)
+          T=$(date +%s); unshare -n flatpak install --system -y --noninteractive flathub "${A[@]}" && echo "DISPOSITION A (dépôt direct) : OK en $(( $(date +%s) - T )) s" || echo "DISPOSITION A : ÉCHEC"
+          flatpak list --system --columns=application,size
+          FIN
+          sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/tippos:/tippos:ro" -v "$PWD/sortie:/sortie" registry.fedoraproject.org/fedora:45 bash -c "$(cat essai.sh)" 2>&1 | tail -n 80
