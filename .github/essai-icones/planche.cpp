@@ -26,7 +26,7 @@ int main(int c, char **v) {
             QString tag = ch.isEmpty() ? "ABSENT" : ch.section('/', 4, 4); QString reel = QFileInfo(ch).canonicalFilePath();
             QColor t = ch.isEmpty() ? QColor("#ff4d4d") : tag.startsWith("TippOS") ? QColor("#35c48a") : tag.startsWith("Colloid") ? QColor("#7a9cff") : QColor("#ffa03a");
             QIcon ic(new KIconEngine(nom, KIconColors(p), KIconLoader::global())); int xx = x + (W - large + 10) / 2;
-            for (int z : T) { q.drawPixmap(xx, y + haut - z, ic.pixmap(QSize(z, z), 1.0)); xx += z + 10; }
+            for (int z : T) { q.drawPixmap(QRect(xx, y + haut - z, z, z), ic.pixmap(QSize(z, z), qEnvironmentVariable("ECH", "1").toDouble())); xx += z + 10; }
             QFontMetrics m(q.font()); q.setPen(texte); q.drawText(QRect(x, y + haut + 4, W, 14), Qt::AlignHCenter, m.elidedText(etq.isEmpty() ? nom : etq, Qt::ElideRight, W - 4));
             q.setPen(t); q.drawText(QRect(x, y + haut + 17, W, 14), Qt::AlignHCenter, m.elidedText(etq.isEmpty() ? tag : nom, Qt::ElideMiddle, W - 4));
             tsv.write((o["titre"].toString() + "\t" + nom + "\t" + etq + "\t" + ch + "\t" + reel + "\n").toUtf8());
