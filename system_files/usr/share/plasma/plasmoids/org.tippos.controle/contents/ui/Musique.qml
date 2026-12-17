@@ -9,8 +9,10 @@ Rectangle {
     readonly property var l: lecteurs.currentPlayer
     readonly property bool montrer: l !== null && (l?.track ?? "") !== ""
     readonly property bool joue: l?.playbackStatus === Mpris.PlaybackStatus.Playing
+    readonly property bool clair: Kirigami.Theme.textColor.hslLightness < .5
     implicitHeight: Math.max(88, textes.implicitHeight + 24); radius: 18
-    color: Qt.alpha(Kirigami.Theme.textColor, .06)
+    color: clair ? Qt.rgba(1, 1, 1, .5) : Qt.alpha(Kirigami.Theme.textColor, .06)      // comme Carte.qml
+    border { width: clair ? 1 : 0; color: Qt.rgba(.915, .916, .92, .525) }
     // Pochette ; sa place est dessinée d'avance, l'image arrive dessus en fondu.
     Rectangle {
         id: pochette

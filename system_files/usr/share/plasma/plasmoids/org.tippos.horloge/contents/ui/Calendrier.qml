@@ -16,7 +16,7 @@ FocusScope {
     readonly property int premier: loc.firstDayOfWeek % 7
     readonly property bool sombre: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     readonly property color encre: sombre ? "#ffffff" : "#16171f"
-    readonly property color accent: sombre ? "#9db4ff" : "#3f5ce0"
+    readonly property color accent: sombre ? "#9db4ff" : "#2d49cc"
     function duree(ms) { return Math.round(ms * Kirigami.Units.longDuration / 200); }     // 0 quand les animations sont réduites
 
     // ---- Aujourd'hui, jour choisi, mois montré
@@ -54,7 +54,7 @@ FocusScope {
     readonly property var duJour: jourVisible ? agenda[cleChoisi] || [] : []
     property var montres: []                                    // garde les derniers le temps de la fermeture
     onDuJourChanged: if (duJour.length) montres = duJour
-    function teinte(e) { return e.couleur && !e.ferie ? e.couleur : e.ferie ? (sombre ? "#ff8f6b" : "#f0703f") : sombre ? "#7ea0ff" : "#4f6dff"; }
+    function teinte(e) { return e.couleur && !e.ferie ? e.couleur : e.ferie ? (sombre ? "#ff8f6b" : "#e8602c") : sombre ? "#7ea0ff" : "#4f6dff"; }
     function quand(e) {
         const a = new Date(e.debut), z = new Date(e.fin);
         if (e.entier || !isNaN(z) && F.cle(a) !== F.cle(z)) return racine.t("All day", "Toute la journée", "終日");
@@ -151,7 +151,7 @@ FocusScope {
             Texte {
                 required property int index
                 x: 20 + Math.round((index + .5) * grille.width / 7) - width / 2; y: 86; width: 32; horizontalAlignment: Text.AlignHCenter
-                taille: 12; font.weight: 700; color: vue.encre; opacity: vue.sombre ? .45 : .5
+                taille: 12; font.weight: 700; color: vue.encre; opacity: vue.sombre ? .45 : .7
                 text: vue.loc.standaloneDayName((vue.premier + index) % 7, Locale.NarrowFormat)
             }
         }
@@ -207,7 +207,7 @@ FocusScope {
                                 id: textes
                                 x: 14; width: parent.width - x
                                 Texte { width: parent.width; taille: 14.5; font.weight: 600; color: vue.encre; text: ev.modelData.titre; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
-                                Texte { width: parent.width; taille: 13; font.weight: 500; color: vue.encre; opacity: .6; text: vue.quand(ev.modelData); elide: Text.ElideRight }
+                                Texte { width: parent.width; taille: 13; font.weight: 500; color: vue.encre; opacity: vue.sombre ? .6 : .72; text: vue.quand(ev.modelData); elide: Text.ElideRight }
                             }
                         }
                     }
