@@ -1435,6 +1435,17 @@ def dock(S):
         ("opacity: 0.75\n", "opacity: .6\n", 2),
         (re.compile(r"PlasmaComponents3\.ToolButton \{\n\s*id: closeButton\n"), "TipRond {\n                id: closeButton\n                cote: 26; taille: 15\n"),
         ("PlasmaExtras.Highlight {", "TipSurbrillance {\n            radius: 10", 2),
+        # L'image de la fenêtre arrive après l'ouverture : l'icône de l'appli tient sa place, le cadre n'est jamais vide et ne change pas de taille
+        ("        Loader {\n            id: pipeWireLoader\n", """        Kirigami.Icon {
+            anchors.centerIn: pipeWireLoader
+            width: 64; height: 64
+            source: toolTipDelegate.icon
+            visible: !albumArtImage.visible && !((pipeWireLoader.item as PipeWireThumbnail)?.hasThumbnail ?? false)
+        }
+
+        Loader {
+            id: pipeWireLoader
+"""),
         ("Layout.preferredHeight: Kirigami.Units.gridUnit * 8\n", "Layout.preferredHeight: Math.round(toolTipDelegate.tooltipInstanceMaximumWidth * .6)\n"))
     changer(f"{Q}/ToolTipDelegate.qml", ("tooltipInstanceMaximumWidth: Kirigami.Units.gridUnit * 16", "tooltipInstanceMaximumWidth: 248"),
         ("spacing: Plasmoid.configuration.showToolTips ? Kirigami.Units.gridUnit : 0", "spacing: Plasmoid.configuration.showToolTips ? 8 : 0"))

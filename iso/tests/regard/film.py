@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Le mouvement de TippOS, filmé au ralenti : chaque scène donne une bande d'images horodatées et quelques mesures.
-  film.py --disque tippos.raw --sortie film [--image nom] [--fin heure limite]     (mêmes options que regard.py ; FILM_FACTEUR=8 : ralenti, FILM_SCENES=menu,volume : choix)
+  film.py --disque tippos.raw --sortie film [--image nom] [--fin heure limite]     (mêmes options que regard.py ; FILM_FACTEUR=8 : ralenti, FILM_SCENES=menu,volume : choix ; FILM_BLOCS="fenetre bulles" : groupes joués)
 Les serveurs n'ont pas de carte graphique : KWin y coupe ses animations, on les force, et on les ralentit avec le réglage de vitesse de KDE. Une durée écrite en dur
 ne ralentit pas : elle se voit tout de suite. Les heures affichées sont ramenées à la vitesse normale."""
 import json, os, socket, sys, threading, time, traceback
@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 import regard as R
 from regard import vm, o, LARGEUR, HAUTEUR, Echec, attendre, fenetres, calme
 from planche import ecrire
-FACTEUR = float(os.environ.get("FILM_FACTEUR", "8")); CHOIX = [c for c in os.environ.get("FILM_SCENES", "").split(",") if c]
+FACTEUR = float(os.environ.get("FILM_FACTEUR", "8")); BLOCS = os.environ.get("FILM_BLOCS", "").split(); CHOIX = [c for c in os.environ.get("FILM_SCENES", "").split(",") if c]
 dans_session, lancer = R.dans_session, R.lancer; scenes, mesures = [], []
 
 class Camera(threading.Thread):
@@ -132,7 +132,8 @@ def tout_filmer():
     def bulles():
         note = lambda t: lancer(f"notify-send -a TippOS -i tippos -t {int(1500 * FACTEUR ** .5)} -h boolean:transient:true '{t}' 'Ton bureau est à jour. Rien à faire de ton côté.'")
         filmer("notif-ouvre", "Notification : arrivée", lambda: note("Tout est prêt"), maxi=12, repos=.3)
-        filmer("notif-ferme", "Notification : départ", lambda: None, duree=2, maxi=16); essai.reposer()
+        essai.reposer(); lancer("notify-send -a TippOS -i tippos -t 6000 -h boolean:transient:true 'Tout est prêt' 'Ton bureau est à jour. Rien à faire de ton côté.'"); time.sleep(3.5)
+        filmer("notif-ferme", "Notification seule : départ", lambda: None, duree=6, maxi=10); essai.reposer()
         note("Première"); time.sleep(.8); filmer("notif-pile", "Deuxième notification", lambda: note("Seconde"), maxi=12); time.sleep(1.5 * FACTEUR ** .5 + FACTEUR * .4)
         filmer("volume", "Volume : arrivée puis départ", lambda: vm.touche("volumeup"), duree=3, maxi=14); filmer("volume-deux", "Volume : deux appuis", lambda: (vm.touche("volumeup"), time.sleep(.3), vm.touche("volumeup")), duree=3, maxi=14)
     def droit():
@@ -144,10 +145,13 @@ def tout_filmer():
         filmer("dock-loupe", "Dock : la souris arrive, loupe et infobulle", lambda: vm.souris(x, y), duree=2); filmer("dock-glisse", "Dock : vers l'icône voisine", lambda: vm.souris(x + 68, y), duree=1.5); filmer("dock-sort", "Dock : la souris part", coin, duree=1.5)
     def fenetre():
         x, y = tache(1); vm.souris(x, y); time.sleep(.6)
-        filmer("fen-lancer", "Lancer Fichiers depuis le Dock", lambda: clic(x, y), duree=5, maxi=25); coin(); calme()
+        filmer("fen-lancer", "Lancer Fichiers depuis le Dock", lambda: clic(x, y), duree=6, maxi=25)
+        filmer("dock-silence", "La souris bouge un peu sur l'icône cliquée : pas d'aperçu", lambda: (vm.souris(x + 5, y + 3), time.sleep(.2), vm.souris(x - 4, y)), duree=3)
+        vm.souris(x, y - 200); time.sleep(.4); filmer("dock-revient", "Sortie puis retour : l'aperçu vient, jamais vide", lambda: vm.souris(x, y), duree=3.5); vm.souris(x, y - 200); time.sleep(1.5)
+        vm.souris(x, y); time.sleep(.2); filmer("dock-clic-reduit", "Clic : réduire, la souris reste", lambda: clic(x, y), duree=4.5); filmer("dock-clic-rend", "Clic : rendre, la souris reste", lambda: clic(x, y), duree=4.5); coin(); calme()
         filmer("fen-agrandir", "Agrandir", lambda: rac("Window Maximize")); filmer("fen-restaurer", "Taille d'avant", lambda: rac("Window Maximize")); calme()
         filmer("fen-moitie", "Moitié d'écran à gauche", lambda: rac("Window Quick Tile Left"), duree=1); filmer("fen-moitie-droite", "Puis à droite", lambda: rac("Window Quick Tile Right"), duree=1); rac("Window Quick Tile Right"); time.sleep(1)
-        filmer("ranger-ouvre", "Ranger les fenêtres : le panneau", lambda: rac("TipposRanger"), duree=1); filmer("ranger-place", "Ranger : deux tiers", lambda: rac("Ranger-2"), duree=1.5); vm.touche("esc"); time.sleep(1); calme()
+        filmer("ranger-ouvre", "Ranger les fenêtres : le panneau", lambda: rac("TipposRanger"), duree=1); filmer("ranger-place", "Ranger : deux tiers", lambda: rac("Ranger-2"), duree=1.5); filmer("ranger-pose", "Ranger : la fenêtre va à sa place", lambda: rac("Ranger-Entree"), duree=2); vm.touche("esc"); time.sleep(1); calme()
         filmer("fen-reduire", "Réduire", lambda: rac("Window Minimize")); filmer("fen-retablir", "Rétablir (clic dans le Dock)", lambda: clic(x, y)); coin(); calme()
         vm.souris(x, y - 200); time.sleep(.3); filmer("dock-apercu", "Aperçu d'une fenêtre dans le Dock", lambda: vm.souris(x, y), duree=2.5); filmer("dock-apercu-ferme", "Aperçu : départ", coin, duree=1.5)
         filmer("fen-menu", "Menu d'une appli (clic droit dans Fichiers)", lambda: R.clic_droit(1000, 600)); filmer("fen-menu-ferme", "Menu d'une appli : fermeture", lambda: vm.touche("esc"))
@@ -172,7 +176,8 @@ def tout_filmer():
         for a in ("clair", "sombre"): filmer(f"theme-{a}", f"Passage en {a}", lambda: lancer(f"/usr/libexec/tippos/apparence {a}"), duree=6, maxi=25, repos=2.5)
     def retour():
         filmer("session", "Écran d'attente vers bureau", lambda: vm.sh("systemctl restart plasmalogin", 60), duree=40, maxi=75, repos=6)
-    for f in (menus, enchaine, presse, bulles, droit, dock_survol, fenetre, plusieurs, applis, bienvenue, seance, theme, retour): bloc(f)
+    for f in (menus, enchaine, presse, bulles, droit, dock_survol, fenetre, plusieurs, applis, bienvenue, seance, theme, retour):
+        if not BLOCS or f.__name__ in BLOCS: bloc(f)
 
 def preparer():
     os.makedirs("/tmp/regard", exist_ok=True); import subprocess
