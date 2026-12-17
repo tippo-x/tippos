@@ -11,5 +11,5 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -
 cmake --build build -j"$(nproc)" --target plasma-login-greeter plasma-login-wallpaper
 mkdir -p /out/verrou/usr/libexec/tippos
 for p in plasma-login-greeter plasma-login-wallpaper; do install -s -m755 "$(find build -type f -name $p -perm -u+x | head -1)" /out/verrou/usr/libexec/tippos/$p; done
-! ldd /out/verrou/usr/libexec/tippos/* | grep "not found"
+if ldd /out/verrou/usr/libexec/tippos/* | grep "not found"; then exit 1; fi
 echo "== écran de connexion compilé"

@@ -82,6 +82,10 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
   DESTDIR=/out/bulles cmake --install build --strip; find /out/bulles -type f
 ) ; [ "$(find /out/bulles -name '*.so' 2>/dev/null | wc -l)" -ge 2 ] && echo "== bulles compilées" || { rm -rf /out/bulles; alerte "Bulles non compilées (Plasma $PLASMA) : affichage d'origine"; }
 
+# Réglages (appli de KDE, rangée et redessinée) et écran de connexion (programme de KDE, notre dessin). En cas d'échec, l'image garde ceux de KDE.
+bash /ctx/reglages.sh; [ $? = 0 ] || { rm -rf /out/reglages; alerte "Réglages non compilés (Plasma $PLASMA) : appli d'origine"; }
+bash /ctx/verrou.sh; [ $? = 0 ] || { rm -rf /out/verrou; alerte "Écran de connexion non compilé (Plasma $PLASMA) : celui de KDE"; }
+
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608
   mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ); [ $? = 0 ] || { rm -rf /out/icones; alerte "Icônes Colloid absentes"; }
