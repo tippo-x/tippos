@@ -44,6 +44,21 @@ def horloge():
         t = re.sub(rf"(?m)^(\[Containments\]\[{n}\]\[Applets\]\[\d+\]\n(?:(?!\[).*\n)*?plugin=)org\.kde\.plasma\.digitalclock$", r"\1org.tippos.horloge", t)
     if t: open(p + ".tmp", "w", encoding="utf-8").write(t); os.replace(p + ".tmp", p)
     os.makedirs(E, exist_ok=True); open(temoin, "w").close()
+# Barre du haut : seulement le réseau, le son et la saisie (1.6). Rien n'est changé si la personne a déjà choisi ses icônes.
+def zone():
+    temoin = f"{E}/zone"; p = f"{os.path.dirname(C)}/plasma-org.kde.plasma.desktop-appletsrc"
+    if os.path.exists(temoin): return
+    try: t = open(p, encoding="utf-8").read()
+    except OSError: t = ""
+    for n, a in re.findall(r"(?m)^\[Containments\]\[(\d+)\]\[Applets\]\[(\d+)\]\n(?:(?!\[).*\n)*?plugin=org\.kde\.plasma\.systemtray$", t):
+        g = f"[Containments][{n}][Applets][{a}][General]\n"; m = re.search(rf"(?m)^{re.escape(g)}((?:(?!\[).+\n)*)", t)
+        if m and re.search(r"(?m)^(hiddenItems|shownItems)=", m[1]): continue
+        l = "hiddenItems=org.kde.plasma.clipboard,org.kde.plasma.brightness,org.kde.plasma.bluetooth,org.kde.plasma.mediacontroller,org.kde.plasma.keyboardlayout,org.kde.plasma.keyboardindicator,org.kde.plasma.manage-inputmethod,org.kde.kscreen,org.kde.plasma.weather\nshownItems=org.kde.plasma.networkmanagement,org.kde.plasma.volume\niconSpacing=3\n"
+        t = t[:m.start(1)] + l + t[m.start(1):] if m else t.rstrip("\n") + "\n\n" + g + l
+    if t: open(p + ".tmp", "w", encoding="utf-8").write(t); os.replace(p + ".tmp", p)
+    os.makedirs(E, exist_ok=True); open(temoin, "w").close()
+try: zone()
+except OSError: pass
 try: horloge()
 except OSError: pass
 

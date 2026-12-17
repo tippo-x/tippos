@@ -20,7 +20,7 @@ DNF="dnf5 -y --setopt=install_weak_deps=False --setopt=keepcache=False"
 alerte() { echo "::warning title=TippOS::$*"; echo "!! $*" >> /out/alertes.txt; }
 
 # Outils : leur version importe peu.
-$DNF install git cmake ninja-build gcc gcc-c++ extra-cmake-modules gettext pam-devel vulkan-headers libepoxy-devel libdrm-devel wayland-devel \
+$DNF install git cmake ninja-build gcc gcc-c++ extra-cmake-modules gettext pam-devel plasma-wayland-protocols-devel wayland-protocols-devel vulkan-headers libepoxy-devel libdrm-devel wayland-devel \
   || { echo "::error::Outils de compilation introuvables"; exit 1; }
 
 # En-têtes : à la version ET à la révision exactes de l'image. Les dépôts de Fedora avancent plus vite que Bazzite ; compilé contre un Qt ou un
@@ -63,14 +63,21 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
   python3 /ctx/dock.py /tmp/src/dock "$V"; cd /tmp/src/dock
   cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF; cmake --build build -j"$(nproc)"
   DESTDIR=/out/dock cmake --install build --strip; find /out/dock -type f
-) && echo "== dock compilé" || { rm -rf /out/dock; alerte "Dock animé non compilé (Plasma $PLASMA) : barre d'icônes d'origine"; }
+) ; find /out/dock -name '*taskmanager*.so' 2>/dev/null | grep -q . && echo "== dock compilé" || { rm -rf /out/dock; alerte "Dock animé non compilé (Plasma $PLASMA) : barre d'icônes d'origine"; }
 
 # Écran d'attente : celui de KDE, mais qui reste jusqu'à ce que la barre et le Dock soient prêts (même version que Plasma)
 ( set -e; mkdir -p /tmp/src/attente; curl -fsSL "https://github.com/KDE/plasma-workspace/archive/refs/tags/v$PLASMA.tar.gz" | tar xz -C /tmp/src/attente --strip-components=3 --wildcards '*/ksplash/ksplashqml'
   python3 /ctx/attente.py /tmp/src/attente; cd /tmp/src/attente
   cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr; cmake --build build
   DESTDIR=/out/attente cmake --install build --strip; find /out/attente -type f
-) && echo "== écran d'attente compilé" || { rm -rf /out/attente; alerte "Écran d'attente non compilé (Plasma $PLASMA) : celui de KDE"; }
+) ; [ -x /out/attente/usr/bin/ksplashqml ] && echo "== écran d'attente compilé" || { rm -rf /out/attente; alerte "Écran d'attente non compilé (Plasma $PLASMA) : celui de KDE"; }
+
+# Notifications et affichage du volume : ceux de KDE (même version que Plasma), avec le dessin TippOS
+( set -e; mkdir -p /tmp/src/bulles; curl -fsSL "https://github.com/KDE/plasma-workspace/archive/refs/tags/v$PLASMA.tar.gz" | tar xz -C /tmp/src/bulles --strip-components=1
+  python3 /ctx/notifications.py /tmp/src/bulles "$PLASMA"; cd /tmp/src/bulles
+  cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF; cmake --build build -j"$(nproc)"
+  DESTDIR=/out/bulles cmake --install build --strip; find /out/bulles -type f
+) ; [ "$(find /out/bulles -name '*.so' 2>/dev/null | wc -l)" -ge 2 ] && echo "== bulles compilées" || { rm -rf /out/bulles; alerte "Bulles non compilées (Plasma $PLASMA) : affichage d'origine"; }
 
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608

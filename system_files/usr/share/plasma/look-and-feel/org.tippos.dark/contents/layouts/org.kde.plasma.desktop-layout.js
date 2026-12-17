@@ -16,7 +16,11 @@ barre.opacity = "translucent";
 var menu = barre.addWidget("org.tippos.menu");
 menu.globalShortcut = "Meta+X";
 barre.addWidget("org.kde.plasma.panelspacer");
-barre.addWidget("org.kde.plasma.systemtray");
+var zone = barre.addWidget("org.kde.plasma.systemtray");          // l'essentiel : réseau, son, saisie ; le reste est dans le centre de contrôle ou sous la flèche
+zone.currentConfigGroup = ["General"];
+zone.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth", "org.kde.plasma.mediacontroller", "org.kde.plasma.keyboardlayout", "org.kde.plasma.keyboardindicator", "org.kde.plasma.manage-inputmethod", "org.kde.kscreen", "org.kde.plasma.weather"]);
+zone.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume"]);
+zone.writeConfig("iconSpacing", 3);
 var controle = barre.addWidget("org.tippos.controle");
 controle.globalShortcut = "Meta+A";
 var heure = barre.addWidget("org.tippos.horloge");
