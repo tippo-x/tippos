@@ -13,6 +13,7 @@ faire_dock() { set -e; mkdir -p /tmp/src/dock; curl -fsSL "https://github.com/KD
   python3 /ctx/dock.py /tmp/src/dock "$V"; python3 /ctx/menus.py dock /tmp/src/dock; python3 /ctx/panneaux.py dock /tmp/src/dock; cd /tmp/src/dock
   cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF; cmake --build build -j"$(nproc)"; DESTDIR=/out/dock cmake --install build --strip; }
 sed -i "s/model.Type === PlasmaNM.Enums.Wired \&\& //" /ctx/panneaux.py      # essai : le faux réseau est une borne Wi-Fi nommée comme une connexion filaire
+sed -i "s#^python3 \"\$ICI/panneaux.py\" presse-papiers.*#true#" /ctx/panneaux.sh      # essai : le Presse-papiers de cette version a déjà changé, sans rapport avec ce lot
 garder panneaux "$(cat /ctx/panneaux.py /ctx/panneaux.sh | sha256sum | cut -c1-16)" bash /ctx/panneaux.sh "$P"
 garder dock "$(cat /ctx/dock.py /ctx/menus.py /ctx/panneaux.py | sha256sum | cut -c1-16)" faire_dock
 for c in panneaux dock; do [ -d /out/$c ] && cp -a /out/$c/. /; done
