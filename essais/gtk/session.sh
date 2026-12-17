@@ -7,8 +7,9 @@ rm -rf ~/.config.avant; [ -d ~/.config ] && mv ~/.config ~/.config.avant; mkdir 
 kwriteconfig6 --file kwinrc --group Plugins --key sondeEnabled true; kbuildsycoca6 > /dev/null 2>&1
 QT_LOGGING_RULES="kwin_scripting*=true;js*=true" QT_FORCE_STDERR_LOGGING=1 kwin_wayland --virtual --no-lockscreen --xwayland --width 1920 --height 1080 --socket essai > /captures/kwin-$N.log 2>&1 &
 sleep 8; export WAYLAND_DISPLAY=essai QT_QPA_PLATFORM=wayland DISPLAY=:0
+export GSK_RENDERER=cairo QT_QUICK_BACKEND=software
 dbus-update-activation-environment --all 2>/dev/null
-/usr/libexec/kf6/kconf_update > /dev/null 2>&1; kded6 > /captures/kded-$N.log 2>&1 & sleep 5
+$(ls /usr/libexec/kf6/kconf_update /usr/lib64/libexec/kf6/kconf_update 2>/dev/null | head -1) > /dev/null 2>&1; kded6 > /captures/kded-$N.log 2>&1 & sleep 5
 cat > /tmp/fond.qml <<Q
 import QtQuick
 import QtQuick.Window
