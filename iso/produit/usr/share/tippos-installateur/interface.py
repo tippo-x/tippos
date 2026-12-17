@@ -16,6 +16,7 @@ ICONES = dict(          # traits de 1,9 dans un carré de 24, comme partout dans
     resume="M9.5 6.5H20M9.5 12H20M9.5 17.5H20M4.5 6.5h.1M4.5 12h.1M4.5 17.5h.1",
     telecharger="M12 4v11M7.2 10.7 12 15.5l4.8-4.8M5 20h14",
     alerte="M10.3 4.5 2.9 17.3a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.5a2 2 0 0 0-3.4 0zM12 9.5v4.2M12 17h.1",
+    cable="M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zM8.8 20v-4.2h6.4V20M9 8.2v2.6M12 8.2v2.6M15 8.2v2.6",
     cadenas="M8 10.5h8a3 3 0 0 1 3 3v4a3 3 0 0 1 -3 3h-8a3 3 0 0 1 -3 -3v-4a3 3 0 0 1 3 -3zM8 10.5V7.5a4 4 0 0 1 8 0v3",
     coche="m5 12.5 4.5 4.5L19 7.5",
     bouclier="M12 3.2 4.8 6v5.5c0 4.4 3 7.7 7.2 9.3 4.2-1.6 7.2-4.9 7.2-9.3V6zM9 12l2.2 2.2 4-4.2",
@@ -39,6 +40,7 @@ def boite(vertical=True, espace=0, *enfants, css=(), **k):
     return b
 
 def etiquette(t="", *css, x=0.0, retour=True, **k):
+    if "ellipsize" in k or (retour and not x): k = {"max_width_chars": 1, "hexpand": True, **k}          # un texte long passe à la ligne ou se coupe : il n'élargit jamais le panneau
     l = Gtk.Label(label=t, xalign=x, wrap=retour, wrap_mode=Pango.WrapMode.WORD_CHAR, justify=Gtk.Justification.CENTER if x == .5 else Gtk.Justification.LEFT, **marges(k))
     for c in css: l.add_css_class(c)
     return l
@@ -48,6 +50,9 @@ def bouton(t, action, *css, **k):
     for c in css: b.add_css_class(c)
     return b
 
+def cadre(enfant, hauteur):
+    """Carte aussi haute que son contenu ; au-delà de `hauteur`, elle défile et le panneau garde sa taille."""
+    d = defilant(enfant, propagate_natural_height=True, max_content_height=px(hauteur), valign=DEBUT, overflow=Gtk.Overflow.HIDDEN); d.add_css_class("groupe"); return d
 def defilant(enfant, **k): return Gtk.ScrolledWindow(child=enfant, vexpand=True, hscrollbar_policy=JAMAIS, **marges(k))
 def basculer(w, classe, oui): (w.add_css_class if oui else w.remove_css_class)(classe)
 def vider(b):
@@ -232,7 +237,7 @@ class Installateur(Gtk.ApplicationWindow):
 
     # ─── Internet ───
     def page_internet(s):
-        s.etat_net = etiquette(s.t("internet_cable"), "intitule", margin_start=4); s.liste_wifi = boite(css=("groupe",), valign=DEBUT, overflow=Gtk.Overflow.HIDDEN); return s.page("internet", "internet_s", "wifi", "lagon", s.etat_net, defilant(s.liste_wifi), espace=9)
+        s.etat_net = etiquette(s.t("internet_cable"), "intitule", margin_start=4); s.liste_wifi = boite(); s.cadre_wifi = cadre(s.liste_wifi, 400); return s.page("internet", "internet_s", "wifi", "lagon", s.etat_net, s.cadre_wifi, espace=9)
     def entrer_internet(s):
         def guetter():          # câble branché ou connexion réussie : on avance tout seul
             if s.ici != "internet": return False
@@ -247,7 +252,8 @@ class Installateur(Gtk.ApplicationWindow):
     def lister_wifi(s):
         def montrer(r):
             present, l = r; vider(s.liste_wifi); s.etat_net.set_label(s.t("internet_cable" if present else "sans_wifi"))
-            s.liste_wifi.set_visible(bool(l))
+            s.cadre_wifi.set_visible(bool(l) or not present); s.etat_net.set_visible(bool(l) or present)
+            if not present and not l: s.liste_wifi.append(boite(False, 14, tuile("cable", "gris"), etiquette(s.t("sans_wifi"), "consigne"), margin_start=16, margin_end=16, margin_top=14, margin_bottom=14))
             for n, x in enumerate(l):
                 i = Icone("wifi" if x["signal"] > 62 else "signal2" if x["signal"] > 35 else "signal1", dessous="wifi")
                 b = bouton(boite(False, 14, i, etiquette(x["nom"], "fort", retour=False, hexpand=True, ellipsize=Pango.EllipsizeMode.END), *([Icone("cadenas", 18, css=("faible",))] if x["protege"] else [])), lambda x=x: s.demander_wifi(x), "carte"); b.set_size_request(-1, px(59 if n else 60))
@@ -263,12 +269,12 @@ class Installateur(Gtk.ApplicationWindow):
         def essayer(*_):
             avis.set_label(s.t("connexion")); avis.remove_css_class("alerte"); b.set_sensitive(False); mdp = m.get_text() if x["protege"] else ""; fond(lambda: moteur.connecter(x["nom"], mdp) and moteur.en_ligne(), fini)
         b = bouton(s.t("connecter"), essayer, "principal", "haut"); m.connect("activate", essayer)
-        s.liste_wifi.append(boite(True, 16, boite(False, 14, Icone("wifi"), etiquette(x["nom"], "fort")), boite(False, 10, *([champ] if x["protege"] else []), b, bouton(s.t("retour"), s.lister_wifi, "haut")), avis, margin_top=20, margin_bottom=14, margin_start=20, margin_end=20))
+        s.liste_wifi.append(boite(True, 16, boite(False, 14, Icone("wifi"), etiquette(x["nom"], "fort", ellipsize=Pango.EllipsizeMode.END, retour=False)), boite(False, 10, *([champ] if x["protege"] else []), b, bouton(s.t("retour"), s.lister_wifi, "haut")), avis, margin_top=20, margin_bottom=14, margin_start=20, margin_end=20))
         if x["protege"]: m.grab_focus()
         else: essayer()
 
     # ─── Disque ───
-    def page_disque(s): s.liste_disques = boite(css=("groupe",), valign=DEBUT, overflow=Gtk.Overflow.HIDDEN); return s.page("disque", "disque_s", "disque", "orange", defilant(s.liste_disques), attention=True)
+    def page_disque(s): s.liste_disques = boite(); return s.page("disque", "disque_s", "disque", "orange", cadre(s.liste_disques, 428), attention=True)
     def entrer_disque(s):
         def relire():           # un disque branché ou retiré apparaît tout seul
             if s.ici != "disque": return False
@@ -283,7 +289,7 @@ class Installateur(Gtk.ApplicationWindow):
             for d in l:
                 info = " · ".join([moteur.taille_lisible(d["taille"], s.lg), "USB" if d["usb"] else "SSD" if d["ssd"] else "HDD", *d["noms"]]) if d["assez"] else s.t("trop_petit")
                 icone = tuile("usb" if d["usb"] else "disque", {"vide": "vert", "windows": "orange", "linux": "violet"}.get(d["etat"], "gris"))
-                b = bouton(boite(False, 14, icone, boite(True, 2, etiquette(d["nom"], "fort", retour=False, ellipsize=Pango.EllipsizeMode.END), etiquette(info, "petit", retour=False, ellipsize=Pango.EllipsizeMode.END), hexpand=True, valign=CENTRE), boite(False, 16, etiquette(s.t(d["etat"]), "etiquette", d["etat"], retour=False, valign=CENTRE), au_centre(Icone("coche", 14, 2.8), "radio"))), lambda d=d: s.choisir_disque(d), "carte", sensitive=d["assez"])
+                b = bouton(boite(False, 14, icone, boite(True, 1, etiquette(d["nom"], "fort", retour=False, ellipsize=Pango.EllipsizeMode.END), etiquette(info, "petit", retour=False, ellipsize=Pango.EllipsizeMode.END), hexpand=True, valign=CENTRE), boite(False, 16, etiquette(s.t(d["etat"]), "etiquette", d["etat"], retour=False, valign=CENTRE), au_centre(Icone("coche", 14, 2.8), "radio"))), lambda d=d: s.choisir_disque(d), "carte", sensitive=d["assez"])
                 b.set_size_request(-1, px(67 if s.cartes else 68))
                 if s.cartes: s.liste_disques.append(filet(70))
                 s.cartes.append((d, b)); basculer(b, "choisie", d == s.c["disque"]); s.liste_disques.append(b)
@@ -327,7 +333,10 @@ class Installateur(Gtk.ApplicationWindow):
         z.set_selected(zones.index(s.c["fuseau"])); z.connect("notify::selected", lambda w, _: s.c.update(fuseau=zones[w.get_selected()]))
         clavier = next((n for a, b, n in DISPOSITIONS if (a, b) == (s.c["disposition"], s.c["variante"])), s.nom_langue)
         poids = f"{s.poids / 1e9:.1f} ".replace(".", "," if s.lg in ("fr", "es", "de") else ".") + ("Go" if s.lg == "fr" else "GB")
-        z.set_halign(DEBUT)
+        z.set_halign(DEBUT); w = [z]
+        while w:                # le champ de recherche de GTK est en anglais
+            e = w.pop(); isinstance(e, Gtk.SearchEntry) and e.set_property("placeholder-text", s.t("chercher")); e = e.get_first_child()
+            while e: w.append(e); e = e.get_next_sibling()
         for i, (c, v) in enumerate([("r_langue", s.nom_langue), ("n_clavier", clavier), ("n_compte", f"{s.c['nom']} ({s.c['identifiant']})"), ("r_fuseau", z), ("r_disque", s.nom_disque())] + ([("r_dl", poids)] if s.poids else [])):
             b = boite(True, 2, etiquette(s.t(c), "note", retour=False), etiquette(v, "fort", "valeur", retour=False, ellipsize=Pango.EllipsizeMode.END) if isinstance(v, str) else v, valign=CENTRE, vexpand=True, margin_start=20, margin_end=20)
             e = boite(True, 0, b); e.set_size_request(-1, px(65 if i > 1 else 66)); s.lignes.attach(e, i % 2, i // 2 * 2, 1, 1)
