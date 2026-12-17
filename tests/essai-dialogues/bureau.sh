@@ -10,9 +10,10 @@ dbus-update-activation-environment --all >/dev/null 2>&1; (pipewire & sleep 1; w
 kbuildsycoca6 >/dev/null 2>&1; kded6 >/dev/null 2>&1 & plasmashell >/dev/null 2>&1 & sleep 22
 photo() { timeout 25 python3 $T/photo.py /captures/$NOM-$1.png || echo "!! pas de capture $1"; }
 echo "=== motdepasse"; M="Authentication is required to update the system"; [ ${LANG%_*} = fr ] && M="Il est nécessaire de s'authentifier pour mettre à jour le système"; [ ${LANG%_*} = ja ] && M="システムを更新するには認証が必要です"
+dolphin --daemon >/dev/null 2>&1 & D=$!; sleep 3; essai-motdepasse org.projectatomic.rpmostree1.upgrade "$M" $D $(id -u) & sleep 5; photo motdepasse-seul; pkill -f essai-motdepasse; kill $D; sleep 1
 dolphin >/dev/null 2>&1 & D=$!; sleep 3
 essai-motdepasse org.projectatomic.rpmostree1.upgrade "$M" $D $(id -u) & sleep 5; photo motdepasse
-souris 1100 696 clic; sleep 2; photo motdepasse-erreur; souris 800 722 clic; sleep 1.5; photo motdepasse-details; pkill -f essai-motdepasse; sleep 1; kill $D
+souris 1100 696 clic; sleep 2; photo motdepasse-erreur; souris 800 701 clic; sleep 1.5; photo motdepasse-details; pkill -f essai-motdepasse; sleep 1; kill $D
 essai-motdepasse org.freedesktop.policykit.exec "$M (/home/tippo/un/chemin/vraiment/long/installeur.sh --tout)" $$ $(id -u) $(id -u camille) & sleep 4; photo motdepasse-inconnu; pkill -f essai-motdepasse
 echo "=== portail"; /usr/libexec/xdg-desktop-portal-kde & sleep 4
 acces() { gdbus call --timeout 60 --session -d org.freedesktop.impl.portal.desktop.kde -o /org/freedesktop/portal/desktop -m org.freedesktop.impl.portal.Access.AccessDialog /org/freedesktop/portal/desktop/request/1/a$RANDOM com.discordapp.Discord "" "$@" & }

@@ -342,7 +342,7 @@ def motdepasse():
                 Rang { premier: true; nom: root.dire("App", "Appli", "アプリ", "App"); valeur: root.appli || root.programme || root.dire("Unknown program", "Programme inconnu", "不明なプログラム", "?") }
                 Rang { nom: root.dire("Action", "Action", "操作", i18n("Action:").replace(/\s*[:：]$/, "")); valeur: root.descriptionString || root.actionDemandee }
                 Rang {
-                    nom: root.dire("Account", "Compte", "アカウント", "ID"); valeur: identitiesSwitchButton.currentDisplay
+                    nom: root.dire("Account", "Compte", "アカウント", "Account"); valeur: identitiesSwitchButton.currentDisplay
                     SwitchButton { id: identitiesSwitchButton; visible: count > 1; text: root.dire("Change…", "Changer…", "変更…", i18n("Switch…")); font { family: Kirigami.Theme.defaultFont.family; underline: hovered; pixelSize: Math.round(13.5 * root.echelle); weight: Font.DemiBold } }
                 }
                 Rang { visible: details.checked; nom: root.dire("ID", "Identifiant", "ID", i18n("ID:").replace(/\s*[:：]$/, "")); valeur: root.actionDemandee }
@@ -605,7 +605,7 @@ def portail():
 ''')
     changer(D, ("                level: 2\n", "                level: 4\n                font.weight: Font.DemiBold\n"), ("            font.bold: true\n            elide: Text.ElideRight\n            text: root.itemName\n", "            font.weight: Font.DemiBold\n            elide: Text.ElideRight\n            text: root.itemName\n"),
      ("radius: Kirigami.Units.cornerRadius\n                shadow.size: 2", "radius: 12\n                shadow.size: 2"),
-     ("                // we want to shrink the combobox a bit but not make it look supersquished with no padding at all\n                bottomPadding: 1\n                topPadding: 1\n                implicitHeight: contentItem.contentHeight + topPadding + bottomPadding\n", "                implicitHeight: 30\n"),
+     ("                // we want to shrink the combobox a bit but not make it look supersquished with no padding at all\n                bottomPadding: 1\n                topPadding: 1\n                implicitHeight: contentItem.contentHeight + topPadding + bottomPadding\n", "                implicitHeight: 30\n                leftPadding: 14\n"),
      ("            Layout.preferredHeight: Kirigami.Units.gridUnit * 8\n", "            Layout.preferredHeight: Kirigami.Units.gridUnit * 9.5\n"),
      ("import QtQuick.Controls as QQC2\n", "import QtQuick.Controls as QQC2\nimport QtQuick.Templates as T\n"),
      ("        QQC2.CheckBox {\n            checked: root.checked\n", """        T.CheckBox {
@@ -758,6 +758,7 @@ T.ItemDelegate {
                 elide: Text.ElideMiddle
                 Layout.fillWidth: true
                 Layout.maximumWidth: implicitWidth + 1
+                Layout.minimumWidth: Math.min(implicitWidth, 340 * res.echelle)       // le nom passe avant le détail
                 font { family: Kirigami.Theme.defaultFont.family; pixelSize: Math.round(15 * res.echelle); weight: res.choisi ? Font.DemiBold : Font.Medium; hintingPreference: Font.PreferNoHinting }
             }
             Text {
@@ -825,11 +826,12 @@ T.ItemDelegate {
             implicitHeight: Math.round(44 * root.echelle)
             leftPadding: Math.round(50 * root.echelle)
             font { family: Kirigami.Theme.defaultFont.family; pixelSize: Math.round(20 * root.echelle); weight: Font.DemiBold; letterSpacing: -.2; hintingPreference: Font.PreferNoHinting }
-            TipposGlyphe { x: Math.round(14 * root.echelle); width: Math.round(22 * root.echelle); height: width; anchors.verticalCenter: parent.verticalCenter; opacity: .75; trace: "M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM16 16l4.5 4.5" }
 """),
      ("            background.z: -2 // The fadedTextCompletion has -1, so it appears over the background\n", "            background: Item { z: -2 }\n"),
      ("                renderType: parent.renderType\n", "                renderType: parent.renderType\n                font: parent.font\n"),
      ("            id: results\n            queryString: root.query\n", "            id: results\n            highlight: " + CHOIX + "\n            delegate: TipposResultat { width: ListView.view.width; glisseur: porteur }" + GROUPE + "            queryString: root.query\n"),
+     ("        Layout.maximumHeight: Math.max(listView.contentHeight, results.contentHeight)\n", "        Layout.maximumHeight: Math.min(Math.round(500 * root.echelle), Math.max(listView.contentHeight, results.contentHeight))\n        QQC2.ScrollBar.vertical.policy: QQC2.ScrollBar.AlwaysOff\n"),
+     ("        Layout.maximumHeight: listView.contentHeight\n", "        Layout.maximumHeight: Math.min(Math.round(500 * root.echelle), listView.contentHeight)\n        QQC2.ScrollBar.vertical.policy: QQC2.ScrollBar.AlwaysOff\n"),
      ("            highlight: PlasmaExtras.Highlight {}\n", "            highlight: " + CHOIX + "\n"),
      ("            delegate: Milou.ResultDelegate {\n                id: resultDelegate\n", "            delegate: TipposResultat {\n                id: resultDelegate\n"),
      ('                typeText: index === 0 ? i18n("Recent Queries") : ""\n', ""))
