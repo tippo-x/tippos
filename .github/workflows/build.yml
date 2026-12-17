@@ -100,11 +100,13 @@ jobs:
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}
 
-      # Découpe l'image en morceaux stables : les mises à jour ne téléchargent que ce qui change
-      - name: Rechunk with Chunkah
+      # Découpe l'image en morceaux : une mise à jour ne télécharge que ceux qui changent.
+      # Essayé le 2026-12-18 : chunkah (« just rechunk ») ferait des mises à jour 2 fois plus petites, mais le PC doit alors réécrire et ré-étiqueter
+      # tous les fichiers : 34 Go écrits au lieu de 14 et 2 min de plus à l'installation. Gardé pour plus tard.
+      - name: Rechunk with rpm-ostree
         id: rechunk
         run: |
-          just rechunk \
+          just ostree-rechunk \
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}
 

@@ -133,9 +133,7 @@ rechunk $target_image=image_name $tag=default_tag:
 
     set -xeuo pipefail
 
-    # Découpage par paquet et par rythme de changement. Mesuré sur nos versions : une mise à jour passe de 1 874 à 767 Mo (base nouvelle),
-    # de 671 à 432 Mo (TippOS seul), avant l'allègement de l'image de démarrage. Les trois variantes partagent aussi bien plus de morceaux.
-    # Non compressé ici : la compression zstd se fait à l'envoi (podman push).
+    # TODO: pin chunkah image to hash once mature enough
     # You may run into space issues on github runners as we are making a
     # complete copy of the image, which likely has no shared layers, unless your
     # base image is also using chunkah
@@ -152,13 +150,13 @@ rechunk $target_image=image_name $tag=default_tag:
       --mount=type=image,src="${target_image}:${tag}",target=/chunkah \
       -v "${CHUNKAH_CONFIG_FILE}:/chunkah-config.json:ro,Z" \
       -v "${CHUNKAH_OUTPUT_DIR}:/run/out:Z" \
-      quay.io/coreos/chunkah@sha256:71e593421c5de7dcc7c8c5c50e98d3bac572055a76f399f61a491d123c20a523 \
+      quay.io/coreos/chunkah:latest \
       build \
       --verbose \
-      --max-layers 200 \
+      --compressed \
+      --max-layers 128 \
       --prune /sysroot/ \
       --label ostree.commit- --label ostree.final-diffid- \
-      --label "org.opencontainers.image.version=$(sed -n 's/^VERSION_TIPPOS=//p' build_files/build.sh)" \
       --config /chunkah-config.json \
       --output oci:/run/out/chunked
 
