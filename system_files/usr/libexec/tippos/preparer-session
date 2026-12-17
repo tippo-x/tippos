@@ -2,7 +2,7 @@
 """1. Compte venu d'un autre système KDE (Bazzite, Kinoite…) : range son ancien bureau et laisse TippOS poser le sien.
 2. Pose les raccourcis TippOS dans le compte. KDE ne lit pas ceux du système : il faut les écrire ici, avant KWin.
 Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé."""
-import os, re, shutil, time, urllib.parse
+import json, os, re, shutil, time, urllib.parse
 VERSION = "5"
 E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); M = f"{E}/raccourcis"
 C = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "kglobalshortcutsrc")
@@ -71,6 +71,23 @@ def zone():
 try: zone()
 except (OSError, ValueError): pass
 try: horloge()
+except (OSError, ValueError): pass
+
+# Taille du texte choisie dans « Confort » avant la 1.6 : elle avait écrit l'ancienne police de TippOS (Inter) dans le compte, qui restait alors en Inter partout. Une seule fois.
+def police():
+    temoin = f"{E}/police"; j = f"{E}/confort.json"; k = f"{os.path.dirname(C)}/kdeglobals"
+    if os.path.exists(temoin): return
+    neuve = lambda v: re.sub(r"^Inter,([^,]*,[^,]*,[^,]*),400,", r"Google Sans Flex,\1,500,", v).replace("Inter,", "Google Sans Flex,", 1) if v.startswith("Inter,") else v
+    try: e = json.load(open(j, encoding="utf-8")); bases = e["bases"]; b = {c: neuve(v) for c, v in bases.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError): b = bases = {}
+    if b != bases:                                                   # seulement si c'est Confort qui l'a écrite
+        t = open(k, encoding="utf-8").read()
+        t = re.sub(r"(?m)^((?:font|menuFont|toolBarFont|smallestReadableFont|activeFont)=)(Inter,.*)$", lambda m: m[1] + neuve(m[2]), t)
+        e["bases"] = b
+        open(k + ".tmp", "w", encoding="utf-8").write(t); shutil.copymode(k, k + ".tmp"); os.replace(k + ".tmp", k)
+        open(j + ".tmp", "w", encoding="utf-8").write(json.dumps(e, ensure_ascii=False, indent=1)); os.replace(j + ".tmp", j)
+    os.makedirs(E, exist_ok=True); open(temoin, "w").close()
+try: police()
 except (OSError, ValueError): pass
 
 # Fond d'écran introuvable (image supprimée, clé retirée) : KDE laissait un écran blanc de plusieurs secondes à chaque ouverture de session. On remet celui de TippOS.
