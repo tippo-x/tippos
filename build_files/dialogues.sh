@@ -30,7 +30,6 @@ esac
 for p in $E; do entete "$p-devel"; done; [ $NOM = capture ] && { entete leptonica-devel leptonica; entete tesseract-devel tesseract-libs; }
 curl -fsSL "https://github.com/KDE/$DEPOT/archive/refs/tags/v$V.tar.gz" | tar xz -C "$S" --strip-components=1
 python3 "$ICI/dialogues.py" $NOM "$S"
-[ -z "${ESSAI_DIALOGUES:-}" ] || "$ESSAI_DIALOGUES" $NOM "$S"                       # banc d'essai seulement
 cmake -S "$S" -B "$S/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_LIBEXECDIR=libexec -DBUILD_TESTING=OFF
 cmake --build "$S/build" -j"$(nproc)"
 F=$(find "$S/build" -type f -name "$(basename "$PROG")" -perm -u+x | head -1); [ -n "$F" ]

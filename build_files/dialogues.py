@@ -307,7 +307,7 @@ def motdepasse():
             id: droite
             spacing: 16 * root.echelle
             Layout.topMargin: 9 * root.echelle; Layout.bottomMargin: 9 * root.echelle
-            Texte { text: rang.nom; opacity: .6; Layout.fillWidth: false; Layout.preferredWidth: 76 * root.echelle; Layout.alignment: Qt.AlignTop; wrapMode: Text.NoWrap; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11 }
+            Texte { text: rang.nom; opacity: .6; Layout.fillWidth: false; Layout.preferredWidth: 84 * root.echelle; Layout.alignment: Qt.AlignTop; wrapMode: Text.NoWrap; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11 }
             Texte { text: rang.valeur; font.weight: Font.DemiBold; wrapMode: Text.WrapAtWordBoundaryOrAnywhere }
         }
     }
