@@ -1,7 +1,10 @@
 .pragma library
 // Textes de l'interface (français, japonais, anglais par défaut).
 var T = {
-    rechercher: ["Type anything", "Tape n’importe quoi", "なんでも入力してください"],
+    rechercher: ["Search an app, a setting, a file", "Rechercher une appli, un réglage, un fichier", "アプリ、設定、ファイルを検索"],
+    espace: ["Code space", "Espace de code", "コード用スペース"],
+    compte: ["My account", "Mon compte", "アカウント"],
+    arreter: ["Power", "Arrêter le PC", "電源"],
     epinglees: ["Pinned", "Épinglées", "ピン留め済み"],
     toutes: ["All apps", "Toutes les applications", "すべてのアプリ"],
     rien: ["Nothing found for “%1”. Try another word, or search the web.", "Rien trouvé pour “%1”. Essaie un autre mot, ou cherche sur le web.", "「%1」は見つかりませんでした。別の言葉を試すか、ウェブで検索してください。"],
@@ -48,3 +51,6 @@ function nom(id, defaut, locale) {
     var k = (id || "").replace(/^applications:/, "").replace(/\.desktop$/, "");
     return NOMS[k] ? NOMS[k][locale.indexOf("fr") === 0 ? 1 : (locale.indexOf("ja") === 0 ? 2 : 0)] : defaut;
 }
+
+// Japonais : la ligne ne se coupe qu'après une espace, « ・ », « の » ou « を », jamais au milieu d'un mot (U+2060 soude deux lettres).
+function souder(s) { return /[\u3040-\u30ff\u3400-\u9fff]/.test(s) ? s.replace(/([^\s・のを])(?=[^\s])/g, "$1\u2060") : s; }

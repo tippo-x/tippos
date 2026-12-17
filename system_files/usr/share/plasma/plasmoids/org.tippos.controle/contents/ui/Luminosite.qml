@@ -1,23 +1,29 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.private.brightnesscontrolplugin as Lum
-import org.kde.plasma.components as PC3
-ColumnLayout {
+Carte {
     id: l
     required property var centre
     readonly property bool montrer: ctrl.isBrightnessAvailable
-    spacing: 7
+    readonly property string titre: centre.t("Brightness", "Luminosité", "明るさ")
     Lum.ScreenBrightnessControl { id: ctrl; isSilent: true }
-    PC3.Label { text: l.centre.t("Brightness", "Luminosité", "明るさ"); font.weight: Font.DemiBold }
     Repeater {
+        id: ecrans
         model: ctrl.displays
-        Curseur {
+        ColumnLayout {
+            id: un
             required property var model
+            readonly property real valeur: model.maxBrightness > 0 ? model.brightness / model.maxBrightness : 0
             Layout.fillWidth: true
-            nom: model.label ?? ""
-            valeur: model.maxBrightness > 0 ? model.brightness / model.maxBrightness : 0
-            icone: "brightness-high-symbolic"
-            onRegle: v => ctrl.setBrightness(model.displayName, Math.max(1, Math.round(v * model.maxBrightness)))
+            spacing: 4
+            Entete { nom: ecrans.count > 1 && un.model.label ? un.model.label : l.titre; valeur: un.valeur }
+            Curseur {
+                Layout.fillWidth: true
+                nom: l.titre + " " + (un.model.label ?? "")
+                valeur: un.valeur
+                icone: "soleil"
+                onRegle: v => ctrl.setBrightness(un.model.displayName, Math.max(1, Math.round(v * un.model.maxBrightness)))
+            }
         }
     }
 }

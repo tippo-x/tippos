@@ -2,25 +2,25 @@
 // Actions du système trouvables par des mots simples (français, anglais, japonais).
 // t : [anglais, français, japonais]. mots : expressions séparées par « | ».
 var ACTIONS = [
-    { id: "eteindre", icone: "system-shutdown-symbolic", t: ["Shut down", "Éteindre", "シャットダウン"],
+    { id: "eteindre", icone: "marche", t: ["Shut down", "Éteindre", "シャットダウン"],
       mots: "shutdown|shut down|power off|poweroff|turn off|switch off|eteindre|arreter|extinction|éteindre|シャットダウン|電源を切る|電源オフ|電源" },
-    { id: "redemarrer", icone: "system-reboot-symbolic", t: ["Restart", "Redémarrer", "再起動"],
+    { id: "redemarrer", icone: "redemarrer", t: ["Restart", "Redémarrer", "再起動"],
       mots: "restart|reboot|redemarrer|redemarrage|relancer|再起動|リブート" },
-    { id: "veille", icone: "system-suspend-symbolic", t: ["Sleep", "Veille", "スリープ"],
+    { id: "veille", icone: "lune", t: ["Sleep", "Veille", "スリープ"],
       mots: "sleep|suspend|standby|veille|mettre en veille|スリープ|休止" },
-    { id: "verrouiller", icone: "system-lock-screen-symbolic", t: ["Lock screen", "Verrouiller l’écran", "画面をロック"],
+    { id: "verrouiller", icone: "verrou", t: ["Lock screen", "Verrouiller l’écran", "画面をロック"],
       mots: "lock|lock screen|verrouiller|verrouillage|ecran de verrouillage|ロック|画面ロック" },
-    { id: "deconnexion", icone: "system-log-out-symbolic", t: ["Sign out", "Se déconnecter", "サインアウト"],
+    { id: "deconnexion", icone: "sortie", t: ["Sign out", "Se déconnecter", "サインアウト"],
       mots: "sign out|log out|logout|deconnexion|deconnecter|ログアウト|サインアウト" },
-    { id: "capture", icone: "camera-photo-symbolic", t: ["Take a screenshot", "Capture d’écran", "スクリーンショット"],
+    { id: "capture", icone: "camera", t: ["Take a screenshot", "Capture d’écran", "スクリーンショット"],
       mots: "screenshot|screen shot|capture|capture d'ecran|capturer|copie d'ecran|スクリーンショット|画面キャプチャ|キャプチャ" },
-    { id: "sombre", icone: "weather-clear-night-symbolic", t: ["Dark mode", "Mode sombre", "ダークモード"],
+    { id: "sombre", icone: "lune", t: ["Dark mode", "Mode sombre", "ダークモード"],
       mots: "dark|dark mode|night|mode sombre|sombre|theme sombre|nuit|ダーク|ダークモード|夜" },
-    { id: "clair", icone: "weather-clear-symbolic", t: ["Light mode", "Mode clair", "ライトモード"],
+    { id: "clair", icone: "soleil", t: ["Light mode", "Mode clair", "ライトモード"],
       mots: "light|light mode|day|mode clair|clair|theme clair|jour|ライト|ライトモード|昼" },
-    { id: "versions", icone: "update-none-symbolic", t: ["TippOS versions", "Versions de TippOS", "TippOS のバージョン"],
+    { id: "versions", icone: "versions", t: ["TippOS versions", "Versions de TippOS", "TippOS のバージョン"],
       mots: "version|versions|update|updates|rollback|mise a jour|mises a jour|restaurer|retour arriere|バージョン|アップデート|更新|ロールバック" },
-    { id: "pin", icone: "dialog-password-symbolic", t: ["Sign-in PIN", "Code PIN", "PINコード"],
+    { id: "pin", icone: "cle", t: ["Sign-in PIN", "Code PIN", "PINコード"],
       mots: "pin|code pin|code|password|mot de passe|connexion|sign-in|sign in|login|パスワード|サインイン|暗証番号|ピン" }
 ];
 
