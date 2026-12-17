@@ -43,6 +43,13 @@ systemctl disable tippos-apres-bureau.timer 2>/dev/null; rm -f "$D/tippos-apres-
 sed -E '/^After=/s/ ?(network\.target|remote-fs\.target|nss-user-lookup\.target)//g; /^After=$/d' $S/systemd-user-sessions.service > /tmp/u && install -m644 /tmp/u "$D/systemd-user-sessions.service"
 sed -E '/^After=/s/ ?(vmtoolsd\.service|kmsconvt@tty1\.service)//g; s/udevadm settle --timeout=10/udevadm settle --timeout=3/' $S/plasmalogin.service > /tmp/u && install -m644 /tmp/u "$D/plasmalogin.service"
 for f in $S/plasmalogin.service.d/*.conf; do [ -e "$f" ] && grep -q '^After=.*vmtoolsd' "$f" && { mkdir -p "$D/plasmalogin.service.d"; sed '/^After=/d' "$f" > "$D/plasmalogin.service.d/$(basename "$f")"; }; done
-# 4. Les fichiers du bureau sont lus d'avance, dans l'ordre du disque (prechauffe.c)
-[ -x /usr/libexec/tippos/prechauffe ] && systemctl enable tippos-prechauffe.service
+# 4. À l'ouverture de session : programmes que personne ne voit ni n'utilise sur TippOS (menus globaux GTK, notifications « push » d'applis absentes,
+#    relais d'icônes de Cinnamon, boutons remappés). KDE Connect (téléphone) sert, mais peut attendre que le bureau soit là.
+systemctl --global mask plasma-gmenudbusmenuproxy.service unity-gtk-module.service kunifiedpush-distributor.service uresourced.service
+if [ "$D" = "$S" ]; then
+  rm -f /etc/xdg/autostart/{xapp-sn-watcher,input-remapper-autoload,org.kde.kunifiedpush-distributor,gmenudbusmenuproxy}.desktop
+  # Pilotes Vulkan de puces de téléphones et de cartes ARM : chaque jeu et le bureau les chargeaient tous avant de choisir le bon
+  rm -f /usr/share/vulkan/icd.d/{asahi,broadcom,freedreno,gfxstream_vk,panfrost,powervr_mesa}_icd.*.json
+fi
+mkdir -p "$G/app-org.kde.kdeconnect.daemon@autostart.service.d"; printf '[Service]\nExecStartPre=/usr/bin/sleep 20\n' > "$G/app-org.kde.kdeconnect.daemon@autostart.service.d/10-tippos.conf"
 rm -f /tmp/u; echo "démarrage : repoussés après le bureau :$L"

@@ -72,10 +72,6 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
   DESTDIR=/out/attente cmake --install build --strip; find /out/attente -type f
 ) && echo "== écran d'attente compilé" || { rm -rf /out/attente; alerte "Écran d'attente non compilé (Plasma $PLASMA) : celui de KDE"; }
 
-# Lecture d'avance au démarrage
-mkdir -p /out/prechauffe/usr/libexec/tippos /out/prechauffe/usr/lib/systemd/system && gcc -O2 -Wall -Wextra -Werror -pthread -s -o /out/prechauffe/usr/libexec/tippos/prechauffe /ctx/prechauffe/prechauffe.c \
-  && install -m644 /ctx/prechauffe/tippos-prechauffe.service /out/prechauffe/usr/lib/systemd/system/ || { rm -rf /out/prechauffe; alerte "Lecture d'avance non compilée"; }
-
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608
   mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ) || alerte "Icônes Colloid absentes"

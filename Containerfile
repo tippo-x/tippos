@@ -14,7 +14,6 @@ COPY build_files/repos /ctx/repos
 COPY build_files/bienvenue /ctx/bienvenue
 COPY build_files/applis /ctx/applis
 COPY build_files/connexion /ctx/connexion
-COPY build_files/prechauffe /ctx/prechauffe
 RUN bash /ctx/composants.sh
 
 # Étape 2 : l'image TippOS
