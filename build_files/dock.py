@@ -27,14 +27,31 @@ changer(f"{T}/qml/main.qml", ("    property alias taskList: taskList\n", '''    
     readonly property real tipposCentre: tipposTache ? tipposTache.x + tipposTache.width / 2 : -1
     readonly property real tipposSouris: !tipposLoupe || dragSource ? -1
         : tipposSurvol.hovered && (tipposCentre < 0 || Math.abs(tipposSurvol.point.position.x - tipposCentre) <= tipposTache.width) ? tipposSurvol.point.position.x : tipposCentre
-    // Un clic ferme l'infobulle et l'aperçu, et ils ne reviennent qu'après un départ de la souris ou un changement d'icône : l'aperçu surgissait sur la
-    // fenêtre en train de s'ouvrir. Gardé ici et non dans l'icône, que Plasma recrée quand l'appli s'ouvre.
-    property real tipposMuet: -1
-    function tipposMilieu(t) { return tipposSurvol.hovered ? tipposSurvol.point.position.x : -1; }
+    // Après un clic, ni infobulle ni aperçu tant que la souris n'est pas sortie de l'icône puis revenue. Aucune minuterie : seule compte la place de la souris.
+    // L'état vit ici, pas dans l'icône : Plasma recrée l'icône quand le lanceur devient une fenêtre. À ce moment Qt annonce un faux départ de la souris, suivi
+    // d'un retour au même point ; un vrai retour se fait toujours ailleurs que là où la souris a été vue pour la dernière fois.
+    property rect tipposMuet: Qt.rect(0, 0, 0, 0)          // place de l'icône cliquée ; largeur 0 : rien n'est tu
+    property point tipposDernier
+    property bool tipposPartie: false
+    function tipposTaire(t: Item, ici: point, dessus: bool): void {
+        const o = t.mapToItem(tasks, 0, 0);
+        tipposMuet = Qt.rect(o.x, o.y, t.width, t.height);
+        tipposDernier = ici;
+        tipposPartie = !dessus;
+    }
+    function tipposVue(h: HoverHandler): void {
+        if (tipposMuet.width <= 0 || !h.hovered) return;
+        const s = h.point.scenePosition;
+        if (s.x === 0 && s.y === 0) return;                // point pas encore rempli par Qt
+        const p = tasks.mapFromItem(null, s.x, s.y), r = tipposMuet;
+        const dehors = p.x < r.x || p.y < r.y || p.x >= r.x + r.width || p.y >= r.y + r.height;
+        if (dehors || tipposPartie && Math.abs(p.x - tipposDernier.x) + Math.abs(p.y - tipposDernier.y) > 1) tipposMuet = Qt.rect(0, 0, 0, 0);
+        else { tipposDernier = p; tipposPartie = false; }
+    }
     HoverHandler {
         id: tipposSurvol
-        onHoveredChanged: if (!hovered) tasks.tipposMuet = -1
-        onPointChanged: if (tasks.tipposMuet >= 0 && Math.abs(point.position.x - tasks.tipposMuet) > 50) tasks.tipposMuet = -1
+        onHoveredChanged: if (hovered) tasks.tipposVue(tipposSurvol); else tasks.tipposPartie = true
+        onPointChanged: tasks.tipposVue(tipposSurvol)
     }
 '''))
 
@@ -45,8 +62,15 @@ changer(f"{T}/qml/Task.qml",
             else if (tasksRoot.tipposTache === task) tasksRoot.tipposTache = null;
         }
 """),
- ("    active: !inPopup && !tasksRoot.groupDialog &&", "    active: !inPopup && tasksRoot.tipposMuet < 0 && !tasksRoot.groupDialog &&"),
- ("            if (task.active) {\n                task.hideToolTip();\n            }\n", "            if (task.active) {\n                task.hideToolTip();\n            }\n            if (!task.inPopup && task.model.IsGroupParent !== true) task.tasksRoot.tipposMuet = task.tasksRoot.tipposMilieu(task); // TippOS\n"),
+ ("    active: !inPopup && !tasksRoot.groupDialog &&", "    active: !inPopup && tasksRoot.tipposMuet.width <= 0 && !tasksRoot.groupDialog &&"),
+ ("            if (task.active) {\n                task.hideToolTip();\n            }\n", "            if (task.active) {\n                task.hideToolTip();\n            }\n            if (!task.inPopup && !(task.model.IsGroupParent && Plasmoid.configuration.groupedTaskVisualization === 1)) { // TippOS (1 : le clic ouvre justement l'aperçu du groupe)\n                const ou = point.scenePosition;\n                task.tasksRoot.tipposTaire(task, task.tasksRoot.mapFromItem(null, ou.x, ou.y), task.containsMouse);\n                task.hideImmediately();\n            }\n"),
+ ("    property bool toolTipOpen: false\n", """    property bool toolTipOpen: false
+    HoverHandler {          // TippOS : la zone du Dock rate parfois la souris, l'icône jamais
+        id: tipposTemoin; enabled: !task.inPopup
+        onHoveredChanged: if (hovered) task.tasksRoot.tipposVue(tipposTemoin); else task.tasksRoot.tipposPartie = true
+        onPointChanged: task.tasksRoot.tipposVue(tipposTemoin)
+    }
+"""),
  ("property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect", "property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect && !(task.tasksRoot.tipposLoupe && !task.inPopup)"),
  ('''            id: icon
 
