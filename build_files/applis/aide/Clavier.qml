@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls.impl
+import "dessins.js" as Des
 
 // Un clavier dessiné : les touches de `allumees` (["Meta", "Shift", "T"]) s'allument. Trois dispositions : azerty, qwerty, jis.
 Item {
@@ -6,6 +8,7 @@ Item {
     property var app
     property string disposition: "qwerty"
     property var allumees: []
+    readonly property bool sombre: app.pal.texte.hslLightness > .5
     readonly property real u: Math.min(36, width / 18.3)
     implicitWidth: 18.3 * u; implicitHeight: 6.4 * u
 
@@ -51,7 +54,7 @@ Item {
         return set;
     }
     function nom(k) {
-        const m = { Meta: "Win", Shift: "⇧", Caps: "⇪", Tab: "⇥", Backspace: "⌫", Enter: "⏎", Space: "", Up: "↑", Down: "↓", Left: "←", Right: "→", Zenkaku: "半/全", Muhenkan: "無変換", Henkan: "変換", Kana: "かな", PgDown: "PgDn",
+        const m = { Meta: "Win", Space: "", Zenkaku: "半/全", Muhenkan: "無変換", Henkan: "変換", Kana: "かな", PgDown: "PgDn",
             Esc: app.t("Esc", "Échap", "Esc"), Print: app.t("Print", "Impr", "Print"), Del: app.t("Del", "Suppr", "Del") };
         return m[k] !== undefined ? m[k] : k;
     }
@@ -65,41 +68,37 @@ Item {
             id: k
             required property var modelData
             readonly property bool allume: c.lumiere.indexOf(modelData.b) >= 0 || (modelData.s !== "" && c.lumiere.indexOf(modelData.s) >= 0 && c.allumees.indexOf(modelData.b) < 0 && !c.touchesDessin.some(z => z.b === modelData.s))
+            readonly property var signe: Des.SIGNES_CLAVIER[modelData.b]
             x: modelData.x * c.u; y: modelData.y * c.u; width: modelData.w * c.u; height: modelData.h * c.u
+            // Lueur fixe : rien ne se redessine quand rien ne change
             Rectangle {
-                id: halo
-                anchors { fill: face; margins: -c.u * .16 }
-                radius: face.radius + c.u * .16
-                color: c.app.pal.accent
-                property real pouls: .35
-                opacity: k.allume ? pouls : 0
-                visible: opacity > 0
-                SequentialAnimation on pouls { running: k.allume; loops: Animation.Infinite
-                    NumberAnimation { to: .6; duration: 700; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: .25; duration: 700; easing.type: Easing.InOutSine } }
-                Behavior on opacity { enabled: !k.allume; NumberAnimation { duration: 220 } }
+                anchors { fill: face; margins: -c.u * .12 }
+                radius: face.radius + c.u * .12; color: "#6a8dff"
+                opacity: k.allume ? .34 : 0; visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 180 } }
             }
             Rectangle {
                 id: face
                 anchors { fill: parent; margins: c.u * .05 }
                 radius: c.u * .2
-                color: k.allume ? c.app.pal.accent : Qt.alpha(c.app.pal.texte, .07)
-                border { width: 1; color: k.allume ? Qt.alpha("white", .55) : Qt.alpha(c.app.pal.texte, .16) }
-                scale: k.allume ? 1.07 : 1
-                Behavior on color { ColorAnimation { duration: 160 } }
-                Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+                color: Qt.alpha("white", c.sombre ? .075 : .80)
+                border { width: 1; color: c.sombre ? Qt.alpha("white", .10) : Qt.alpha(c.app.pal.texte, .13) }
+                Rectangle { anchors.fill: parent; radius: parent.radius; opacity: k.allume ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 160 } }
+                    border { width: 1; color: Qt.alpha("white", .28) }
+                    gradient: Gradient { GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } } }
+                IconImage { anchors.centerIn: parent; visible: !!k.signe; width: Math.round(c.u * .5); height: width; source: k.signe ? "glyphes/" + k.signe[0] + ".svg" : ""; sourceSize: Qt.size(width * 2, width * 2); rotation: k.signe ? k.signe[1] : 0; color: k.allume ? "white" : c.app.pal.texte; opacity: k.allume ? 1 : .8 }
                 Text {
                     visible: modelData.s !== "" && !/^[A-Z]$/.test(modelData.b)
                     anchors { left: parent.left; top: parent.top; leftMargin: c.u * .12; topMargin: c.u * .06 }
-                    text: modelData.s; font.pixelSize: c.u * .27; color: k.allume ? "white" : Qt.alpha(c.app.pal.texte, .55)
+                    text: modelData.s; font { pixelSize: c.u * .27; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } color: k.allume ? "white" : Qt.alpha(c.app.pal.texte, .55)
                 }
                 Text {
                     anchors { fill: parent; margins: c.u * .06 }
                     anchors.topMargin: modelData.s !== "" && !/^[A-Z]$/.test(modelData.b) ? c.u * .22 : c.u * .06
-                    text: c.nom(modelData.b)
+                    visible: !k.signe; text: k.signe ? "" : c.nom(modelData.b)
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: modelData.s !== "" && !/^[A-Z]$/.test(modelData.b) ? Text.AlignBottom : Text.AlignVCenter
-                    font.pixelSize: modelData.b.length > 3 ? c.u * .26 : c.u * .38; font.weight: Font.Medium
+                    font { pixelSize: modelData.b.length > 1 && !/^F\d+$/.test(modelData.b) ? c.u * .30 : c.u * .38; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting }
                     fontSizeMode: Text.Fit; minimumPixelSize: 6
                     color: k.allume ? "white" : Qt.alpha(c.app.pal.texte, .85)
                     elide: Text.ElideNone
