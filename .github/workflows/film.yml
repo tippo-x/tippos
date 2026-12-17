@@ -7,7 +7,6 @@ on:
       image: { description: Image à filmer, default: "ghcr.io/tippo-x/tippos-amd:essai" }
       scenes: { description: "Scènes (début des noms, séparés par des virgules ; vide : toutes)", default: "" }
       facteur: { description: Ralenti, default: "8" }
-  push: { branches: [leger-mouvement] }      # TEMPORAIRE
 permissions: { contents: read }
 concurrency: { group: "film-${{ github.ref }}", cancel-in-progress: true }
 jobs:
