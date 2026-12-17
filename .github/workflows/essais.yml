@@ -9,7 +9,7 @@ on:
       version:
         description: Version à essayer
         type: choice
-        options: [essai, publiée]
+        options: [essai, publiée, complète]          # complète : le système d'essai est dans la clé
   workflow_run:               # dès que les images d'essai sont prêtes (actif quand ce fichier est sur main)
     workflows: [Build container image]
     types: [completed]
@@ -38,6 +38,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}          # vide hors de workflow_run : choix habituel
+      - name: Faire de la place
+        if: inputs.version == 'complète'
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
       - name: Attendre les images d'essai de ce commit
         if: github.event_name == 'pull_request' && github.head_ref == 'installateur'
         env:
@@ -54,7 +57,7 @@ jobs:
           exit 1
       - name: Fabriquer l'ISO
         if: inputs.version != 'publiée'
-        run: mkdir -p sortie && sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/fonts:/polices:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie tippos.essai
+        run: mkdir -p sortie && sudo podman run --rm --privileged -e SYSTEMES="${{ inputs.version == 'complète' && 'tippos-amd' || '' }}" -v "$PWD/cosign.pub:/cosign.pub:ro" -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/fonts:/polices:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie tippos.essai && sudo find sortie -name 'TippOS-complet.iso' -exec mv {} sortie/TippOS-installation.iso \;
       - name: Récupérer l'ISO publiée
         if: inputs.version == 'publiée'
         env:
@@ -79,9 +82,11 @@ jobs:
           - nom: clavier-japonais
             titre: Clavier japonais, disque vide
             options: --clavier jp
+            complete: --mise-a-jour latest
           - nom: windows-a-cote
             titre: Windows sur un deuxième disque
             options: --clavier fr --voisin /tmp/windows.raw
+            complete: --debit 100
           - nom: azerty
             titre: Clavier AZERTY, Internet coupé pendant l'installation
             options: --clavier fr --coupure
@@ -105,7 +110,7 @@ jobs:
           name: iso-essais
           path: iso-essais
       - name: Installer, redémarrer, se connecter
-        run: python3 -B essais/installer.py --iso iso-essais/TippOS-installation.iso --sortie captures --image ${{ inputs.version == 'publiée' && 'latest' || 'essai' }} --titre "${{ matrix.titre }}" ${{ matrix.options }}
+        run: python3 -B essais/installer.py --iso iso-essais/TippOS-installation.iso --sortie captures --image ${{ inputs.version == 'publiée' && 'latest' || 'essai' }} --titre "${{ matrix.titre }}" ${{ matrix.options }} ${{ inputs.version == 'complète' && format('--complete {0}', matrix.complete) || '' }}
       - name: Garder les captures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

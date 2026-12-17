@@ -17,7 +17,9 @@ DOCK = 1012, 1070; ICONE = 954, 1041; CARTE_PIN = 960, 400; ZONE_PIN = 820, 330,
 PIEGES = {"jp": ["bracket_left"], "fr": ["q", "w"]}
 
 p = argparse.ArgumentParser(); p.add_argument("--iso", required=True); p.add_argument("--sortie", required=True); p.add_argument("--travail", default="/tmp/essais")
-p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--coupure", action="store_true", help="coupe Internet 4 min pendant le téléchargement"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai"); o = p.parse_args()
+p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--coupure", action="store_true", help="coupe Internet 4 min pendant le téléchargement"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai")
+p.add_argument("--complete", action="store_true", help="clé complète : rien ne doit être téléchargé. Avec --coupure, Internet est absent du début de l'installation jusqu'au bureau"); p.add_argument("--debit", type=int, default=0, help="vitesse de lecture de la clé, en Mo/s")
+p.add_argument("--mise-a-jour", default="", help="à la fin, passer à cette étiquette (par exemple « latest ») et redémarrer dessus"); o = p.parse_args()
 
 alea = random.SystemRandom(); secret = [alea.choice("bcdefghijklnoprstuvxy") for _ in range(12)]
 for t in PIEGES[o.clavier]: secret.insert(alea.randrange(len(secret)), t)
@@ -28,7 +30,7 @@ def code():
         if len({b - a for a, b in zip(n, n[1:])}) > 2: return [f"{CHIFFRE[o.clavier]}{x}" for x in n]
 pin, faux = code(), code()
 while faux == pin: faux = code()
-vm = VM(o.travail, o.sortie); disque = f"{o.travail}/tippos.raw"; subprocess.run(["truncate", "-s", "64G", disque], check=True)
+vm = VM(o.travail, o.sortie); vm.debit_cle = o.debit; sans_reseau = o.complete and o.coupure; disque = f"{o.travail}/tippos.raw"; subprocess.run(["truncate", "-s", "64G", disque], check=True)
 disques = [(disque, "DisqueVide")] + ([(o.voisin, "DisqueWindows")] if o.voisin else [])
 etapes, constats = [], []
 
@@ -77,9 +79,21 @@ def voisin_intact():
     r = subprocess.run(["cmp", o.voisin, f"{o.voisin}.temoin"], capture_output=True, text=True)
     if r.returncode: raise Echec(f"le disque voisin a changé : {(r.stdout or r.stderr).strip()}")
 
+# Toutes les 5 s pendant l'installation : heure, processeur, octets reçus, lus sur la clé, écrits sur le disque, temps de calcul d'ostree, de skopeo et de dracut
+RELEVE = r"""cat > /tmp/releve.sh <<'FIN'
+d=$(basename $(findmnt -no SOURCE /run/install/repo)); u() { cat /proc/[0-9]*/stat 2>/dev/null | grep -E "\(($1)\)" | awk '{s+=$14+$15+$16+$17} END {print s/100}'; }
+echo "secondes utilisateur systeme inactif attente_disque recu_Mo cle_lu_Mo disque_ecrit_Mo ostree_s skopeo_s dracut_s"
+while sleep 5; do echo $(cut -d' ' -f1 /proc/uptime) $(awk '/^cpu /{print ($2+$3)/100, $4/100, $5/100, $6/100}' /proc/stat) $(awk '/:/ && !/lo:/{s+=$2} END {print s/1e6}' /proc/net/dev) $(awk '{print $3*512/1e6}' /sys/class/block/$d/stat) $(awk '{print $7*512/1e6}' /sys/class/block/sda/stat) $(u ostree) $(u skopeo) $(u 'dracut|dracut-install|zstd'); done
+FIN
+bash /tmp/releve.sh > /tmp/releve.txt 2>&1 &"""
+def durees():
+    """Où est passé le temps : journal d'Anaconda (heures exactes) et relevé toutes les 5 s."""
+    note("Durées : relevé toutes les 5 s", "cat /tmp/releve.txt")
+    note("Durées : journal", r"journalctl --no-pager -o short-monotonic | grep -vE 'audit|kernel:' | grep -E 'Thread (Running|Done)|ostree|bootupctl|dracut|restorecon|setfiles|mkfs|mkinitrd|Running in chroot|scriptlet|anaconda.*(Starting|Completed|Executing)' | cut -c1-230 | tail -n 400")
+
 def installer():
     with etape("L'installateur s'ouvre"):
-        vm.demarrer(disques, iso=o.iso); insister(*FRANCAIS, 300, "choix de la langue"); vm.capture("clavier")
+        vm.demarrer(disques, iso=o.iso); sans_reseau and vm.qmp("set_link", name="n0", up=False); insister(*FRANCAIS, 300, "choix de la langue"); vm.capture("clavier")
     with etape("Clavier, disque, compte"):
         if o.clavier == "jp": vm.touche("henkan"); time.sleep(2); vm.capture("clavier-japonais")
         suivant(); attendre(lambda: not bleu(), 20, "page du disque", 1); time.sleep(5); vm.capture("disques")
@@ -90,7 +104,7 @@ def installer():
         attendre(bleu, 10, "compte complet", 1); vm.discret = False; vm.capture("compte")
         suivant(); vm.capture("resume"); attendre(bleu, 10, "résumé complet", 1)
     with etape("Téléchargement et écriture du système"):
-        suivant(); attendre(lambda: not bleu(), 30, "début de l'installation", 1); debut = vu = time.monotonic(); lien = "intact" if o.coupure else ""
+        suivant(); attendre(lambda: not bleu(), 30, "début de l'installation", 1); debut = vu = time.monotonic(); lien = "intact" if o.coupure and not o.complete else ""; vm.sh(RELEVE, 8)
         while not bleu():                 # la page de fin et la page d'erreur ont toutes deux un bouton bleu
             if time.monotonic() - debut > 3000: raise Echec("installation toujours en cours après 50 min")
             if time.monotonic() - vu > 120: vu = time.monotonic(); vm.capture(f"installation-{(vu - debut) / 60:.0f}min")
@@ -99,9 +113,12 @@ def installer():
             elif lien == "coupé" and t > 75 + 200: vm.capture("connexion-coupee"); lien = "annoncé"
             elif lien == "annoncé" and t > 75 + 240: vm.qmp("set_link", name="n0", up=True); lien = "rétabli"
             time.sleep(3)
-        if o.coupure and lien != "rétabli": raise Echec(f"installation arrêtée pendant la coupure d'Internet ({lien})")
-        time.sleep(2); vm.capture("fin"); etat = vm.sh(f"ls {T}")
+        if lien and lien != "rétabli": raise Echec(f"installation arrêtée pendant la coupure d'Internet ({lien})")
+        constats.append(f"étape « système » : {time.monotonic() - debut:.0f} s"); time.sleep(2); vm.capture("fin"); etat = vm.sh(f"ls {T}"); durees()
         note("Installateur", f"tail -n 40 {T}/anaconda.log; echo ...; tail -n 15 /tmp/packaging.log; echo ...; grep -v WARNING /tmp/tippos-installateur.log | tail -n 20; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL; cat /proc/meminfo | head -3")
+        if o.complete:
+            r = int((vm.sh("awk '/:/ && !/lo:/{s+=$2} END {printf \"%d\", s/1e6}' /proc/net/dev") or "0").strip() or 0); constats.append(f"reçu par Internet pendant l'installation : {r} Mo")
+            if r > 60: raise Echec(f"clé complète : {r} Mo ont pourtant été téléchargés")
         if etat is None: constats.append("le shell de contrôle ne répond pas dans l'installateur")
         elif "fini" not in etat.split(): raise Echec("l'installateur affiche une erreur (voir bilan.txt)")
     with etape("Redémarrage demandé par l'installateur"):
@@ -177,7 +194,7 @@ def nouveautes():
 
 def utiliser():
     with etape("Écran de connexion"):
-        vm.demarrer(disques); debut = time.monotonic(); vues = [15, 40, 70, 120, 240, 480]          # secondes
+        vm.demarrer(disques); sans_reseau and vm.qmp("set_link", name="n0", up=False); debut = time.monotonic(); vues = [15, 40, 70, 120, 240, 480]          # secondes
         def pret():
             if vues and time.monotonic() - debut > vues[0]: vm.capture(f"demarrage-{vues.pop(0)}s")
             return sessions("greeter")
@@ -191,10 +208,19 @@ def utiliser():
         if vm.nuances() < 100: raise Echec("le bureau est ouvert mais l'écran est vide")
         for l in ("esc", "meta_l"): vm.touche(l); time.sleep(5)
         vm.capture("menu"); vm.touche("esc"); time.sleep(2)
+    if sans_reseau: vm.qmp("set_link", name="n0", up=True); time.sleep(15)          # comme une personne qui se connecte une fois le bureau ouvert
     nouveautes()
     with etape("Image installée", vital=False):
         r = vm.sh("bootc status --json 2>/dev/null") or "{}"; image = json.loads(r)["status"]["booted"]["image"]; print(f"   {image['image']['image']} {image['imageDigest']}", flush=True)
         if not image["image"]["image"].endswith(f":{o.image}"): raise Echec(f"c'est {image['image']['image']} qui est installée, pas la version « {o.image} »")
+    with etape("Mises à jour signées", vital=False):
+        r = note("Mise à jour : rien de neuf", "bootc upgrade --check; echo code $?; ostree refs --repo=/ostree/repo | grep -c ostree/container/blob; ostree refs --repo=/ostree/repo --list ostree/container/image; cat /ostree/deploy/*/deploy/*.origin", 120)
+        if "code 0" not in r: raise Echec("bootc upgrade --check échoue")
+        if f"docker://ghcr.io/tippo-x/" not in r.replace("ostree-image-signed:docker:", "docker:") or "oci:" in r.split("container-image-reference")[-1]: raise Echec("le système installé ne suit pas ghcr.io")
+        if o.mise_a_jour:
+            r = note("Mise à jour vers une autre version", f"i=$(bootc status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"status\"][\"booted\"][\"image\"][\"image\"][\"image\"].rsplit(\":\",1)[0])'); time bootc switch --enforce-container-sigpolicy $i:{o.mise_a_jour}; echo code $?; bootc status", 1500)
+            if "code 0" not in r: raise Echec("la mise à jour échoue")
+            if (m := re.search(r"layers needed: .*", r)): constats.append("mise à jour : " + m[0] + " ; " + (re.search(r"layers already present: .*", r) or [""])[0])
     with etape("État du système"):
         note("Système", "bootc status; uname -r; uptime; systemd-analyze; systemd-analyze blame | head -n 15; journalctl --list-boots --no-pager; timedatectl; free -m; df -h / /var /boot; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL,MOUNTPOINTS")
         demarrage = note("Menu de démarrage du PC", "efibootmgr")
@@ -220,6 +246,11 @@ try:
     if o.voisin:
         with etape("Disque Windows identique après l'installation"): voisin_intact()
     utiliser()
+    if o.mise_a_jour:
+        with etape("Démarrage sur la version mise à jour"):
+            vm.demarrer(disques); attendre(lambda: sessions("greeter"), 420, "écran de connexion", 5); attendre(lambda: vm.nuances() > 100, 120, "image à l'écran de connexion"); vm.capture("connexion-apres-mise-a-jour"); r = note("Après la mise à jour", "bootc status")
+            if f":{o.mise_a_jour}" not in r.split("rollback")[0]: raise Echec("le PC n'a pas démarré sur la nouvelle version")
+            vm.arreter()
     if o.voisin:
         with etape("Disque Windows identique après utilisation"): voisin_intact()
 except Echec: pass                        # déjà noté par l'étape

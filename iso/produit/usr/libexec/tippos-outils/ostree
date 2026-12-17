@@ -2,6 +2,7 @@
 """Relais placé devant ostree pendant l'installation (PATH d'Anaconda, voir moteur.py). Si Internet coupe pendant le téléchargement du système,
 il attend le retour de la connexion puis relance ce seul téléchargement : les morceaux déjà reçus sont gardés, et Anaconda ne voit rien.
 Relancer Anaconda lui-même ne marche pas : sa deuxième exécution se fige à la préparation du disque.
+Clé complète (--transport=oci) : rien ne vient d'Internet, ostree est lancé tel quel.
 Pendant l'attente, le fichier TRAVAIL/coupure existe : l'installateur affiche alors « Connexion coupée »."""
 import os, subprocess, sys, time
 VRAI = "/usr/bin/ostree"; MUET = 45; BLOQUE = 60; LENT = 300; ESSAIS = 5; PAS = 2; SEUIL = 200_000
@@ -54,6 +55,6 @@ def telecharger(cmd, temoin, recu, en_ligne):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a[:3] != ["container", "image", "deploy"]: os.execv(VRAI, [VRAI] + a)
+    if a[:3] != ["container", "image", "deploy"] or "--transport=oci" in a: os.execv(VRAI, [VRAI] + a)
     sys.path.insert(0, "/usr/share/tippos-installateur"); import moteur
     sys.exit(telecharger([VRAI] + a, f"{moteur.TRAVAIL}/coupure", moteur.recu, moteur.en_ligne))

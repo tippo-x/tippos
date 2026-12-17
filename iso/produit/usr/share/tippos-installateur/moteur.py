@@ -3,6 +3,7 @@ Le travail risqué (partitions, démarrage, comptes) est confié à Anaconda, l'
 import json, os, re, shlex, subprocess, time, urllib.request
 
 REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9; ETIQUETTE = "essai" if "tippos.essai" in open("/proc/cmdline").read().split() else "latest"          # essais automatiques seulement
+CLE = "/run/install/repo/systeme"          # clé complète : le système est dans la clé (dossier OCI), rien n'est téléchargé
 TRAVAIL = "/run/tippos-installateur"; PAQUETS = "/tmp/packaging.log"
 GPT_WINDOWS = {"de94bba4-06d1-4d40-a16a-bfd50179d6ac"}                       # partition de récupération de Windows
 GPT_EFI = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"; NTFS = {"ntfs", "bitlocker"}
@@ -111,6 +112,19 @@ def poids(image):
         return sum(c["size"] for c in m["layers"])
     except Exception: return 0
 
+def dans_la_cle(image, dossier=None):
+    """Taille de cette image si elle est dans la clé, en octets ; 0 sinon (petite clé, ou clé faite pour une autre carte graphique)."""
+    d = dossier or CLE; lire = lambda x: json.load(open(f"{d}/blobs/{x.replace(':', '/')}"))
+    try:
+        m = lire(next(x["digest"] for x in json.load(open(f"{d}/index.json"))["manifests"] if x.get("annotations", {}).get("org.opencontainers.image.ref.name") == image))
+        return sum(c["size"] for c in m["layers"]) if all(os.path.exists(f"{d}/blobs/{c['digest'].replace(':', '/')}") for c in m["layers"]) else 0
+    except (OSError, ValueError, KeyError, StopIteration): return 0
+
+def lu():
+    """Octets lus sur la clé depuis le démarrage."""
+    try: return 512 * int(open(f"/sys/class/block/{os.path.basename(os.path.realpath(source_installation()))}/stat").read().split()[2])
+    except (OSError, ValueError, IndexError): return 0
+
 def recu():
     """Octets reçus par les cartes réseau réelles depuis le démarrage."""
     n = 0
@@ -150,6 +164,7 @@ def recette(c):
     assert identifiant_valide(c["identifiant"]) and re.fullmatch(r"[a-z-]+", c["image"]) and re.fullmatch(r"[A-Za-z0-9_+/-]+", c["fuseau"]) and re.fullmatch(r"[A-Za-z_]+\.UTF-8", c["locale"])
     assert re.fullmatch(r"[a-z]{2,12}", c["disposition"]) and re.fullmatch(r"[A-Za-z0-9_-]{0,24}", c.get("variante", ""))
     nom = re.sub(r'[\x00-\x1f":\\,]', " ", c["nom"]).strip() or c["identifiant"]; image = f"{REGISTRE}/{DEPOT}/{c['image']}:{ETIQUETTE}"
+    source = f"--url={CLE}:{c['image']} --transport=oci" if c.get("local") else f"--url={image} --transport=registry"          # les mises à jour viennent toujours d'Internet, signées (bootc switch, plus bas)
     return f"""# Écrit par l'installateur TippOS. Sans --utc : Windows est sur un autre disque et lit l'horloge du PC en heure locale
 lang {c['locale']}
 {clavier_ks(c['disposition'], c.get('variante', ''), c.get('seconde', ''))}
@@ -162,7 +177,7 @@ clearpart --all --initlabel --disklabel=gpt --drives={d}
 autopart --type=btrfs --noswap
 rootpw --lock
 user --name={c['identifiant']} --gecos="{nom}" --groups=wheel --password={c['empreinte']} --iscrypted
-ostreecontainer --url={image} --transport=registry --no-signature-verification
+ostreecontainer {source} --no-signature-verification
 firstboot --disable
 # Sans cette ligne, Anaconda (lancé sans écran) installe un système qui démarre en mode texte
 xconfig --startxonboot
@@ -223,7 +238,7 @@ def ouvrir_reglages():
 class Installation:
     """Lance Anaconda sans écran et traduit ce qu'il raconte en avancement de 0 à 1."""
     def __init__(s, choix, total):
-        s.choix, s.total, s.part, s.etape, s.erreur, s.fini = choix, total, 0.0, "preparation", "", False
+        s.choix, s.total, s.part, s.etape, s.erreur, s.fini = choix, total, 0.0, "preparation", "", False; s.compteur = lu if choix.get("local") else recu
         s.depart = s.base = None; s.vu = time.monotonic(); s.journal = f"{TRAVAIL}/anaconda.log"
     def lancer(s):
         os.makedirs(TRAVAIL, mode=0o700, exist_ok=True)
@@ -242,14 +257,14 @@ class Installation:
             s.erreur = "\n".join([l for l in t.splitlines() if l.strip(" .")][-14:] + p.splitlines()[-6:]) or "anaconda"; return
         if "ostree admin deploy complete" in p: s.etape = "finition"; s.part = min(.99, max(.93, s.part + .0015))
         elif "deploy starting" in p:
-            if s.depart is None: s.depart, s.base = time.monotonic(), recu()
-            f = min(1.0, (recu() - s.base) / s.total) if s.total else min(.95, (time.monotonic() - s.depart) / 1800)
-            s.etape = "telechargement" if f < .995 else "ecriture"; s.part = max(s.part, .04 + .82 * f)
+            if s.depart is None: s.depart, s.base = time.monotonic(), s.compteur()
+            f = min(1.0, (s.compteur() - s.base) / s.total) if s.total else min(.95, (time.monotonic() - s.depart) / 1800)
+            s.etape = "telechargement" if f < .995 and not s.choix.get("local") else "ecriture"; s.part = max(s.part, .04 + .82 * f)
             if f >= .995: s.part = min(.93, s.part + .0004)
         elif t.count("\n") > 3: s.etape = "disque"; s.part = max(s.part, .02)
     def restant(s):
-        """Secondes restantes pour le téléchargement, quand l'estimation est fiable."""
-        if s.etape != "telechargement" or s.depart is None or not s.total: return None
-        e = time.monotonic() - s.depart; f = (recu() - s.base) / s.total
-        return None if e < 20 or f < .01 else e / f * (1 - f) * 1.12
+        """Secondes restantes pour la copie du système, quand l'estimation est fiable."""
+        if s.etape not in ("telechargement", "ecriture") or s.depart is None or not s.total: return None
+        e = time.monotonic() - s.depart; f = (s.compteur() - s.base) / s.total
+        return None if e < 20 or f < .01 or f >= .995 else e / f * (1 - f) * 1.12
     def redemarrer(s): open(f"{TRAVAIL}/redemarrer", "w").close()
