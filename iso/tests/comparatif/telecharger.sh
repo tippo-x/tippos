@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # telecharger.sh <nom> <dossier> : télécharge l'ISO officielle la plus récente, vérifie son empreinte SHA-256 (et la signature quand c'est possible), écrit <dossier>/meta.json
 set -uo pipefail
-N=$1; D=$2; mkdir -p "$D"; cd "$D"; UA="Mozilla/5.0 (X11; Linux x86_64)"; SIG="non vérifiée"; MIROIRS=()
+N=$1; D=$2; mkdir -p "$D"; cd "$D"; UA="curl/8.5.0"; SIG="non vérifiée"; MIROIRS=()
 get() { curl -fsSL --retry 4 --retry-delay 5 -A "$UA" "$@"; }
 versions() { get "$1" | grep -oE 'href="[0-9][0-9.]*/"' | sed -E 's/href="([^"]*)\/"/\1/' | sort -rV; }
 ubuntu() {
@@ -31,7 +31,7 @@ case "$N" in
     for m in https://iso.cachyos.org/desktop https://cdn77.cachyos.org/ISO/desktop; do MIROIRS+=("$m/$VERSION/$FICHIER"); done
     WANT=$(get "https://iso.cachyos.org/desktop/$VERSION/$FICHIER.sha256" | awk '{print $1}') ;;
   antix)
-    VERSION=$(get https://antixlinux.com/download/ | grep -oE 'antiX-[0-9]+(\.[0-9]+)*/' | tr -d / | sort -uV | tail -1); FICHIER=${VERSION}_x64-full.iso
+    VERSION=$(get https://ftp.acc.umu.se/mirror/mxlinux.org/isos/ANTIX/Final/ | grep -oE 'antiX-[0-9]+(\.[0-9]+)+/' | tr -d / | sort -uV | tail -1); FICHIER=${VERSION}_x64-full.iso
     A=https://ftp.acc.umu.se/mirror/mxlinux.org/isos/ANTIX/Final/$VERSION; B=https://ftp.halifax.rwth-aachen.de/mxlinux/isos/ANTIX/Final/$VERSION; MIROIRS=("$B/$FICHIER" "$A/$FICHIER")
     WANT=$(get "$A/$FICHIER.sha256" | grep -oE '[0-9a-f]{64}' | head -1); W2=$(get "$B/$FICHIER.sha256" | grep -oE '[0-9a-f]{64}' | head -1); [ "$WANT" = "$W2" ] && SIG="empreinte identique sur deux miroirs listés par antixlinux.com/download" || SIG="deux miroirs en désaccord" ;;
   *) echo "inconnu : $N"; exit 2 ;;
