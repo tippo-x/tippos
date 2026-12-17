@@ -45,7 +45,7 @@ sleep 1; export DBUS_SYSTEM_BUS_ADDRESS=$A; python3 /tmp/logind.py > /captures/l
 sleep 1
 cd /tmp; sway -c /tmp/sway.conf > /captures/sway.txt 2>&1 & sleep 3
 export WAYLAND_DISPLAY=$(basename $(ls $XDG_RUNTIME_DIR/wayland-? | head -1)); export SWAYSOCK=$(ls $XDG_RUNTIME_DIR/sway-ipc* | head -1)
-wtype -s 900000 x &
+wtype -s 900000 x > /dev/null 2>&1 &
 sleep 1
 langue() { export LANG=$1.UTF-8 LC_ALL=$1.UTF-8 LANGUAGE=${1%_*}; }
 photo() { grim /captures/$1.png; }
@@ -92,7 +92,7 @@ echo > /tmp/cas3.sh
 sed -i 's/"\$t" &/"$t" $2 \&/; s/exec "\$k"/exec "$k" $2/' /usr/libexec/tippos/ecran-connexion     # « --test », pour l'essai seulement
 fi
 chmod +x /tmp/*.sh
-jouer() { timeout 420 runuser -u tippo -- env HOME=/home/tippo dbus-run-session bash /tmp/session.sh 2>&1 | tail -30; pkill -u tippo; sleep 1; pkill -9 -u tippo; rm -f /run/user/$U/wayland-* /run/user/$U/sway* /run/user/$U/faux-systeme; }
+jouer() { timeout 420 runuser -u tippo -- env HOME=/home/tippo dbus-run-session bash /tmp/session.sh > /tmp/j.txt 2>&1; tail -30 /tmp/j.txt | tee -a /captures/journal.txt; pkill -u tippo; sleep 1; pkill -9 -u tippo; rm -f /run/user/$U/wayland-* /run/user/$U/sway* /run/user/$U/faux-systeme; }
 jouer
 Q=/usr/lib64/qt6/qml/org/tippos/seance; echo 'Item { pasfini' > $Q/Verre.qml; echo 'Rien {' > $Q/Fond.qml; cp /tmp/cas2.sh /tmp/cas.sh; jouer
 [ "$PART" = verrou ] && { echo 'Rien {' > /usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/LockScreenUi.qml; cp /tmp/cas3.sh /tmp/cas.sh; jouer; }
