@@ -3,7 +3,7 @@
   regard.py --disque tippos.raw --sortie captures [--image nom affiché] [--fin heure limite, en secondes Unix]
 Le disque vient de disque.sh : l'image publiée, sans aucun ajout. Le compte, la langue et l'ouverture automatique sont posés au démarrage, par le shell de
 contrôle de essais/vm.py. Une capture manquée n'arrête pas les autres ; elle est marquée sur la planche et la visite finit en échec."""
-import argparse, base64, json, os, re, sys, time, traceback
+import argparse, base64, json, os, re, subprocess, sys, time, traceback
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(ICI, "../../../essais")); os.environ["PATH"] = f"{ICI}/machine:{os.environ['PATH']}"
 import numpy as np
 from PIL import Image
@@ -25,6 +25,15 @@ mkdir -p /var/tmp/regard /etc/plasmalogin.conf.d /etc/tippos; chmod 755 /var/tmp
 hostnamectl hostname tippos; useradd -m -G wheel -c 'Compte essai' {COMPTE} && head -c 24 /dev/urandom | base64 | sed 's/^/{COMPTE}:/' | chpasswd
 echo fr:oss > /etc/tippos/clavier; ln -sf ../usr/share/zoneinfo/Europe/Paris /etc/localtime; localectl set-locale LANG=fr_FR.UTF-8
 printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.conf.d/60-regard.conf; restorecon -R /etc/plasmalogin.conf.d /etc/tippos /etc/localtime; id {COMPTE}"""
+
+# Les panneaux de la zone d'icônes s'ouvrent par un raccourci posé pour la visite : leur place dans la barre change avec le matériel.
+PANNEAUX = {"reseau": ("Réseau", "org.kde.plasma.networkmanagement", "f5"), "son": ("Son", "org.kde.plasma.volume", "f6"), "bluetooth": ("Bluetooth", "org.kde.plasma.bluetooth", "f7"), "batterie": ("Batterie", "org.kde.plasma.battery", "f8")}
+RACCOURCIS = """var touches = %s, faits = [];
+panels().forEach(function (p) { p.widgets("org.kde.plasma.systemtray").forEach(function (z) {
+    z.currentConfigGroup = []; var zone = desktopById(z.readConfig("SystrayContainmentId"));
+    for (var t in touches) zone.widgets(t).forEach(function (w) { w.globalShortcut = touches[t]; faits.push(t); });
+}); });
+print(faits.join(" "));""" % json.dumps({v[1]: f"Meta+Shift+{v[2].upper()}" for v in PANNEAUX.values()})
 
 def poser(chemin, texte): vm.sh(f"echo {base64.b64encode(texte.encode()).decode()} | base64 -d > {chemin}; chmod 755 {chemin}")
 def dans_session(c, delai=30): return vm.sh(f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus WAYLAND_DISPLAY=wayland-0 {c}", delai)
@@ -102,6 +111,8 @@ class Regard:
         raison = "l'écran est vide" if vide else "la barre ou le Dock manque" if len(bords) < 2 else ""
         vues.append((s.serie, "Bureau", None if raison else f, raison)); print(f"── {s.serie}, Bureau : {raison or 'réussie'} ; {json.dumps(list(s.vide.values()), ensure_ascii=False)}", flush=True)
     def appli(s, nom, titre, commande, classe): s.voir(nom, titre, lambda: lancer(f"--unit=regard-{nom} {commande}"), fenetre=(400, 300, classe), delai=45)
+    def panneau(s, nom):
+        titre, _, k = PANNEAUX[nom]; s.voir(nom, f"Panneau {titre}", lambda: vm.touche("meta_l", "shift", k), fenetre=(220, 120), delai=12)
     def menu(s): s.voir("menu", "Menu", lambda: vm.touche("meta_l"), fenetre=(300, 300))
     def reglages(s): s.appli("reglages", "Réglages", "systemsettings", "systemsettings")
 
@@ -122,15 +133,22 @@ def visite(serie, dossier):          # les touches sont données par leur place 
     s = Regard(serie, dossier); s.bureau(); s.menu()
     s.voir("controle", "Centre de contrôle", lambda: vm.touche("meta_l", "q"), fenetre=(250, 250))
     s.voir("calendrier", "Calendrier", lambda: vm.clic(LARGEUR - 45, 17), fenetre=(250, 250))
+    for n in PANNEAUX: s.panneau(n)
+    def copier():
+        for t in ("sudo rpm-ostree status", "明日の打ち合わせは午後六時十五分からです。", "Rendez-vous jeudi à 14 h devant la gare, quai numéro 3.", "https://tippo-x.github.io/tippos"):
+            dans_session(f"busctl --user call org.kde.klipper /klipper org.kde.klipper.klipper setClipboardContents s '{t}'"); time.sleep(.3)
+        vm.souris(900, 420); time.sleep(.3); vm.touche("meta_l", "v")
+    s.voir("presse-papiers", "Presse-papiers (Win+V)", copier, fenetre=(220, 150))
     s.voir("notification", "Notification", lambda: lancer("notify-send -a TippOS -i tippos -t 9000 -h boolean:transient:true 'Tout est prêt' 'Ton bureau est à jour. Rien à faire de ton côté.'"), fenetre=(200, 50), fermer=lambda: attendre(lambda: not set(fenetres()) - set(s.vide), 20, "la notification reste", 1))
     s.voir("volume", "Volume", lambda: vm.touche("volumeup"), image=lambda: bulle(s.base), change=.001)
     s.voir("clic-droit", "Clic droit du bureau", lambda: clic_droit(700, 420), fenetre=(120, 100))
     s.voir("menu-t", "Menu du T", lambda: vm.touche("meta_l", "x"), fenetre=(150, 100))
     s.appli("fichiers", "Fichiers", "dolphin", "dolphin"); s.reglages(); s.appli("jeux", "Jeux (appli TippOS)", "tippos-jeux", "jeux")
-    def deux():
-        for n, c in (("fichiers", "dolphin"), ("reglages", "systemsettings")): lancer(f"--unit=regard-{n} {c}"); attendre(lambda: any(c in w[0] for w in fenetres().values()), 45, f"{c} ne s'ouvre pas", .5)
-        ouvert = calme(); alt_tab(); attendre(lambda: ecart(ouvert, ecran()) > .01, 10, "Alt+Tab ne montre rien", .2)
-    s.voir("alt-tab", "Alt+Tab", deux, fermer=lacher)
+    def a_plusieurs(action, quoi):
+        for n, c in (("fichiers", "dolphin"), ("reglages", "systemsettings"), ("jeux", "tippos-jeux")): lancer(f"--unit=regard-{n} {c}"); attendre(lambda: any(c.split("-")[-1] in w[0].lower() for w in fenetres().values()), 45, f"{c} ne s'ouvre pas", .5)
+        ouvert = calme(); action(); attendre(lambda: ecart(ouvert, ecran()) > .01, 10, f"{quoi} ne montre rien", .2)
+    s.voir("alt-tab", "Alt+Tab", lambda: a_plusieurs(alt_tab, "Alt+Tab"), fermer=lacher)
+    s.voir("vue", "Vue d'ensemble", lambda: a_plusieurs(lambda: vm.touche("meta_l", "z"), "Win+W"), fermer=lambda: vm.touche("esc"))
     def verrou(): vm.touche("meta_l", "l"); attendre(verrouillee, 20, "pas de verrouillage", .5)
     def saisie(): verrou(); a = calme(); vm.clic(960, 700); attendre(lambda: ecart(a, ecran()) > .002, 15, "le champ du mot de passe ne vient pas", .2)
     def ouvrir(): vm.sh("loginctl unlock-sessions"); attendre(lambda: not verrouillee(), 20, "la session reste verrouillée", .5); time.sleep(1)
@@ -151,8 +169,12 @@ def note(titre, commande, delai=60):
     with open(f"{o.sortie}/systeme.txt", "a") as f: f.write(f"═══ {titre} ═══\n{vm.sh(commande, delai) or '(rien)'}\n\n")
 
 def tout():
+    os.makedirs("/tmp/regard", exist_ok=True)
+    if subprocess.run(["iasl", "-p", "/tmp/regard/batterie", f"{ICI}/batterie.dsl"], capture_output=True).returncode == 0: os.environ["REGARD_ACPI"] = "/tmp/regard/batterie.aml"
+    else: constats.append("pas de batterie simulée : iasl a refusé batterie.dsl")
     vm.demarrer([(o.disque, "Disque")], ram="10G"); attendre(lambda: vm.sh("echo oui", 5) == "oui", 240, "démarrage du système")
     attendre(lambda: vm.sh("systemctl is-active plasmalogin", 5) == "active", 240, "écran de connexion"); print(vm.sh(PREPARER, 60), flush=True)
+    poser("/var/tmp/regard/bluetooth.py", open(f"{ICI}/bluetooth.py", encoding="utf-8").read()); vm.sh("systemd-run --quiet --unit=regard-bluetooth python3 /var/tmp/regard/bluetooth.py")
     poser("/var/tmp/regard/fenetres.js", FENETRES_JS); poser("/var/tmp/regard/fenetres.sh", FENETRES_SH); vm.sh("systemctl restart plasmalogin", 60); bureau_pret("fr_FR")
     print(f"   bureau prêt après {time.monotonic() - debut:.0f} s", flush=True)
     s = Regard("Premier démarrage", "accueil"); s.base = np.zeros((HAUTEUR, LARGEUR, 3), np.uint8); s.vide = {i: w for i, w in fenetres().items() if w[0] == "plasmashell"}
@@ -161,9 +183,18 @@ def tout():
     try: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), min(420, max(1, o.fin - time.time() - 600)), "applis de base", 3)
     except Echec as e: constats.append(f"{e} : le menu et le Dock peuvent être incomplets")
     print(f"   applis de base prêtes après {time.monotonic() - debut:.0f} s", flush=True)
-    apparence("sombre"); visite("Français, sombre", "sombre"); apparence("clair"); visite("Français, clair", "clair")
-    apparence("sombre"); vm.sh(f"localectl set-locale LANG=ja_JP.UTF-8; loginctl terminate-user {COMPTE}", 60); attendre(lambda: not etat_session(), 60, "fermeture de la session"); vm.sh("systemctl restart plasmalogin", 60); bureau_pret("ja_JP"); calme(30)
-    s = Regard("Japonais, sombre", "japonais"); s.bureau(); s.menu(); s.reglages()
+    poser("/var/tmp/regard/raccourcis.js", RACCOURCIS); poser("/var/tmp/regard/raccourcis.sh", "qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript \"$(cat /var/tmp/regard/raccourcis.js)\"")
+    print("   panneaux :", dans_session("bash /var/tmp/regard/raccourcis.sh"), "; batterie :", vm.sh("ls /sys/class/power_supply | tr '\\n' ' '"), "; Bluetooth :", vm.sh("bluetoothctl list; systemctl status regard-bluetooth --no-pager | tail -3"), flush=True)
+    serie("Français, sombre", lambda t: (apparence("sombre"), visite(t, "sombre"))); serie("Français, clair", lambda t: (apparence("clair"), visite(t, "clair"))); serie("Japonais, sombre", japonais)
+def serie(titre, faire):
+    """Une série qui ne peut pas commencer n'empêche pas les suivantes."""
+    try: faire(titre)
+    except Echec as e: vues.append((titre, "Toute la série", None, str(e))); print(f"── {titre} : MANQUÉE, {e}", flush=True)
+def japonais(titre):
+    # La machine redémarre : la langue est lue à l'allumage, une simple reconnexion gardait le français
+    apparence("sombre"); avant = vm.sh("cat /proc/sys/kernel/random/boot_id"); vm.sh("localectl set-locale LANG=ja_JP.UTF-8; sync"); vm.envoyer("systemctl reboot")
+    attendre(lambda: (b := vm.sh("cat /proc/sys/kernel/random/boot_id", 5)) and b != avant, 240, "redémarrage"); bureau_pret("ja_JP"); calme(30)
+    s = Regard(titre, "japonais"); s.bureau(); s.menu(); s.reglages()
 
 try: tout()
 except Echec as e: constats.append(f"visite interrompue : {e}")
@@ -180,7 +211,7 @@ except Echec as e: constats.append(str(e))
 finally:
     if not vm.eteinte(): vm.p.kill()
 
-PREVUES = 1 + 2 * 15 + 3; bonnes = sum(bool(v[2]) for v in vues); complet = bonnes == PREVUES
+PREVUES = 1 + 2 * 21 + 3; bonnes = sum(bool(v[2]) for v in vues); complet = bonnes == PREVUES
 titre = f"{o.image} : {bonnes} captures sur {PREVUES}" + ("" if complet else ", À REGARDER")
 if vues: planche(o.sortie, vues, titre, f"{o.sortie}/planche.jpg")
 l = [f"## {titre}", "", "| Série | Écran | Résultat |", "|---|---|---|"] + [f"| {s} | {n} | {'réussie' if f else f'**manquée** : {r}'} |" for s, n, f, r in vues if not f]

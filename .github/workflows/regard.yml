@@ -24,7 +24,7 @@ jobs:
         if: env.LIBRE < 50
         uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
       - name: Préparer la machine virtuelle
-        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf python3-numpy python3-pil && sudo chmod 666 /dev/kvm && df -h /
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf python3-numpy python3-pil acpica-tools && sudo chmod 666 /dev/kvm && df -h /
       - name: Écrire l'image sur un disque
         run: sudo bash iso/tests/regard/disque.sh "$IMAGE" /tmp/disque/tippos.raw && sudo chown "$USER" /tmp/disque/tippos.raw && df -h / && ls -lsh /tmp/disque
       - name: Photographier
