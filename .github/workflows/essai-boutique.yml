@@ -5,13 +5,15 @@ concurrency: { group: "essai-boutique", cancel-in-progress: true }
 jobs:
   essai:
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Essai dans l'image
         run: |
           mkdir -p captures
-          sudo docker run --rm --privileged --shm-size 2g -v "$PWD:/depot" -v "$PWD/captures:/captures" ghcr.io/tippo-x/tippos-amd:essai bash /depot/essai-boutique/essai.sh || true
+          sudo modprobe vgem || { sudo apt-get update -q; sudo apt-get install -yq "linux-modules-extra-$(uname -r)"; sudo modprobe vgem; } || true
+          G=; [ -d /dev/dri ] && G="--device /dev/dri"
+          sudo docker run --rm --privileged $G -e AVANT=oui --shm-size 2g -v "$PWD:/depot" -v "$PWD/captures:/captures" ghcr.io/tippo-x/tippos-amd:essai bash /depot/essai-boutique/essai.sh || true
           sudo chown -R "$USER" captures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

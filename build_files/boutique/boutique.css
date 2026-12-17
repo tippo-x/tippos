@@ -1,0 +1,112 @@
+/* ===== TippOS ===== mêmes règles que les applis TippOS : cartes de 16, texte 13,5 à 15,5 px, accent dégradé, aucune ligne dure */
+:root {
+  --window-radius: 20px;
+  --accent-color: #9db4ff; --accent-bg-color: #5d7dff; --accent-fg-color: #fff;
+  --window-bg-color: #14142b; --window-fg-color: #fff; --view-bg-color: #14142b; --view-fg-color: #fff;
+  --headerbar-bg-color: transparent; --headerbar-backdrop-color: transparent; --headerbar-shade-color: transparent; --headerbar-darker-shade-color: transparent;
+  --sidebar-bg-color: transparent; --sidebar-backdrop-color: transparent;
+  --card-bg-color: rgba(255,255,255,.055); --card-fg-color: #fff; --card-shade-color: rgba(255,255,255,.08);
+  --dialog-bg-color: #1c1c36; --dialog-fg-color: #fff; --popover-bg-color: #24243f; --popover-fg-color: #fff;
+  --tp-lisere: rgba(255,255,255,.12); --tp-survol: rgba(255,255,255,.09); --tp-choisi: rgba(255,255,255,.13); --tp-rail: rgba(255,255,255,.07); --tp-pouce: rgba(255,255,255,.16);
+  --tp-lateral: rgba(255,255,255,.045); --tp-second: rgba(255,255,255,.62);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --accent-color: #3658d6; --accent-bg-color: #4f6dff;
+    --window-bg-color: #f4f5fd; --window-fg-color: #1c1c30; --view-bg-color: #f4f5fd; --view-fg-color: #1c1c30;
+    --card-bg-color: rgba(255,255,255,.78); --card-fg-color: #1c1c30; --card-shade-color: rgba(28,28,48,.07);
+    --dialog-bg-color: #f8f8ff; --dialog-fg-color: #1c1c30; --popover-bg-color: #fbfbff; --popover-fg-color: #1c1c30;
+    --tp-lisere: rgba(28,28,48,.09); --tp-survol: #fff; --tp-choisi: rgba(79,109,255,.13); --tp-rail: rgba(28,28,48,.06); --tp-pouce: #fff;
+    --tp-lateral: rgba(79,109,255,.045); --tp-second: rgba(28,28,48,.64);
+  }
+}
+/* VERRE */
+@media (prefers-color-scheme: dark) { window.background.csd:not(.dialog) { background-color: rgba(18,18,36,.84); } }
+@media (prefers-color-scheme: light) { window.background.csd:not(.dialog) { background-color: rgba(246,247,255,.80); } }
+navigation-view, navigation-view-page, navigation-view > * { background: none; }
+/* FIN DU VERRE */
+
+window { font-size: 14.5px; font-weight: 500; }
+.title-1 { font-size: 20px; font-weight: 700; letter-spacing: -.018em; }
+.title-2 { font-size: 18px; font-weight: 700; letter-spacing: -.015em; }
+.heading, app-tile-title { font-size: 15.5px; font-weight: 620; letter-spacing: -.005em; }
+app-tile-description { font-size: 13.5px; font-weight: 500; opacity: 1; color: var(--tp-second); line-height: 1.3; }
+.caption { font-size: 13.5px; }
+
+/* Barre du haut : titre au centre, boutons ronds */
+headerbar { min-height: 44px; padding: 0 12px; box-shadow: none; }
+headerbar .title { font-size: 14px; font-weight: 650; }
+headerbar windowcontrols { border-spacing: 6px; }
+headerbar windowcontrols > button { min-width: 28px; min-height: 28px; padding: 0; margin: 0; }
+headerbar windowcontrols > button > image { min-width: 28px; min-height: 28px; padding: 0; border-radius: 14px; background-color: var(--card-bg-color); -gtk-icon-size: 14px; }
+headerbar windowcontrols > button:hover > image { background-color: var(--tp-pouce); }
+headerbar windowcontrols > button.close:hover > image { background-color: #e5484d; color: #fff; }
+
+/* Barre latérale */
+.tippos-lateral { background-color: var(--tp-lateral); box-shadow: inset -1px 0 var(--card-shade-color); }
+.tippos-lateral * { background-color: transparent; }
+.tippos-lateral listview, .tippos-lateral list { padding: 12px; background: none; }
+.tippos-lateral row { min-height: 34px; padding: 0 11px; margin: 0; border-radius: 10px; font-size: 14.5px; font-weight: 500; }
+.tippos-lateral row image { -gtk-icon-size: 16px; opacity: .85; }
+.tippos-lateral row:hover { background-color: var(--tp-rail); }
+.tippos-lateral row:selected, .tippos-lateral row:selected:hover { background-color: var(--tp-choisi); color: inherit; }
+
+/* Cartes */
+.card { border-radius: 16px; background-color: var(--card-bg-color); box-shadow: inset 0 0 0 1px var(--tp-lisere); transition: background-color 120ms ease-out; }
+.card:hover { background-color: var(--tp-survol); }
+.card:active { background-color: var(--tp-rail); }
+.app-tile { min-height: 88px; padding: 0; }
+.flathub-page-section { border-radius: 16px; }
+flowbox > flowboxchild { border-radius: 16px; padding: 0; }
+.installed-pill { font-size: 12.5px; font-weight: 600; }
+
+/* Titre de section et « Tout voir » */
+.tippos-titre { min-height: 38px; margin-top: 6px; }
+.tippos-voir { min-height: 32px; padding: 0 12px; margin-right: -12px; border-radius: 16px; font-size: 14px; font-weight: 600; color: var(--accent-color); background: none; }
+.tippos-voir:hover { background-color: var(--tp-rail); }
+toggle-group { margin-top: 6px; }
+toggle-group, toggle-group.huge { min-height: 32px; padding: 3px; border-radius: 19px; background-color: var(--tp-rail); box-shadow: none; }
+toggle-group > toggle, toggle-group.huge > toggle { min-height: 32px; padding: 0 17px; border-radius: 16px; font-size: 14px; font-weight: 600; opacity: .72; }
+toggle-group > toggle:checked { background-color: var(--tp-pouce); opacity: 1; box-shadow: 0 2px 6px rgba(0,0,20,.18); }
+toggle-group > separator { opacity: 0; min-width: 0; margin: 0; }
+
+/* Grande image de l'accueil */
+.featured-carousel { border-radius: 20px; background: linear-gradient(120deg, #2b3a86, #5a3fa8 55%, #8d4f9e); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); color: #fff; }
+.featured-carousel .title-1 { font-size: 27px; letter-spacing: -.022em; }
+.featured-carousel .caption { font-size: 15px; opacity: .8; }
+.featured-tile { background: none; box-shadow: none; color: #fff; border-radius: 20px; }
+@media (prefers-color-scheme: light) { .featured-carousel { background: linear-gradient(120deg, #7d97ff, #9a7cf3 55%, #d08bd8); } }
+
+/* Grands blocs de Flathub et de jeux : une carte calme au lieu d'un dégradé criard */
+.sp-section, .otg, .wlg, .after-hero, .after-top-apps, .after-first-category-block { border-radius: 20px; background: linear-gradient(135deg, rgba(106,141,255,.20), rgba(176,140,255,.14)); box-shadow: inset 0 0 0 1px var(--tp-lisere); }
+.sp-section-title { font-size: 24px; letter-spacing: -.02em; }
+.sp-section-image { -gtk-icon-size: 96px; margin: -10px 0; opacity: .9; }
+.sp-section .card { box-shadow: inset 0 0 0 1px var(--tp-lisere); }
+.sp-section .card:not(:hover):not(:active) { background-color: var(--card-bg-color); }
+
+/* Catégories : une carte, une pastille de couleur avec son dessin, un nom */
+.category-tile.category-tile { padding: 0; color: var(--card-fg-color); background: none; background-color: var(--card-bg-color); text-shadow: none; font-size: 15.5px; font-weight: 620; letter-spacing: -.005em; }
+.category-tile.category-tile:hover { background: none; background-color: var(--tp-survol); }
+.category-tile.category-tile image { min-width: 22px; min-height: 22px; padding: 9px; border-radius: 11px; color: #fff; -gtk-icon-shadow: none; box-shadow: inset 0 1px rgba(255,255,255,.35), 0 3px 10px rgba(0,0,20,.22); background: linear-gradient(#8fa6c8, #62789c); }
+.category-tile.category-audiovideo image { background: linear-gradient(#ff8fbf, #e0468f); }
+.category-tile.category-development image { background: linear-gradient(#8a93ad, #4c5470); }
+.category-tile.category-education image { background: linear-gradient(#63d8a4, #27a673); }
+.category-tile.category-game image { background: linear-gradient(#b08cff, #7a4df0); }
+.category-tile.category-graphics image { background: linear-gradient(#ffb27a, #ef6f4a); }
+.category-tile.category-network image { background: linear-gradient(#6a8dff, #4f6dff); }
+.category-tile.category-office image { background: linear-gradient(#ffcf6b, #f09a2a); }
+.category-tile.category-science image { background: linear-gradient(#5fd0dc, #2497b4); }
+.category-tile.category-system image { background: linear-gradient(#9aa3bd, #626b88); }
+.category-tile.category-adwaita image, .category-tile.category-kde image { background: linear-gradient(#7fb0ff, #4a78ea); }
+
+/* Recherche, boutons, barres de défilement */
+.search-box { min-height: 36px; border-radius: 12px; background-color: var(--tp-rail); box-shadow: inset 0 0 0 1px var(--tp-lisere); }
+button.pill { min-height: 34px; padding: 0 18px; border-radius: 17px; font-size: 14px; font-weight: 600; }
+button.suggested-action { background: linear-gradient(#6a8dff, #4f6dff); color: #fff; box-shadow: inset 0 1px rgba(255,255,255,.22); }
+button.suggested-action:hover { background: linear-gradient(#7b9aff, #5f7aff); }
+popover > contents { border-radius: 16px; box-shadow: inset 0 0 0 1px var(--tp-lisere), 0 12px 32px rgba(0,0,20,.30); }
+popover.menu modelbutton { min-height: 32px; border-radius: 10px; }
+scrollbar, scrollbar > range > trough { background: none; box-shadow: none; border: none; }
+scrollbar > range > trough > slider { min-width: 6px; border-radius: 6px; background-color: color-mix(in srgb, currentColor 26%, transparent); }
+scrollbar.overlay-indicator:not(.hovering) > range > trough > slider { min-width: 4px; box-shadow: none; border-color: transparent; }
+undershoot, undershoot.top, undershoot.bottom { background: none; box-shadow: none; }

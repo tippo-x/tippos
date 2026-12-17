@@ -1,10 +1,29 @@
 [Desktop Entry]
 DefaultProfile=TippOS.profile
 
-[MainWindow]
-MenuBar=Disabled
-ToolBarsMovable=Disabled
-
 [FileLocation]
 scrollbackUseCacheLocation=true
 scrollbackUseSystemLocation=false
+
+[KonsoleWindow]
+AllowMenuAccelerators=false
+RememberWindowSize=false
+
+[MainWindow]
+MenuBar=Disabled
+StatusBar=Disabled
+ToolBarsMovable=Disabled
+
+[MainWindow][Toolbar mainToolBar]
+Hidden=true
+
+[MainWindow][Toolbar sessionToolbar]
+Hidden=true
+
+[TabBar]
+NewTabButton=false
+SearchTabsButton=HideSearchTabsButton
+TabBarPosition=Top
+TabBarUseUserStyleSheet=true
+TabBarUserStyleSheetFile=file:///usr/share/konsole/tippos-onglets.css
+TabBarVisibility=ShowTabBarWhenNeeded
