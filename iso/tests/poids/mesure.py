@@ -105,6 +105,43 @@ def verre():
     print("session :", dans_session("systemctl --user --failed --no-legend"), dans_session("systemctl --user is-active plasma-kaccess kde-baloo tippos-kdeconnect.timer"), flush=True)
     print("téléphone :", dans_session("bash -c 'pgrep -a kdeconnectd; kdeconnect-cli -l; pgrep -a kdeconnectd; ls ~/.config/kdeconnect'"), flush=True)
     print("énergie :", dans_session("busctl --system get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile"), "podman :", dans_session("podman info --format {{.Host.OCIRuntime.Name}}", 40), flush=True)
+PAGE = "data:text/html,<title>essai-chrome</title><style>@keyframes t{to{transform:translateX(900px)}}div{width:300px;height:300px;background:tomato;animation:t%202s%20linear%20infinite%20alternate}</style><div></div>"
+def kwin_pid(): return vm.sh(f"pgrep -u {COMPTE} -x kwin_wayland | tail -1", 8) or ""
+def fenetre(titre): return (dans_session(f"busctl --user call org.kde.KWin /WindowsRunner org.kde.krunner1 Match s {titre}", 8) or "").startswith("a(sssida{sv}) ") and " 0" != (dans_session(f"busctl --user call org.kde.KWin /WindowsRunner org.kde.krunner1 Match s {titre}", 8) or "")[13:15]
+def raccourci(n): dans_session(f"busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component invokeShortcut s '{n}'")
+def plantes(): return vm.sh("coredumpctl --no-pager --no-legend list 2>/dev/null | awk '{print $(NF-1)}' | sort | uniq -c", 20) or "aucun"
+def chrome():
+    """Chrome s'ouvre, la session et KWin restent en vie ; et ce que KWin dépense pendant qu'une page bouge dans sa fenêtre."""
+    avant = kwin_pid(); dans_session(f"systemd-run --user --collect --quiet --unit=poids-chrome flatpak run com.google.Chrome --no-first-run --no-default-browser-check --password-store=basic --ozone-platform=wayland --window-size=1200,800 '{PAGE}'")
+    attendre(lambda: fenetre("essai-chrome"), 90, "Chrome ne s'ouvre pas", 1); time.sleep(20); tics = lambda: int(vm.sh(f"awk '{{print $14+$15}}' /proc/{avant}/stat") or 0); a = tics(); time.sleep(30); b = tics(); vm.capture("chrome")
+    if not avant or kwin_pid() != avant or not ouverte(): raise Echec("KWin ou la session s'est arrêté avec Chrome")
+    R["chrome"] = round((b - a) / 30, 1); print(f"── Chrome ouvert ; KWin {R['chrome']} % d'un cœur ; programmes plantés : {plantes()}", flush=True); garder("chrome", R["chrome"])
+def vivant():
+    """L'écran répond-il ? Le menu s'ouvre et se ferme."""
+    import numpy as np
+    def image(): l, h, b = vm.pixels(); return np.frombuffer(b, np.uint8).reshape(h, l, 3)[::4, ::4].astype(np.int16)
+    a = image(); vm.touche("meta_l"); time.sleep(1.5); b = image(); vm.touche("esc"); time.sleep(1); return float((np.abs(a - b).max(2) > 12).mean()) > .02
+def pr():
+    releve_mode(); chrome(); print("services :", vm.sh("systemctl --failed --no-legend --plain | cut -d' ' -f1 | tr '\\n' ' '; for u in cardwired tuned ds-inhibit systemd-nsresourced firewalld auditd NetworkManager bluetooth greenboot-healthcheck bazzite-hardware-setup; do echo -n \"$u=$(systemctl is-active $u) \"; done; journalctl -b --no-pager | grep -ci 'ordering cycle'"), flush=True)
+    print("manette :", vm.sh("modprobe hid_playstation; sleep 3; systemctl is-active ds-inhibit"), "; podman :", dans_session("podman run --rm --network=none quay.io/libpod/alpine:latest echo conteneur-ok", 90), flush=True)
+    print("téléphone :", dans_session("bash -c 'pgrep -c kdeconnectd; timeout 10 kdeconnect-cli -l >/dev/null 2>&1; pgrep -c kdeconnectd; mkdir -p ~/.config/kdeconnect; touch ~/.config/kdeconnect/trusted_devices'"), flush=True)
+    redemarrer(); connexion(9); bureau_pret(); time.sleep(35); print("téléphone associé :", dans_session("pgrep -c kdeconnectd"), flush=True)
+def endurance():
+    """Le verre fige-t-il KWin ? Connexions au clavier, captures des applis, puis soixante tours d'ouvertures, d'agrandissements, de réductions et de fermetures."""
+    vm.sh(f"rm -f {AUTO}"); redemarrer(); connexion(1); bureau_pret(); time.sleep(30); pid = kwin_pid()
+    for n, c in {"fichiers": "dolphin /usr", "reglages": "systemsettings", "terminal": "konsole", "versions": "tippos-versions --demo a-jour", "bloc-notes": "kwrite", "boutique": "bazaar window"}.items():
+        dans_session(f"systemd-run --user --collect --quiet --unit=vue-{n} {c}"); time.sleep(22 if n == "boutique" else 11); vm.capture(n); dans_session(f"systemctl --user stop vue-{n}"); time.sleep(2)
+    chrome(); R["tours"] = 0
+    for i in range(60):
+        n = ("dolphin /usr", "kwrite", "konsole")[i % 3]; dans_session(f"systemd-run --user --collect --quiet --unit=tour-{i} {n}"); time.sleep(2.5)
+        for r in ("Window Maximize", "Window Maximize", "Window Minimize", "Walk Through Windows", "Window Maximize", "Window Minimize", "Walk Through Windows"): raccourci(r); time.sleep(.25)
+        dans_session(f"systemctl --user stop tour-{i}")
+        if i % 12 == 11: vm.sh("loginctl lock-sessions"); time.sleep(4); vm.souris(500 + i, 500); time.sleep(1); vm.sh("loginctl unlock-sessions"); time.sleep(3)
+        if i % 6 == 5 and not vivant(): vm.capture(f"fige-{i}"); raise Echec(f"l'écran ne répond plus au tour {i + 1}")
+        if kwin_pid() != pid or not ouverte(): raise Echec(f"KWin s'est arrêté au tour {i + 1} ; {plantes()}")
+        R["tours"] = i + 1
+    vm.capture("apres-les-tours"); print(f"── endurance : {R['tours']} tours, même KWin, écran vivant ; programmes plantés : {plantes()}", flush=True)
+    for n in (2, 3): redemarrer(); connexion(n); bureau_pret(); print(f"── connexion {n} réussie", flush=True)
 def attente():
     """L'écran d'attente part-il trop tôt ou trop tard ? Filme la fin : quand s'en va-t-il, et quelque chose bouge-t-il encore après ?"""
     import numpy as np
@@ -119,7 +156,7 @@ def attente():
             # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
             vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
-modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre}
+modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
 
 def bilan():
     L = []; med = statistics.median
