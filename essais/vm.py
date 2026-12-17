@@ -45,7 +45,7 @@ class VM:
              "-device", "virtio-serial-pci", "-chardev", f"socket,id=agent,path={s.d}/agent.sock,server=on,wait=off", "-device", "virtserialport,chardev=agent,name=essais",
              "-qmp", f"unix:{s.d}/qmp.sock,server=on,wait=off"]
         for i, (f, modele) in enumerate(disques):
-            c += ["-drive", f"file={f},format=raw,if=none,id=d{i},cache=unsafe,discard=unmap", "-device", f"scsi-hd,drive=d{i},bus=scsi.0,vendor=Essai,product={modele},serial=ESSAI{i},rotation_rate=1"]
+            c += ["-drive", f"file={f},format={'qcow2' if f.endswith('.qcow2') else 'raw'},if=none,id=d{i},cache=unsafe,discard=unmap", "-device", f"scsi-hd,drive=d{i},bus=scsi.0,vendor=Essai,product={modele},serial=ESSAI{i},rotation_rate=1"]
         if iso: c += ["-drive", f"file={iso},format=raw,media=cdrom,readonly=on,if=none,id=cd", "-device", "scsi-cd,drive=cd,bus=scsi.0,bootindex=0"]
         for nom, texte in REGLAGES.items(): c += ["-smbios", f"type=11,value=io.systemd.credential.binary:{nom}={base64.b64encode(texte.encode()).decode()}"]
         s.p = subprocess.Popen(c, stdin=subprocess.DEVNULL); s.tampon = b""; s.redemarrages = 0

@@ -4,6 +4,7 @@
 Échoue si une étape échoue. Sans installation, écran de connexion ou bureau, l'essai s'arrête ; les autres contrôles se font tous."""
 import argparse, json, os, random, re, subprocess, sys, time, traceback
 from vm import VM, Echec, attendre
+from demarrage import mesurer, releve
 
 # Écrans de l'installateur en 1920x1080. Le bouton principal, en bas à droite, n'est bleu que si la page est complète.
 FRANCAIS = 698, 587; PREMIER_DISQUE = 800, 390; NOM = 960, 380; MDP = 668, 521; MDP2 = 1250, 521; PRINCIPAL = 1463, 805
@@ -17,7 +18,7 @@ DOCK = 1012, 1070; ICONE = 954, 1041; CARTE_PIN = 960, 400; ZONE_PIN = 820, 330,
 PIEGES = {"jp": ["bracket_left"], "fr": ["q", "w"]}
 
 p = argparse.ArgumentParser(); p.add_argument("--iso", required=True); p.add_argument("--sortie", required=True); p.add_argument("--travail", default="/tmp/essais")
-p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--coupure", action="store_true", help="coupe Internet 4 min pendant le téléchargement"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai"); o = p.parse_args()
+p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--coupure", action="store_true", help="coupe Internet 4 min pendant le téléchargement"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai"); p.add_argument("--mesures", type=int, default=0, help="au lieu des contrôles du bureau, chronomètre n démarrages de chaque variante (demarrage.py)"); o = p.parse_args()
 
 alea = random.SystemRandom(); secret = [alea.choice("bcdefghijklnoprstuvxy") for _ in range(12)]
 for t in PIEGES[o.clavier]: secret.insert(alea.randrange(len(secret)), t)
@@ -180,12 +181,16 @@ def utiliser():
         if vm.nuances() < 100: raise Echec("le bureau est ouvert mais l'écran est vide")
         for l in ("esc", "meta_l"): vm.touche(l); time.sleep(5)
         vm.capture("menu"); vm.touche("esc"); time.sleep(2)
+    if o.mesures:
+        with etape("Mesure du démarrage"): vm.arreter(); mesurer(vm, disque, COMPTE, o.mesures, o.sortie)
+        return
     nouveautes()
     with etape("Image installée", vital=False):
         r = vm.sh("bootc status --json 2>/dev/null") or "{}"; image = json.loads(r)["status"]["booted"]["image"]; print(f"   {image['image']['image']} {image['imageDigest']}", flush=True)
         if not image["image"]["image"].endswith(f":{o.image}"): raise Echec(f"c'est {image['image']['image']} qui est installée, pas la version « {o.image} »")
     with etape("État du système"):
         note("Système", "bootc status; uname -r; uptime; systemd-analyze; systemd-analyze blame | head -n 15; journalctl --list-boots --no-pager; timedatectl; free -m; df -h / /var /boot; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL,MOUNTPOINTS")
+        note("Démarrage", releve(COMPTE), 90)
         demarrage = note("Menu de démarrage du PC", "efibootmgr")
         if (m := re.search(r"BootCurrent: (\w+)", demarrage)) and (e := re.search(rf"Boot{m[1]}\*? (.+?)\t", demarrage)) and "TippOS" not in e[1]: constats.append(f"le PC annonce « {e[1]} » au lieu de TippOS dans son menu de démarrage")
         pannes = note("Services en panne", "systemctl --failed --no-legend --plain"); plantages = note("Programmes plantés", "coredumpctl --no-pager --no-legend list")
