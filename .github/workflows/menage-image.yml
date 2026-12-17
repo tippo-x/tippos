@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: |
-          df -h /; grep -q build_files/mesures.py Containerfile || sed -i 's#^COPY build_files/composants.sh #COPY build_files/composants.sh build_files/mesures.py #' Containerfile
+          df -h /
           echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           sudo podman build --build-arg BASE=ghcr.io/ublue-os/bazzite:stable --build-arg NOM=tippos-amd -t ghcr.io/tippo-x/tippos-amd:menage . 2>&1 | tee /tmp/j.txt | grep -E "^(STEP|==|!!|::)|rror" ; test "${PIPESTATUS[0]}" = 0
           sudo podman push ghcr.io/tippo-x/tippos-amd:menage

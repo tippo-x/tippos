@@ -6,7 +6,8 @@
   - panneau latéral, sélection, barres de défilement (cachées au repos), verre uni sous toutes les fenêtres Qt
 Tout ou rien : si un repère manque dans les sources, aucun fichier n'est changé."""
 import re, subprocess, sys, urllib.request
-import mesures as M
+try: import mesures as M
+except Exception as e: print(f"::warning title=TippOS::mesures.py illisible ({e}) : les fenêtres gardent les coins de KDE"); sys.exit(1)
 R = sys.argv[1]
 F = {}                                              # fichiers changés, écrits seulement à la fin
 
