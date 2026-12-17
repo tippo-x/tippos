@@ -31,12 +31,24 @@ DONNEES = lambda: xdg("XDG_DATA_HOME", (".local", "share"))
 TEMOIN = lambda: os.path.join(CONFIG(), "tippos-jeux", "mesures")
 
 # ---------- analyse (testée à la main par iso/tests/test_jeux.py) ----------
+def _touches(bloc):
+    """Numéros des touches déclarées (ligne « B: KEY= » : mots hexadécimaux de 64 bits, le plus fort en premier) ; ensemble vide si la ligne manque."""
+    m = re.search(r"^B: KEY=(.*)$", bloc, re.M)
+    if not m: return set()
+    mots = m.group(1).split()
+    try: return {i * 64 + b for i, w in enumerate(reversed(mots)) for b in range(64) if int(w, 16) >> b & 1}
+    except ValueError: return set()
+
+def est_tablette(nom, touches):
+    """Une tablette graphique ou un stylet : crayon, gomme, stylet (BTN_TOOL_PEN 0x140 à 0x145, BTN_STYLUS 0x14b-0x14c), ou son nom le dit."""
+    return bool(touches & {0x140, 0x141, 0x142, 0x143, 0x144, 0x145, 0x14b, 0x14c}) or bool(re.search(r"\b(tablet|tablette|wacom|stylus|stylet|digitizer|huion|pen)\b", nom, re.I))
+
 def analyser_manettes(proc):
-    """Contenu de /proc/bus/input/devices -> noms des manettes (les périphériques qui ont un « jsN »), sans doublon d'ordre."""
+    """Contenu de /proc/bus/input/devices -> noms des manettes (les périphériques qui ont un « jsN », sauf les tablettes et stylets), sans doublon d'ordre."""
     noms = []
     for bloc in proc.split("\n\n"):
         nom = re.search(r'^N: Name="(.*)"$', bloc, re.M); h = re.search(r"^H: Handlers=(.*)$", bloc, re.M)
-        if nom and h and re.search(r"\bjs\d+\b", h.group(1)): noms.append(nom.group(1))
+        if nom and h and re.search(r"\bjs\d+\b", h.group(1)) and not est_tablette(nom.group(1), _touches(bloc)): noms.append(nom.group(1))
     return noms
 
 def analyser_upower(texte):

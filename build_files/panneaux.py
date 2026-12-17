@@ -525,6 +525,21 @@ def zone(S):
     exiger(f"{Q}/ExpandedRepresentation.qml", "hiddenLayout plasmoidContainer backAction setActiveApplet internalAction contextualActions HighPriority NormalPriority alwaysShowAsMenu configuration.pin footerHeight")
     exiger(f"{Q}/main.qml", "popupWindow hiddenLayout plasmoidContainer preloadedStorage systemTrayState")
     ecrire(f"{Q}/ExpandedRepresentation.qml", ZONE_CADRE)
+    # Ordre des icônes : Plasma trie par catégorie puis par NOM AFFICHÉ (sortedsystemtraymodel.cpp, tant que « manualIconOrder » est faux) ;
+    # le nom de la batterie change avec son état, donc sa place changeait d'un démarrage à l'autre. Rang fixe : batterie, réseau, son, en dernier.
+    # Une personne qui range ses icônes à la main (manualIconOrder) garde son ordre : seule la branche automatique est touchée.
+    changer(f"{D}/sortedsystemtraymodel.cpp",
+        ("            return leftIsNotifications ? -1 : 1;\n        }\n",
+         """            return leftIsNotifications ? -1 : 1;
+        }
+        // TippOS : à droite, toujours dans cet ordre
+        static const QStringList fin = {QStringLiteral("org.kde.plasma.battery"), QStringLiteral("org.kde.plasma.networkmanagement"), QStringLiteral("org.kde.plasma.volume")};
+        const int leftRank = fin.indexOf(left.data(static_cast<int>(BaseModel::BaseRole::ItemId)).toString());
+        const int rightRank = fin.indexOf(right.data(static_cast<int>(BaseModel::BaseRole::ItemId)).toString());
+        if (leftRank != rightRank) {
+            return leftRank == -1 ? -1 : rightRank == -1 ? 1 : leftRank - rightRank;
+        }
+"""))
     exiger(f"{Q}/HiddenItemsView.qml", "ItemLoader hiddenModel itemCount layout")
     ecrire(f"{Q}/HiddenItemsView.qml", ZONE_GRILLE)
     changer(f"{Q}/main.qml",
@@ -563,9 +578,31 @@ def zone(S):
             }
 """),
         ("abstractItem.inVisibleLayout ? root.itemSize : Kirigami.Units.iconSizes.medium\n", "abstractItem.inVisibleLayout ? root.itemSize : 22\n            Layout.topMargin: abstractItem.inHiddenLayout ? 13 : 0\n            Layout.bottomMargin: abstractItem.inHiddenLayout ? 20 : 0\n"),
-        ("        PlasmaComponents3.Label {\n            id: label\n", "        TipTexte {\n            id: label\n            px: 12.5; font.weight: 600; lineHeight: .95\n            horizontalAlignment: Text.AlignHCenter\n            Layout.fillHeight: true\n            Layout.leftMargin: 4; Layout.rightMargin: 4\n"),
+        ("property alias text: label.text\n", "property string text\n"),
+        ("        PlasmaComponents3.Label {\n            id: label\n", NOMS_COURTS + "        TipTexte {\n            id: label\n            text: abstractItem.inHiddenLayout ? abstractItem.nomCourt(abstractItem.text, abstractItem.itemId, abstractItem.width - 12) : abstractItem.text\n            px: 12.5; font.weight: 600; lineHeight: .95\n            horizontalAlignment: Text.AlignHCenter\n            Layout.fillHeight: true\n            Layout.leftMargin: 4; Layout.rightMargin: 4\n"),
         ("            verticalAlignment: Text.AlignVCenter\n", "            verticalAlignment: Text.AlignTop\n"),
-        ("            textFormat: Text.PlainText\n            wrapMode: Text.Wrap\n", "            wrapMode: Text.Wrap\n"))
+        ("            textFormat: Text.PlainText\n            wrapMode: Text.Wrap\n", "            wrapMode: Text.NoWrap\n            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 10\n"))
+
+# Noms de la grille « Icônes masquées » : un nom court TippOS pour les outils du système ; les autres passent à la ligne entre les mots (jamais au milieu), deux lignes au plus.
+NOMS_COURTS = '''        TextMetrics { id: mesure; font: label.font }
+        function nomCourt(nom, id, largeur) {
+            const l = Qt.locale().name.slice(0, 2), i = l === "fr" ? 0 : l === "ja" ? 1 : 2, cle = id + " " + nom;
+            const connus = [
+                [/kscreen/i, ["Écran", "画面", "Display"]],
+                [/devicenotifier/i, ["Disques", "ディスク", "Disks"]],
+                [/kde ?connect/i, ["Téléphone", "スマホ", "Phone"]]];
+            for (const c of connus) if (c[0].test(cle)) return c[1][i];
+            let lignes = [""], mots = nom.replace(/\\s+/g, " ").trim().split(" "), coupe = false;
+            for (let k = 0; k < mots.length; k++) {
+                const dernier = lignes[lignes.length - 1], essai = dernier === "" ? mots[k] : dernier + " " + mots[k];
+                mesure.text = essai;
+                if (dernier === "" || mesure.advanceWidth <= largeur) lignes[lignes.length - 1] = essai;
+                else if (lignes.length < 2) lignes.push(mots[k]);
+                else { coupe = true; break; }
+            }
+            return lignes.join("\\n") + (coupe ? "…" : "");
+        }
+'''
 
 ZONE_GRILLE = '''pragma ComponentBehavior: Bound
 
@@ -867,6 +904,10 @@ def reseau(S):
         ("PlasmaExtras.ExpandableListItem {\n    id: connectionItem\n", "TipLigne {\n    id: connectionItem\n    actif: model.ConnectionState === PlasmaNM.Enums.Activated\n"),
         ("PlasmaComponents3.TabBar {", "TipOnglets {"), ("PlasmaComponents3.TabButton {", "TipOnglet {", 2), ("implicitHeight: contentHeight\n", "implicitHeight: 36\n"),
         ("sourceComponent: PlasmaExtras.Highlight {", "sourceComponent: TipSurbrillance {", 2),
+        # Affichage seulement : le nom enregistré (ItemUniqueName) ne change pas ; un nom choisi par la personne reste tel quel
+        ("    title: model.ItemUniqueName\n", "    title: model.Type === PlasmaNM.Enums.Wired && /^(Wired connection|Connexion filaire|有線接続) \\d+$/.test(model.ItemUniqueName) ? \"Ethernet\" : model.ItemUniqueName\n"),
+        ("        } else if (model.ConnectionState === PlasmaNM.Enums.Activated && showSpeed) {\n",
+         "        } else if (model.ConnectionState === PlasmaNM.Enums.Activated && showSpeed && rxSpeed < 1024 && txSpeed < 1024) {\n            const l = Qt.locale().name.slice(0, 2);          // rien ne passe : « 0 o/s » n'apprend rien\n            return l === \"fr\" ? \"Connecté\" : l === \"ja\" ? \"接続済み\" : \"Connected\"\n        } else if (model.ConnectionState === PlasmaNM.Enums.Activated && showSpeed) {\n"),
         ("Layout.leftMargin: Kirigami.Units.gridUnit\n", "Layout.leftMargin: 0\n"), ("Layout.rightMargin: Kirigami.Units.gridUnit\n", "Layout.rightMargin: 0\n"))
     changer(f"{D}/DetailsText.qml", ("font: Kirigami.Theme.smallFont", "font.pixelSize: 13", 2), ("rowSpacing: Kirigami.Units.smallSpacing / 4", "rowSpacing: 2"))
     changer(f"{D}/ConnectionListPage.qml",
@@ -1060,6 +1101,7 @@ def volume(S):
         (re.compile(r"PC3\.Label \{\n\s*id: longDescriptionLabel\n"), "TipTexte {\n                        id: longDescriptionLabel\n                        px: 13\n"),
         ("opacity: labelHoverHandler.hovered ? 1 : 0", "opacity: labelHoverHandler.hovered ? .6 : 0"),
         (re.compile(r"PC3\.Label \{\n\s*id: percentText\n"), "TipTexte {\n                    id: percentText\n                    px: 13; second: displayValue <= AudioIcon.HIGH_UPPER_BOUND; chiffres: true\n"),
+        ('text: i18nc("volume percentage", "%1%", displayValue)', 'text: displayValue + (Qt.locale().name.startsWith("fr") ? "\\u00a0%" : "%")      // français : espace insécable avant le signe'),
         (re.compile(r"\n\s*font\.features: Object\.assign\(\{\}, Kirigami\.Theme\.defaultFont\.features, \{ \"tnum\": 1 \}\)"), ""),
         (re.compile(r"PC3\.Button \{\n\s*visible: item\.type === \"source\""), "TipRond {\n                    cote: 28; taille: 17\n                    visible: item.type === \"source\"\n                    PC3.ToolTip { text: parent.text }"),
         ('icon.name: "audio-input-microphone-symbolic"', 'icon.name: "tippos-essai-micro"'))
@@ -1104,6 +1146,8 @@ def bluetooth(S):
     changer(f"{Q}/DeviceItem.qml",
         ("PlasmaExtras.ExpandableListItem {\n    id: root\n", "TipLigne {\n    id: root\n    actif: model.Connected\n"), ("font: Kirigami.Theme.smallFont", "font.pixelSize: 13"),
         ("sourceComponent: PlasmaExtras.Highlight {", "sourceComponent: TipSurbrillance {"))
+    changer(f"{Q}/DeviceItem.qml",          # « Joystick » (traduction de KDE) : on dit « Manette »
+        ('labels.push(i18n("Game controller"));', 'labels.push(Qt.locale().name.startsWith("fr") ? "Manette" : Qt.locale().name.startsWith("ja") ? "コントローラー" : i18n("Game controller"));'))
     changer(f"{Q}/Toolbar.qml",
         ("PlasmaExtras.PlasmoidHeading {\n", "TipEntete {\n    carte: true\n"), (re.compile(r"\n    (?:left|right)Padding: mirrored[^\n]*"), "", 2),
         ("PlasmaComponents3.Switch {", 'TipInterrupteur {\n            titre: "Bluetooth"\n            Layout.fillWidth: true'),
