@@ -13,7 +13,7 @@ T.Button {
     property bool legende: false
     property bool accent: false
     property Item fond
-    property color voile: verre.fond ? Qt.rgba(28 / 255, 28 / 255, 48 / 255, 0.46) : Qt.rgba(0.11, 0.11, 0.2, 0.36)
+    property color voile: fond ? Qt.rgba(28 / 255, 28 / 255, 48 / 255, 0.46) : Qt.rgba(0.11, 0.11, 0.2, 0.36)
     readonly property bool montre: visualFocus || hovered
 
     implicitWidth: legende ? 112 * Commun.u : taille * Commun.u
@@ -42,7 +42,7 @@ T.Button {
             height: width
             scale: b.down ? 0.95 : 1
             Behavior on scale { NumberAnimation { duration: Kirigami.Units.longDuration > 1 ? 120 : 0; easing.type: Easing.OutCubic } }
-            Verre { id: verre; anchors.fill: parent; fond: b.fond; voile: b.voile; accent: b.accent; lumiere: b.down ? 0.2 : b.hovered ? 0.12 : 0 }
+            Verre { anchors.fill: parent; fond: b.fond; voile: b.voile; accent: b.accent; lumiere: b.down ? 0.2 : b.hovered ? 0.12 : 0 }
             Icone { anchors.centerIn: parent; nom: b.lettres || b.iconeTheme ? "" : b.icone; taille: b.tailleIcone }
             Kirigami.Icon {
                 anchors.centerIn: parent
