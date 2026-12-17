@@ -8,6 +8,8 @@ publish = false
 
 # Versions exactes ; le reste est figé par Cargo.lock. Aucune bibliothèque C : ni Qt, ni Mesa, ni fontconfig.
 [dependencies]
+accesskit = { version = "=0.25.2", optional = true }
+accesskit_unix = { version = "=0.24.2", optional = true }
 libc = "=0.2.191"
 memmap2 = "=0.9.12"
 resvg = { version = "=0.51.0", default-features = false, features = ["svgz"] }
@@ -16,6 +18,9 @@ wayland-client = "=0.31.15"
 wayland-protocols = { version = "=0.32.13", features = ["client", "staging", "unstable"] }
 wayland-protocols-plasma = { version = "=0.3.12", features = ["client"] }
 wayland-protocols-wlr = { version = "=0.3.12", features = ["client"] }
+
+[features]
+acces = ["dep:accesskit", "dep:accesskit_unix"] # liaison avec le lecteur d'écran, pour en mesurer le prix
 
 [profile.release]
 lto = "fat"

@@ -83,6 +83,14 @@ impl Applis {
         self.connues.insert(id.into(), a.clone());
         a
     }
+    /// Appli d'une fenêtre. Une appli Flatpak qui porte un autre nom (Chrome) se reconnaît à son groupe de processus.
+    pub fn de_fenetre(&mut self, id: &str, pid: u32) -> Option<Appli> {
+        if let Some(a) = self.trouver(id) { return Some(a) }
+        let g = fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
+        let a = self.trouver(g.trim().rsplit('/').next()?.strip_prefix("app-flatpak-")?.rsplit_once('-')?.0)?;
+        self.connues.insert(id.into(), Some(a.clone()));
+        Some(a)
+    }
     fn chercher(id: &str) -> Option<Appli> {
         let d = donnees();
         if let Some(a) = d.iter().find_map(|p| charger(&p.join(format!("applications/{id}.desktop")), id)) { return Some(a) }

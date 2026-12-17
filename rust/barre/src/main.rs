@@ -42,13 +42,13 @@ fn tampon(g: &Globaux, qh: &Qh, l: u32, h: u32) -> Tampon {
 
 /// Une fenêtre collée au bord de l'écran.
 struct Panneau {
-    surface: wl_surface::WlSurface, couche: couche::ZwlrLayerSurfaceV1, vue: Option<wp_viewport::WpViewport>, flou: Option<flou::OrgKdeKwinBlur>,
-    ombre: Option<ombre::OrgKdeKwinShadow>, taille: (u32, u32), pret: bool, a_dessiner: bool, attend: bool, tampons: Vec<Tampon>, flou_pose: (u32, u32),
+    surface: wl_surface::WlSurface, couche: couche::ZwlrLayerSurfaceV1, vue: Option<wp_viewport::WpViewport>, flou: Option<flou::ExtBackgroundEffectSurfaceV1>,
+    ombre: Option<ombre::OrgKdeKwinShadow>, taille: (u32, u32), pret: bool, a_dessiner: bool, attend: bool, tampons: Vec<Tampon>, ombres: Vec<Tampon>, flou_pose: (u32, u32),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Place { Barre, Dock }
 
-struct Fenetre { wl: fenetre::OrgKdePlasmaWindow, appli: String, titre: String, etat: u32, connue: bool, rang: u32 }
+struct Fenetre { wl: fenetre::OrgKdePlasmaWindow, appli: String, titre: String, etat: u32, pid: u32, connue: bool, rang: u32 }
 /// Une icône du Dock, avec le ressort de sa loupe.
 struct Case { appli: Appli, cle: String, repos: Pixmap, grande: Pixmap, zoom: f32, vitesse: f32, fenetres: Vec<ObjectId> }
 
@@ -67,9 +67,9 @@ impl App {
     // ─── Contenu ───
     fn nommer(&mut self) {
         let l = applis::langue();
-        let active = self.fenetres.values().find(|f| f.connue && f.etat & ACTIVE != 0 && f.etat & HORS_BARRE == 0).map(|f| (f.appli.clone(), f.titre.clone()));
+        let active = self.fenetres.values().find(|f| f.connue && f.etat & ACTIVE != 0 && f.etat & HORS_BARRE == 0).map(|f| (f.appli.clone(), f.titre.clone(), f.pid));
         let t = match active {
-            Some((a, t)) => self.applis.trouver(&a).map(|a| a.nom).unwrap_or(t),
+            Some((a, t, pid)) => self.applis.de_fenetre(&a, pid).map(|a| a.nom).unwrap_or(t),
             None => (if l.starts_with("fr") { "Bureau" } else if l.starts_with("ja") { "デスクトップ" } else { "Desktop" }).into(),
         };
         if t != self.titre { self.titre = t; self.barre.a_dessiner = true }
@@ -78,10 +78,11 @@ impl App {
     fn ranger(&mut self) {
         let mut l: Vec<(Appli, Vec<ObjectId>)> = vec![(Appli::simple("", "", "tippos-start"), vec![])];
         l.extend(self.epingles.iter().map(|a| (a.clone(), vec![])));
-        let mut f: Vec<(u32, ObjectId, String, String)> = self.fenetres.iter().filter(|(_, f)| f.connue && f.etat & HORS_BARRE == 0).map(|(i, f)| (f.rang, i.clone(), f.appli.clone(), f.titre.clone())).collect();
+        let mut f: Vec<(u32, ObjectId, String, String, u32)> = self.fenetres.iter().filter(|(_, f)| f.connue && f.etat & HORS_BARRE == 0).map(|(i, f)| (f.rang, i.clone(), f.appli.clone(), f.titre.clone(), f.pid)).collect();
         f.sort_by_key(|f| f.0);
-        for (_, i, id, titre) in f {
-            let a = self.applis.trouver(&id).unwrap_or_else(|| Appli::simple(if id.is_empty() { &titre } else { &id }, &titre, &id));
+        for (_, i, id, titre, pid) in f {
+            if self.journal { eprintln!("fenêtre : {id} « {titre} » ({pid})") }
+            let a = self.applis.de_fenetre(&id, pid).unwrap_or_else(|| Appli::simple(if id.is_empty() { &titre } else { &id }, &titre, &id));
             match l.iter_mut().find(|(b, _)| b.id == a.id) { Some((_, v)) => v.push(i), None => l.push((a, vec![i])) }
         }
         let mut anciennes = std::mem::take(&mut self.cases);
@@ -147,8 +148,8 @@ impl App {
         if let Some(v) = &p.vue { v.set_destination(p.taille.0 as i32, p.taille.1 as i32) }
         if p.flou_pose != p.taille {
             p.flou_pose = p.taille;
-            if let Some(f) = &p.flou { let r = region(&g, &qh, p.taille, if place == Place::Dock { 22 } else { 0 }); f.set_region(Some(&r)); f.commit(); r.destroy() }
-            if let Some(o) = &p.ombre { poser_ombre(o, &g, &qh, &couleurs, place) }
+            if let Some(f) = &p.flou { let r = region(&g, &qh, p.taille, if place == Place::Dock { 22 } else { 0 }); f.set_blur_region(Some(&r)); r.destroy() }
+            if p.ombres.is_empty() && let Some(o) = &p.ombre { p.ombres = poser_ombre(o, &g, &qh, &couleurs, place) } // KWin relit ces huit morceaux quand il veut : ils restent
         }
         p.surface.frame(&qh, place); // aucun autre dessin avant que KWin ait montré celui-ci
         p.attend = true;
@@ -165,18 +166,16 @@ impl App {
         let (c, v) = (self.couleurs, dessin::verre(&self.couleurs));
         let (l, h) = (p.width() as f32, p.height() as f32);
         dessin::rectangle(p, 0., 0., l, h, c.fond, v.fond);
-        let e = s.round().max(1.);
-        dessin::rectangle(p, 0., h - e, l, e, [255; 3], v.liseres[2]);
         if self.logo.as_ref().is_none_or(|(_, e)| *e != s) {
             let n = (24. * s).round() as u32;
             self.logo = dessin::icone(&self.theme, "tippos-start").map(|m| (dessin::tracer_icone(&m, n, n, n as f32 / 2., n as f32 / 2., 22. * s), s));
         }
         if let Some((i, _)) = &self.logo { p.draw_pixmap((14. * s).round() as i32, (5. * s).round() as i32, i.as_ref(), &PixmapPaint::default(), Transform::identity(), None) }
-        let base = (23. * s).round() as i32;
-        let t = self.texte.ligne_bornee(&self.titre, 14. * s, 650., 320. * s);
+        let base = (22. * s).round() as i32;
+        let t = self.texte.ligne_bornee(&self.titre, 14. * s, 600., 320. * s);
         self.texte.ecrire(p, &t, 52. * s, base, c.texte);
         let t = self.texte.mettre_en_ligne(&self.heure, 14. * s, 600., true);
-        self.texte.ecrire(p, &t, l - 14. * s - t.largeur, base, c.texte);
+        self.texte.ecrire(p, &t, l - 14.75 * s - t.largeur, base, c.texte);
     }
     fn dessiner_dock(&mut self, p: &mut PixmapMut, s: f32) {
         let c = self.couleurs;
@@ -248,17 +247,18 @@ fn region(g: &Globaux, qh: &Qh, (l, h): (u32, u32), r: i32) -> wl_region::WlRegi
     }
     z
 }
-fn poser_ombre(o: &ombre::OrgKdeKwinShadow, g: &Globaux, qh: &Qh, c: &Couleurs, place: Place) {
-    let b: Vec<_> = dessin::ombres(c).iter().map(|i| { let mut t = tampon(g, qh, i.width(), i.height()); t.memoire.copy_from_slice(i.data()); t.wl }).collect();
+fn poser_ombre(o: &ombre::OrgKdeKwinShadow, g: &Globaux, qh: &Qh, c: &Couleurs, place: Place) -> Vec<Tampon> {
+    let t: Vec<Tampon> = dessin::ombres(c).iter().map(|i| { let mut t = tampon(g, qh, i.width(), i.height()); t.memoire.copy_from_slice(i.data()); t }).collect();
+    let b: Vec<_> = t.iter().map(|t| &t.wl).collect();
     if place == Place::Dock {
         o.attach_left(&b[0]); o.attach_top_left(&b[1]); o.attach_top(&b[2]); o.attach_top_right(&b[3]); o.attach_right(&b[4]); o.attach_bottom_right(&b[5]); o.attach_bottom(&b[6]); o.attach_bottom_left(&b[7]);
         o.set_top_offset(MARGES[0] as f64); o.set_right_offset(MARGES[1] as f64); o.set_bottom_offset(MARGES[2] as f64); o.set_left_offset(MARGES[3] as f64);
     } else { o.attach_bottom(&b[6]); o.set_bottom_offset(MARGES[2] as f64) }
     o.commit();
-    for b in b { b.destroy() } // KWin garde ce qu'il lui faut
+    t
 }
 
-struct Outils { couches: couches::ZwlrLayerShellV1, vues: Option<wp_viewporter::WpViewporter>, echelles: Option<echelles::WpFractionalScaleManagerV1>, flous: Option<flous::OrgKdeKwinBlurManager>, ombres: Option<ombres::OrgKdeKwinShadowManager> }
+struct Outils { couches: couches::ZwlrLayerShellV1, vues: Option<wp_viewporter::WpViewporter>, echelles: Option<echelles::WpFractionalScaleManagerV1>, flous: Option<flous::ExtBackgroundEffectManagerV1>, ombres: Option<ombres::OrgKdeKwinShadowManager> }
 fn ouvrir(place: Place, largeur: u32, g: &Globaux, o: &Outils, qh: &Qh) -> Panneau {
     let surface = g.0.create_surface(qh, ());
     // « dock » : KWin y reconnaît une barre, avec le même flou, les mêmes règles et la même place réservée que celles de Plasma
@@ -269,11 +269,21 @@ fn ouvrir(place: Place, largeur: u32, g: &Globaux, o: &Outils, qh: &Qh) -> Panne
         Place::Dock => { c.set_anchor(A::Bottom); c.set_size(largeur, DOCK); c.set_margin(0, 0, 8, 0); c.set_exclusive_zone(DOCK as i32) }
     }
     if let Some(e) = &o.echelles { e.get_fractional_scale(&surface, qh, ()); }
-    let p = Panneau { vue: o.vues.as_ref().map(|v| v.get_viewport(&surface, qh, ())), flou: o.flous.as_ref().map(|f| f.create(&surface, qh, ())), ombre: o.ombres.as_ref().map(|f| f.create(&surface, qh, ())),
-        surface, couche: c, taille: (largeur, 0), pret: false, a_dessiner: false, attend: false, tampons: vec![], flou_pose: (0, 0) };
+    let p = Panneau { vue: o.vues.as_ref().map(|v| v.get_viewport(&surface, qh, ())), flou: o.flous.as_ref().map(|f| f.get_background_effect(&surface, qh, ())), ombre: o.ombres.as_ref().map(|f| f.create(&surface, qh, ())),
+        surface, couche: c, taille: (largeur, 0), pret: false, a_dessiner: false, attend: false, tampons: vec![], ombres: vec![], flou_pose: (0, 0) };
     p.surface.commit();
     p
 }
+
+/// Pour peser le lecteur d'écran : la liaison AccessKit est ouverte, l'arbre des boutons reste à décrire.
+#[cfg(feature = "acces")]
+struct Acces;
+#[cfg(feature = "acces")]
+impl accesskit::ActivationHandler for Acces { fn request_initial_tree(&mut self) -> Option<accesskit::TreeUpdate> { None } }
+#[cfg(feature = "acces")]
+impl accesskit::ActionHandler for Acces { fn do_action(&mut self, _: accesskit::ActionRequest) {} }
+#[cfg(feature = "acces")]
+impl accesskit::DeactivationHandler for Acces { fn deactivate_accessibility(&mut self) {} }
 
 fn main() {
     let debut = Instant::now();
@@ -301,6 +311,8 @@ fn main() {
     // Deux allers-retours : la taille, l'échelle et les fenêtres déjà ouvertes sont connues avant la première image
     for _ in 0..2 { file.roundtrip(&mut app).expect("KWin ne répond plus"); }
     app.nommer(); app.ranger();
+    #[cfg(feature = "acces")]
+    let _acces = accesskit_unix::Adapter::new(Acces, Acces, Acces);
 
     // Réveil à la minute exacte, et tout de suite si l'heure est réglée ou si le PC sort de veille
     let reveil = unsafe { OwnedFd::from_raw_fd(libc::timerfd_create(libc::CLOCK_REALTIME, libc::TFD_CLOEXEC | libc::TFD_NONBLOCK)) };

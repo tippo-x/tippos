@@ -6,7 +6,7 @@ def lire(p):
     try: return open(p, errors="replace").read()
     except OSError: return ""
 def champs(t): return {m[0]: int(m[1]) for m in re.findall(r"(?m)^(\w+):\s+(\d+)", t)}
-def trouver(noms): return {n: p for p in os.listdir("/proc") if p.isdigit() for n in [lire(f"/proc/{p}/comm").strip()] if n in noms and os.stat(f"/proc/{p}").st_uid == UID}
+def trouver(noms): return {n: p for p in os.listdir("/proc") if p.isdigit() for n in [re.sub("^tippos-barre.*", "tippos-barre", lire(f"/proc/{p}/comm").strip())] if n in noms and os.stat(f"/proc/{p}").st_uid == UID}
 def activite(p):
     s = lire(f"/proc/{p}/stat"); c = s[s.rindex(")") + 2:].split()
     return (int(c[11]) + int(c[12])) / os.sysconf("SC_CLK_TCK"), sum(champs(lire(t)).get("voluntary_ctxt_switches", 0) for t in glob.glob(f"/proc/{p}/task/*/status"))

@@ -4,13 +4,14 @@ use std::{sync::{Arc, atomic::{AtomicBool, Ordering::Relaxed}}, time::Instant};
 pub use wayland_client::protocol::{wl_buffer, wl_callback, wl_compositor, wl_pointer, wl_region, wl_registry, wl_seat, wl_shm, wl_shm_pool, wl_surface};
 use wayland_client::{Connection, Dispatch, Proxy, WEnum, delegate_noop, globals::GlobalListContents};
 pub use wayland_protocols::{
+    ext::background_effect::v1::client::{ext_background_effect_manager_v1 as flous, ext_background_effect_surface_v1 as flou},
     wp::{cursor_shape::v1::client::{wp_cursor_shape_device_v1 as curseur, wp_cursor_shape_manager_v1 as curseurs},
          fractional_scale::v1::client::{wp_fractional_scale_manager_v1 as echelles, wp_fractional_scale_v1 as echelle},
          viewporter::client::{wp_viewport, wp_viewporter}},
     xdg::activation::v1::client::{xdg_activation_token_v1 as jeton, xdg_activation_v1 as activation},
 };
 pub use wayland_protocols_plasma::{
-    blur::client::{org_kde_kwin_blur as flou, org_kde_kwin_blur_manager as flous}, shadow::client::{org_kde_kwin_shadow as ombre, org_kde_kwin_shadow_manager as ombres},
+    shadow::client::{org_kde_kwin_shadow as ombre, org_kde_kwin_shadow_manager as ombres},
     plasma_window_management::client::{org_kde_plasma_window as fenetre, org_kde_plasma_window_management as fenetres},
 };
 pub use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1 as couches, zwlr_layer_surface_v1 as couche};
@@ -87,7 +88,7 @@ impl Dispatch<fenetres::OrgKdePlasmaWindowManagement, ()> for App {
     fn event(a: &mut Self, m: &fenetres::OrgKdePlasmaWindowManagement, e: fenetres::Event, _: &(), _: &Connection, qh: &Qh) {
         if let fenetres::Event::WindowWithUuid { uuid, .. } = e {
             let wl = m.get_window_by_uuid(uuid, qh, ()); a.numero += 1;
-            a.fenetres.insert(wl.id(), Fenetre { wl, appli: String::new(), titre: String::new(), etat: 0, connue: false, rang: a.numero });
+            a.fenetres.insert(wl.id(), Fenetre { wl, appli: String::new(), titre: String::new(), etat: 0, pid: 0, connue: false, rang: a.numero });
         }
     }
 }
@@ -97,6 +98,7 @@ impl Dispatch<fenetre::OrgKdePlasmaWindow, ()> for App {
         match e {
             fenetre::Event::TitleChanged { title } => { f.titre = title; if f.connue && f.etat & ACTIVE != 0 { a.nommer() } return }
             fenetre::Event::AppIdChanged { app_id } => f.appli = app_id,
+            fenetre::Event::PidChanged { pid } => f.pid = pid,
             fenetre::Event::StateChanged { flags } => {
                 let avant = std::mem::replace(&mut f.etat, flags);
                 if !f.connue || avant == flags { return }
@@ -121,7 +123,7 @@ delegate_noop!(App: ignore curseurs::WpCursorShapeManagerV1);
 delegate_noop!(App: ignore curseur::WpCursorShapeDeviceV1);
 delegate_noop!(App: ignore activation::XdgActivationV1);
 delegate_noop!(App: ignore couches::ZwlrLayerShellV1);
-delegate_noop!(App: ignore flous::OrgKdeKwinBlurManager);
-delegate_noop!(App: ignore flou::OrgKdeKwinBlur);
+delegate_noop!(App: ignore flous::ExtBackgroundEffectManagerV1);
+delegate_noop!(App: ignore flou::ExtBackgroundEffectSurfaceV1);
 delegate_noop!(App: ignore ombres::OrgKdeKwinShadowManager);
 delegate_noop!(App: ignore ombre::OrgKdeKwinShadow);

@@ -18,6 +18,7 @@ fn arrondi(b: &mut PathBuilder, x: f32, y: f32, l: f32, h: f32, r: f32) {
     b.line_to(x + r, y + h); b.cubic_to(x + k, y + h, x, y + h - k, x, y + h - r);
     b.line_to(x, y + r); b.cubic_to(x, y + k, x + k, y, x + r, y); b.close();
 }
+#[allow(clippy::too_many_arguments)]
 pub fn plaque(p: &mut PixmapMut, x: f32, y: f32, l: f32, h: f32, r: f32, c: [u8; 3], a: f32) {
     let mut b = PathBuilder::new(); arrondi(&mut b, x, y, l, h, r);
     if let Some(t) = b.finish() { p.fill_path(&t, &peinture(c, a), FillRule::Winding, Transform::identity(), None) }
@@ -27,7 +28,7 @@ fn degrade<'a>(a: Point, b: Point, arrets: &[(f32, f32)], blanc: f32) -> Paint<'
     Paint { shader: LinearGradient::new(a, b, s, SpreadMode::Pad, Transform::identity()).unwrap(), anti_alias: true, ..Default::default() }
 }
 /// Les mêmes valeurs que desktoptheme/tippos*/widgets/panel-background.svg
-pub struct Verre { pub fond: f32, pub liseres: [f32; 3], ombre: f32 }
+pub struct Verre { pub fond: f32, liseres: [f32; 3], ombre: f32 }
 pub fn verre(c: &Couleurs) -> Verre {
     if c.clair { Verre { fond: 0.72, liseres: [0.95, 0.775, 0.6], ombre: 0.11 } } else { Verre { fond: 0.54, liseres: [0.36, 0.23, 0.1], ombre: 0.34 } }
 }
@@ -80,6 +81,7 @@ fn fichier(theme: &str, nom: &str) -> Option<PathBuf> {
     } } } }
     d.iter().flat_map(|p| ["svg", "png"].map(|e| p.join(format!("pixmaps/{nom}.{e}")))).find(|f| f.exists())
 }
+#[allow(clippy::large_enum_variant)]
 pub enum Modele { Trait(usvg::Tree), Image(Pixmap) }
 pub fn icone(theme: &str, nom: &str) -> Option<Modele> {
     let f = fichier(theme, nom).or_else(|| fichier(theme, "application-x-executable"))?;
