@@ -58,9 +58,9 @@ Kirigami.Page {
         Glyphe {
             x: 11 * mainColumn.echelle
             anchors.verticalCenter: parent.verticalCenter
-            taille: 16 * mainColumn.echelle
-            trace: "M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15.2 15.2l4.8 4.8"
-            opacity: .6
+            taille: 18 * mainColumn.echelle
+            trace: "M4 10.5a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M15.3 15.3l4.7 4.7"
+            opacity: .7
         }
         Mot { id: modele; taille: 14; visible: false }
         Mot {

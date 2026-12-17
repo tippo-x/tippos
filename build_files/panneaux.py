@@ -40,7 +40,7 @@ Text {
     font.pixelSize: Math.round(px * 2 * echelle) / 2
     font.weight: 500
     font.letterSpacing: -(px >= 17 ? .022 : .006) * px * echelle
-    property bool chiffres: /^[\\d\\s.,:%]+$/.test(text)
+    property bool chiffres: /^[\\d\\s.,:]+$/.test(text)
     font.features: chiffres ? ({ "tnum": 1 }) : ({})
     font.hintingPreference: Font.PreferNoHinting
     renderType: Screen.devicePixelRatio % 1 === 0 ? Text.NativeRendering : Text.QtRendering
@@ -151,7 +151,13 @@ T.Button {
 '''
 P["TipCarte"] = '''import QtQuick
 import org.kde.kirigami as Kirigami
-Rectangle { radius: 18; color: Qt.alpha(Kirigami.Theme.textColor, .06) }
+// Même carte que dans le centre de contrôle : un voile blanc en clair, jamais du gris
+Rectangle {
+    readonly property bool clair: Kirigami.Theme.textColor.hslLightness < .5
+    radius: 18
+    color: clair ? Qt.rgba(1, 1, 1, .5) : Qt.alpha(Kirigami.Theme.textColor, .06)
+    border { width: clair ? 1 : 0; color: Qt.rgba(.915, .916, .92, .525) }
+}
 '''
 P["TipSurbrillance"] = '''import QtQuick
 import org.kde.kirigami as Kirigami
@@ -597,8 +603,11 @@ NOMS_COURTS = '''        TextMetrics { id: mesure; font: label.font
             const connus = [
                 [/kscreen/i, ["Écran", "画面", "Display"]],
                 [/devicenotifier/i, ["Disques", "ディスク", "Disks"]],
-                [/kde ?connect/i, ["Téléphone", "スマホ", "Phone"]]];
+                [/kde ?connect/i, ["Téléphone", "スマホ", "Phone"]],
+                [/drkonqi|crash|plantage|クラッシュ/i, ["Rapports", "レポート", "Reports"]]];
             for (const c of connus) if (c[0].test(cle)) return c[1][i];
+            mesure.text = nom;
+            if (!nom.includes(" ") && mesure.advanceWidth > largeur && nom.includes("-")) return nom.replace("-", "-\\n");      // « Presse-papiers » : au trait d'union, plutôt qu'en plus petit
             let lignes = [""], mots = nom.replace(/\\s+/g, " ").trim().split(" "), coupe = false;
             for (let k = 0; k < mots.length; k++) {
                 const dernier = lignes[lignes.length - 1], essai = dernier === "" ? mots[k] : dernier + " " + mots[k];
@@ -849,7 +858,6 @@ Item {
         }
         TipRond {
             id: configureButton
-            nu: systemTrayState.activeApplet === null
             icon.name: "configure"
             visible: actionsButton.applet && actionsButton.applet.plasmoid.internalAction("configure")
             text: actionsButton.applet?.plasmoid.internalAction("configure")?.text ?? ""

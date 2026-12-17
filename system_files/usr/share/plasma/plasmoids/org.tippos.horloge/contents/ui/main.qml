@@ -24,7 +24,7 @@ PlasmoidItem {
     toolTipMainText: maintenant.toLocaleDateString(loc, Locale.LongFormat); toolTipSubText: ""
 
     Plasmoid.contextualActions: [
-        PlasmaCore.Action { text: appli.t("Date and time settings", "Régler la date et l'heure", "日付と時刻の設定"); icon.name: "preferences-system-time"; onTriggered: appli.reglages() }
+        PlasmaCore.Action { text: appli.t("Date and time settings", "Régler la date et l’heure", "日付と時刻の設定"); icon.name: "preferences-system-time"; onTriggered: appli.reglages() }
     ]
     // Le grand texte de « Confort » agrandit tout le calendrier, tant qu'il tient dans l'écran
     readonly property real echelle: Math.max(1, Math.min(1.5, Kirigami.Theme.defaultFont.pointSize / 10, (Screen.height - 84) / 400))
@@ -35,26 +35,32 @@ PlasmoidItem {
         id: b
         hoverEnabled: true
         readonly property bool debout: Plasmoid.formFactor === PlasmaCore.Types.Vertical
-        Layout.minimumWidth: debout ? 0 : Math.ceil(ligne.implicitWidth) + 18
+        Layout.minimumWidth: debout ? 0 : Math.ceil(rang.width) + 16
         Layout.minimumHeight: debout ? ligne.implicitHeight + 12 : 0
         property bool etait: false
         onPressed: etait = appli.expanded
         onClicked: appli.expanded = !etait
         Accessible.role: Accessible.Button
-        Accessible.name: ligne.text
+        Accessible.name: jour.text + " " + ligne.text
         Rectangle {
             anchors { fill: parent; topMargin: 4; bottomMargin: 4; leftMargin: 1; rightMargin: 1 }
             radius: 8; color: Kirigami.Theme.textColor
             opacity: b.pressed ? .20 : appli.expanded ? .16 : b.containsMouse ? .10 : 0
             Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         }
+        // La date et l'heure à part : les chiffres alignés élargissent aussi les espaces, la date semblait écrite trop large
+        Row {
+            id: rang
+            anchors.centerIn: parent
+            spacing: 8
+        Texte { id: jour; visible: !b.debout; taille: 14; font.weight: 600; color: Kirigami.Theme.textColor; text: F.court(appli.maintenant, appli.loc) }
         Texte {
             id: ligne
             colonnes: true
-            anchors.centerIn: parent
             horizontalAlignment: Text.AlignHCenter
             taille: b.debout ? 12 : 14; font.weight: 600; color: Kirigami.Theme.textColor
-            text: b.debout ? F.heure(appli.maintenant, appli.loc).replace(/[:\s]+/g, "\n") : F.court(appli.maintenant, appli.loc) + "\u2002" + F.heure(appli.maintenant, appli.loc)
+            text: b.debout ? F.heure(appli.maintenant, appli.loc).replace(/[:\s]+/g, "\n") : F.heure(appli.maintenant, appli.loc)
+        }
         }
     }
 

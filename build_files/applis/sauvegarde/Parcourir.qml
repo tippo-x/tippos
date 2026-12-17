@@ -41,16 +41,16 @@ ListView {
                     Text { width: parent.width; text: v.f.rchemin === "" ? v.f.t("Home", "Dossier personnel", "ホーム") : v.f.rchemin.split("/").pop(); color: v.pal.texte; elide: Text.ElideMiddle
                         font { pixelSize: 27; weight: Font.Bold; letterSpacing: -.6; hintingPreference: Font.PreferNoHinting } Accessible.role: Accessible.Heading; Accessible.name: text }
                     Text { width: parent.width; elide: Text.ElideMiddle; color: Qt.alpha(v.pal.texte, .64); font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
-                        text: v.f.t("As it was on %1", "Tel qu'il était %1", "%1 の状態").arg(v.f.l === 1 ? v.f.leJour(v.f.rdate) : v.f.jourTexte(v.f.rdate))
+                        text: v.f.t("As it was on %1", "Tel qu’il était %1", "%1 の状態").arg(v.f.l === 1 ? v.f.leJour(v.f.rdate) : v.f.jourTexte(v.f.rdate))
                             + (v.f.rchemin.includes("/") ? "  ·  " + v.f.rchemin.split("/").slice(0, -1).join(" › ") : "") }
                 }
             }
             Groupe { pal: v.pal; width: parent.width; visible: v.f.rmessage !== ""
-                Ligne { pal: v.pal; visible: v.f.rmessage === "ok"; glyphe: "coche"; teinte: "lagon"; titre: v.f.t("It's back", "C'est restauré", "復元しました")
-                    detail: v.f.t("Next to the original: “%1”", "À côté de l'original : « %1 »", "元の場所の横：「%1」").arg(v.f.rcopie); couleurDetail: Qt.alpha(v.pal.texte, .72); Accessible.role: Accessible.AlertMessage
+                Ligne { pal: v.pal; visible: v.f.rmessage === "ok"; glyphe: "coche"; teinte: "lagon"; titre: v.f.t("It’s back", "C’est restauré", "復元しました")
+                    detail: v.f.t("Next to the original: “%1”", "À côté de l’original : « %1 »", "元の場所の横：「%1」").arg(v.f.rcopie); couleurDetail: Qt.alpha(v.pal.texte, .72); Accessible.role: Accessible.AlertMessage
                     Bouton { pal: v.pal; visible: v.f.rdossier !== "" || v.f.demo !== ""; text: v.f.t("Show it", "Voir le fichier", "表示する"); onClicked: Systeme.detacher(["xdg-open", v.f.rdossier]) } }
-                Ligne { pal: v.pal; visible: v.f.rmessage === "erreur"; glyphe: "alerte"; teinte: "orange"; titre: v.f.t("That didn't work", "Ça n'a pas marché", "うまくいきませんでした")
-                    detail: v.f.t("Nothing was changed.", "Rien n'a été modifié.", "何も変更されていません。"); couleurDetail: v.pal.alerte; Accessible.role: Accessible.AlertMessage }
+                Ligne { pal: v.pal; visible: v.f.rmessage === "erreur"; glyphe: "alerte"; teinte: "orange"; titre: v.f.t("That didn’t work", "Ça n’a pas marché", "うまくいきませんでした")
+                    detail: v.f.t("Nothing was changed.", "Rien n’a été modifié.", "何も変更されていません。"); couleurDetail: v.pal.alerte; Accessible.role: Accessible.AlertMessage }
                 Ligne { pal: v.pal; visible: v.f.rmessage === "attente"; titre: v.f.t("Copying…", "Copie en cours…", "コピー中…")
                     Attente { pal: v.pal } }
             }

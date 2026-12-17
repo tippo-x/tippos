@@ -51,6 +51,6 @@ T.AbstractButton {
             implicitHeight: ligne.droite?.height ?? 0
             children: ligne.droite ? [ligne.droite] : []
         }
-        Glyphe { visible: ligne.chevron; taille: 20 * ligne.echelle }
+        Glyphe { visible: ligne.chevron; taille: 20 * ligne.echelle; opacity: .5; Layout.rightMargin: -Math.round(6 * ligne.echelle) }      // la pointe tombe au bout du trait, sous l'interrupteur
     }
 }

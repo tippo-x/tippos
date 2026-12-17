@@ -10,7 +10,7 @@ ApplicationWindow {
     title: t("Games", "Jeux", "ゲーム")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
-    color: Qt.alpha(systeme.window, .80)
+    color: "transparent"; background: Rectangle { color: Qt.alpha(systeme.window, .80) }      // jamais dans color : Qt y oublie de doser la teinte, et la page devenait plus claire que la barre de titre
     font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
@@ -88,9 +88,9 @@ ApplicationWindow {
         pal: f.pal
         couleurDetail: msg === "reseau" || msg === "erreur" ? f.pal.alerte : msg === "lance" ? f.pal.ok : Qt.alpha(f.pal.texte, .58)
         detail: actif ? (f.phase === "telecharge" ? f.t("Downloading…", "Téléchargement…", "ダウンロード中…") : f.phase === "installe" ? f.t("Installing…", "Installation…", "インストール中…") + (f.mo > 4 ? f.t(" %1 MB received", " %1 Mo reçus", " %1 MB 受信済み").arg(f.mo) : "") : f.t("Getting ready…", "Préparation…", "準備中…"))
-            : msg === "reseau" ? f.t("No Internet connection. Check your network and try again.", "Pas d'Internet. Vérifie ta connexion et réessaie.", "インターネットに接続できません。接続を確認してもう一度お試しください。")
-            : msg === "erreur" ? f.t("That didn't work. Try again in a moment.", "Ça n'a pas marché. Réessaie dans un instant.", "うまくいきませんでした。しばらくしてからもう一度お試しください。")
-            : msg === "lance" ? f.t("The installer is opening. The first time, it takes 2 to 3 minutes. Then accept Blizzard's terms in its window.", "L'installateur s'ouvre. La première fois, compte 2 à 3 minutes. Accepte ensuite les conditions de Blizzard dans sa fenêtre.", "インストーラーを開いています。初回は2〜3分かかります。そのあと、ウィンドウで Blizzard の規約に同意してください。")
+            : msg === "reseau" ? f.t("No Internet connection. Check your network and try again.", "Pas d’Internet. Vérifie ta connexion et réessaie.", "インターネットに接続できません。接続を確認してもう一度お試しください。")
+            : msg === "erreur" ? f.t("That didn’t work. Try again in a moment.", "Ça n’a pas marché. Réessaie dans un instant.", "うまくいきませんでした。しばらくしてからもう一度お試しください。")
+            : msg === "lance" ? f.t("The installer is opening. The first time, it takes 2 to 3 minutes. Then accept Blizzard’s terms in its window.", "L’installateur s’ouvre. La première fois, compte 2 à 3 minutes. Accepte ensuite les conditions de Blizzard dans sa fenêtre.", "インストーラーを開いています。初回は2〜3分かかります。そのあと、ウィンドウで Blizzard の規約に同意してください。")
             : quoi
         dessous: Barre { visible: c.actif; width: parent.width; indeterminate: f.pct < 0; value: Math.max(0, f.pct) / 100 }
         Bouton { pal: f.pal; principal: !c.ici && !c.actif; enabled: f.en_cours === ""
@@ -119,17 +119,17 @@ ApplicationWindow {
         Intertitre { pal: f.pal; text: f.t("Stores", "Boutiques", "ストア") }
         Groupe { pal: f.pal; width: parent.width
             Boutique { cle: "steam"; icone: "steam"; titre: "Steam"; quoi: f.t("Your library and the Steam store", "Ta bibliothèque et la boutique Steam", "ライブラリと Steam ストア") }
-            Boutique { cle: "epic"; glyphe: "etincelle"; teinte: "gris"; titre: "Epic Games"; quoi: f.t("Through the Heroic app", "Par l'appli Heroic", "Heroic アプリで利用") }
-            Boutique { cle: "gog"; glyphe: "disque-jeu"; teinte: "violet"; titre: "GOG"; quoi: f.t("Through the Heroic app", "Par l'appli Heroic", "Heroic アプリで利用") }
-            Boutique { cle: "battlenet"; glyphe: "portail"; teinte: "bleu"; titre: "Battle.net"; quoi: f.t("Blizzard games, with the official installer", "Les jeux Blizzard, avec l'installateur officiel", "Blizzard のゲーム（公式インストーラー）") }
+            Boutique { cle: "epic"; glyphe: "etincelle"; teinte: "gris"; titre: "Epic Games"; quoi: f.t("Through the Heroic app", "Par l’appli Heroic", "Heroic アプリで利用") }
+            Boutique { cle: "gog"; glyphe: "disque-jeu"; teinte: "violet"; titre: "GOG"; quoi: f.t("Through the Heroic app", "Par l’appli Heroic", "Heroic アプリで利用") }
+            Boutique { cle: "battlenet"; glyphe: "portail"; teinte: "bleu"; titre: "Battle.net"; quoi: f.t("Blizzard games, with the official installer", "Les jeux Blizzard, avec l’installateur officiel", "Blizzard のゲーム（公式インストーラー）") }
         }
 
         Intertitre { pal: f.pal; text: f.t("While you play", "Pendant le jeu", "プレイ中") }
         Groupe { pal: f.pal; width: parent.width
             Ligne { pal: f.pal; glyphe: "jauge"; teinte: "lagon"; titre: f.t("See performance", "Voir les performances", "パフォーマンスを表示")
                 couleurDetail: f.mesuresMessage === "reseau" || f.mesuresMessage === "partiel" ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
-                detail: f.mesuresMessage === "reseau" ? f.t("No Internet: it will not work in Heroic and Battle.net until you are online. Switch it on again then.", "Pas d'Internet : ça ne marchera pas dans Heroic et Battle.net tant que tu n'es pas connecté. Réactive-le à ce moment-là.", "インターネットに接続できないため、Heroic と Battle.net ではまだ使えません。接続後にもう一度オンにしてください。")
-                    : f.mesuresMessage === "partiel" ? f.t("It could not be set up everywhere. It works in Steam; try again in a moment for the others.", "Ça n'a pas pu être réglé partout. Ça marche dans Steam ; réessaie dans un instant pour les autres.", "すべてには設定できませんでした。Steam では使えます。他はしばらくしてからもう一度お試しください。")
+                detail: f.mesuresMessage === "reseau" ? f.t("No Internet: it will not work in Heroic and Battle.net until you are online. Switch it on again then.", "Pas d’Internet : ça ne marchera pas dans Heroic et Battle.net tant que tu n’es pas connecté. Réactive-le à ce moment-là.", "インターネットに接続できないため、Heroic と Battle.net ではまだ使えません。接続後にもう一度オンにしてください。")
+                    : f.mesuresMessage === "partiel" ? f.t("It could not be set up everywhere. It works in Steam; try again in a moment for the others.", "Ça n’a pas pu être réglé partout. Ça marche dans Steam ; réessaie dans un instant pour les autres.", "すべてには設定できませんでした。Steam では使えます。他はしばらくしてからもう一度お試しください。")
                     : f.mesures ? f.t("On. Restart the store to see it in your games.", "Activé. Relance la boutique pour le voir dans tes jeux.", "オン。反映するにはストアを再起動してください。")
                     : f.t("Frames per second, temperature and load", "Images par seconde, température et charge", "フレームレート、温度、負荷")
                 info: f.t("Works in Steam, Heroic and Battle.net games that use Vulkan, which is most of them.", "Ça marche dans les jeux de Steam, Heroic et Battle.net qui utilisent Vulkan, donc presque tous.", "Vulkan を使うほとんどのゲーム（Steam・Heroic・Battle.net）に対応します。")
@@ -144,7 +144,7 @@ ApplicationWindow {
                     valeur: modelData.batterie !== null && modelData.batterie !== undefined ? modelData.batterie + " %" : "" }
             }
             Ligne { pal: f.pal; visible: f.manettes.length === 0; glyphe: "manette"; teinte: "nuit"; titre: f.t("No controller", "Aucune manette", "コントローラーなし")
-                detail: f.t("Plug one in, or turn it on to pair it by Bluetooth.", "Branche-en une, ou allume-la pour l'associer en Bluetooth.", "ケーブルで接続するか、電源を入れて Bluetooth でペアリングしてください。") }
+                detail: f.t("Plug one in, or turn it on to pair it by Bluetooth.", "Branche-en une, ou allume-la pour l’associer en Bluetooth.", "ケーブルで接続するか、電源を入れて Bluetooth でペアリングしてください。") }
         }
 
         Intertitre { pal: f.pal; text: f.t("Will my game work?", "Est-ce que mon jeu marche ?", "このゲームは動く？") }

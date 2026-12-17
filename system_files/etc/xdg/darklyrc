@@ -11,9 +11,9 @@ AnimationsDuration=160
 MenuOpacity=58
 DolphinSidebarOpacity=80
 DolphinViewOpacity=88
-MenuBarOpacity=88
-ToolBarOpacity=88
-TabBarOpacity=88
+MenuBarOpacity=80
+ToolBarOpacity=80
+TabBarOpacity=80
 AdjustToDarkThemes=false
 WindowDragMode=WD_MINIMAL
 ViewDrawFocusIndicator=false
@@ -23,10 +23,9 @@ ScrollBarSubLineButtons=0
 SplitterProxyWidth=8
 
 [Windeco]
-OtherCornerRadius=20
 TitleAlignment=AlignCenterFullWidth
 ButtonSize=ButtonDefault
-DrawHighlight=true
+DrawHighlight=false
 DrawTitleBarSeparator=false
 BlurTransparentTitleBar=true
 MatchInactiveTitleBar=true

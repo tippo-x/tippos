@@ -119,7 +119,7 @@ FocusScope {
             enabled: !vue.surAuj; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked: vue.retour()
             Accessible.role: Accessible.Button
-            Accessible.name: grand.text + " " + petit.text; Accessible.description: vue.racine.t("Back to today", "Revenir à aujourd'hui", "今日に戻る")
+            Accessible.name: grand.text + " " + petit.text; Accessible.description: vue.racine.t("Back to today", "Revenir à aujourd’hui", "今日に戻る")
             Accessible.onPressAction: vue.retour()
             Texte {
                 id: petit
@@ -138,7 +138,7 @@ FocusScope {
         Rond {
             id: reglages
             x: avant.x - 34; y: avant.y; encre: vue.encre; discret: true
-            nom: vue.racine.t("Date and time settings", "Régler la date et l'heure", "日付と時刻の設定")
+            nom: vue.racine.t("Date and time settings", "Régler la date et l’heure", "日付と時刻の設定")
             trace: "M5 9h7.2M17.200 9h1.800M5 15h1.800M11.800 15h7.200M12.200 9a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0 -5 0M6.800 15a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0 -5 0"
             onClicked: vue.racine.reglages()
         }

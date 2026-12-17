@@ -12,7 +12,7 @@ ApplicationWindow {
     SystemPalette { id: systeme }
     readonly property bool sombre: systeme.window.hslLightness < .5
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, k: Systeme.mouvement() })      // k : vitesse des animations, 0 = aucune
-    color: Qt.alpha(systeme.window, .80)
+    color: "transparent"; background: Rectangle { color: Qt.alpha(systeme.window, .80) }      // jamais dans color : Qt y oublie de doser la teinte, et la page devenait plus claire que la barre de titre
     font { family: Qt.application.font.family; weight: Font.Medium; pixelSize: 15 }
     Component.onCompleted: { Systeme.verre(f); if (demo) montrer(demo); else Systeme.executer("etat", ["tippos-clavier", "etat"]); entrer(); }
 
