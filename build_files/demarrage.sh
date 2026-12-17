@@ -4,7 +4,7 @@
 # Mesuré le 2026-12-17 (VM, disque lent) : 150 s de l'allumage au bureau, la connexion n'apparaissait qu'à la 96e seconde, après Internet et un contrôle de santé.
 D=${1:-/usr/lib/systemd/system}; S=/usr/lib/systemd/system
 # 1. Inutiles pour presque tout le monde, et personne ne les attend : arrêtés (chacun reste installé, et se relance à la main)
-INUTILES="input-remapper lvm2-monitor lvm-devices-import mcelog gssproxy sssd rpc-statd-notify kmsconvt@tty1 systemd-homed systemd-homed-activate uresourced vboxservice vmtoolsd vgauthd incus-workaround systemd-pstore"
+INUTILES="input-remapper lvm2-monitor lvm-devices-import mcelog gssproxy sssd rpc-statd-notify kmsconvt@tty1 systemd-homed systemd-homed-activate uresourced vboxservice vmtoolsd vgauthd incus-workaround systemd-pstore ds-inhibit"
 for u in $INUTILES; do systemctl disable "$u.service" 2>/dev/null; done
 # 2. Utiles, mais pas avant le bureau : lancés 25 secondes après le démarrage, sans se bousculer
 APRES="tuned.service tuned-ppd.service ModemManager.service smartd.service bootloader-update.service cardwired.service thermald.service intel_lpmd.service lm_sensors.service cups.service cups.path avahi-daemon.service chronyd.service auditd.service firewalld.service tippos-variante.service"

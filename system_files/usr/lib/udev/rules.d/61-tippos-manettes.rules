@@ -1,0 +1,2 @@
+# ds-inhibit (le pavé d'une manette PlayStation ne bouge plus la souris dans Steam) arrive avec le pilote, chargé au branchement de la manette (câble ou Bluetooth)
+ACTION=="add", SUBSYSTEM=="module", KERNEL=="hid_playstation|hid_sony", TAG+="systemd", ENV{SYSTEMD_WANTS}+="ds-inhibit.service"
