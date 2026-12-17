@@ -6,7 +6,7 @@ import argparse, base64, json, os, re, secrets, statistics, sys, time, traceback
 import numpy as np
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, f"{ICI}/../../../essais")
 from vm import VM, Echec, attendre
-p = argparse.ArgumentParser(); p.add_argument("--nom", required=True); p.add_argument("--sortie", required=True); p.add_argument("--iso"); p.add_argument("--disque"); p.add_argument("--dm", default="sddm"); p.add_argument("--tty", action="store_true"); p.add_argument("--tours", type=int, default=3); p.add_argument("--fin", type=float, default=time.time() + 6000); o = p.parse_args()
+p = argparse.ArgumentParser(); p.add_argument("--nom", required=True); p.add_argument("--sortie", required=True); p.add_argument("--iso"); p.add_argument("--disque"); p.add_argument("--dm", default="sddm"); p.add_argument("--tty", action="store_true"); p.add_argument("--clic"); p.add_argument("--tours", type=int, default=3); p.add_argument("--fin", type=float, default=time.time() + 6000); o = p.parse_args()
 os.makedirs(o.sortie, exist_ok=True); ATTENTE = 120; R = []
 PASSE = "".join(secrets.choice("bcdefghijklnoprstuvxy") for _ in range(10)); COMPTE = "essai"
 AUTO = {"plasmalogin": "/etc/plasmalogin.conf.d/60-comparatif.conf", "sddm": "/etc/sddm.conf.d/60-comparatif.conf"}[o.dm] if o.disque else ""
@@ -25,7 +25,7 @@ def image(vm): l, a, b = vm.pixels(); return (l, a), np.frombuffer(b, np.uint8).
 
 def tour(n):
     vm = VM(f"/tmp/cmp-{n}", o.sortie); vm.demarrer([(o.disque, "Disque")] if o.disque else [], iso=o.iso, ram="8G")
-    t0 = time.monotonic(); since = 0.0; prev = None; sync = None; tty = False; taille = None
+    t0 = time.monotonic(); since = 0.0; prev = None; sync = None; tty = False; taille = None; clique = False
     try:
         while True:
             ti = time.monotonic(); now = ti - t0
@@ -38,7 +38,8 @@ def tour(n):
                 if u and re.fullmatch(r"[\d.]+", u): sync = (now, float(u)); print(f"  tour {n} : console à {now:.0f} s (uptime {u})", flush=True)
             if sync is None and now < 40 and int(now) % 3 == 1: vm.touche("ret")                    # menu de démarrage : entrée par défaut
             if sync is None and o.tty and not tty and now - since > 45: tty = True; vm.capture(f"tty-{n}-avant"); par_tty(vm); vm.touche("ctrl", "alt", "f7"); time.sleep(2); vm.capture(f"tty-{n}-apres")
-            if sync is not None and now - since >= ATTENTE + 3: break
+            if o.clic and sync is not None and not clique and now - since > 25: clique = True; vm.clic(*map(int, o.clic.split(","))); print("  clic sur", o.clic, flush=True)
+            if sync is not None and now - since >= ATTENTE + 3 and (clique or not o.clic): break
             if now > 780: raise Echec(f"pas de bureau stable après {now:.0f} s (console {'oui' if sync else 'non'}, dernier changement à {since:.0f} s)")
             time.sleep(max(.05, 1 - (time.monotonic() - ti)))
         vm.capture(f"bureau-{n}")

@@ -10,14 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: lubuntu, mode: live }
-          - { nom: xubuntu, mode: live }
-          - { nom: kubuntu, mode: live }
+          - { nom: lubuntu, mode: live, clic: "583,838" }
+          - { nom: kubuntu, mode: live, clic: "564,845" }
           - { nom: antix, mode: live, tty: true }
           - { nom: fedora-kde, mode: live }
-          - { nom: cachyos-kde, mode: live }
-          - { nom: bazzite, mode: installe, dm: sddm, image: "ghcr.io/ublue-os/bazzite:stable" }
-          - { nom: tippos, mode: installe, dm: plasmalogin, image: "ghcr.io/tippo-x/tippos-amd:essai" }
     steps:
       - run: echo "FIN=$(( $(date +%s) + 115 * 60 ))" >> "$GITHUB_ENV"; echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -31,7 +27,7 @@ jobs:
       - run: |
           mkdir -p mesures
           if [ "${{ matrix.mode }}" = live ]; then cp /tmp/iso/meta.json mesures/; ARGS="--iso /tmp/iso/iso.iso"; else cp /tmp/disque/meta.json mesures/; ARGS="--disque /tmp/disque/disque.raw --dm ${{ matrix.dm }}"; fi
-          python3 -B iso/tests/comparatif/mesure.py --nom "${{ matrix.nom }}" --sortie mesures $ARGS ${{ matrix.tty && '--tty' || '' }} --fin "$FIN"
+          python3 -B iso/tests/comparatif/mesure.py --nom "${{ matrix.nom }}" --sortie mesures $ARGS ${{ matrix.tty && '--tty' || '' }} ${{ matrix.clic && format('--clic {0}', matrix.clic) || '' }} --fin "$FIN"
           [ "${{ matrix.mode }}" = live ] || { du -k /tmp/disque/disque.raw > mesures/du.txt; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
