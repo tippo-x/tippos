@@ -41,8 +41,19 @@ class etape:
         if e is not None and not vm.eteinte():
             try: vm.capture("echec")
             except Echec: pass
+            diagnostic()
             vm.discret = False
         return t is Echec and not s.vital and not vm.eteinte()
+
+def diagnostic():
+    """Au moment d'un échec : ce qui bloque, pas seulement ce qui est affiché."""
+    for titre, c in (("travaux en attente", "cat /proc/cmdline; systemctl is-system-running; systemctl list-jobs --no-pager; systemctl --failed --no-pager --no-legend"),
+                     ("services de l'affichage", "systemctl status --no-pager -n 15 plymouth-quit plymouth-quit-wait plymouth-start plasmalogin tippos-logo-fin systemd-user-sessions 2>&1 | cut -c1-220"),
+                     ("sessions et programmes", "loginctl --no-pager; ps -eo pid,ppid,user,etimes,stat,wchan:20,args --sort=start_time | grep -vE '\\[.*\\]$' | cut -c1-200 | tail -n 70"),
+                     ("journal", "journalctl -b --no-pager -o short-monotonic | grep -vE 'audit|kernel:' | cut -c1-260 | tail -n 160"),
+                     ("plantages", "coredumpctl --no-pager 2>&1 | tail -n 10")):
+        try: note(f"DIAGNOSTIC : {titre}", c, 40)
+        except Exception as e: print(f"   diagnostic « {titre} » impossible : {e}", flush=True)
 
 def bleu(): return vm.part(*ZONE_PRINCIPAL, BLEUS) > .4
 def insister(x, y, delai, quoi):
@@ -170,7 +181,7 @@ def utiliser():
         def pret():
             if vues and time.monotonic() - debut > vues[0]: vm.capture(f"demarrage-{vues.pop(0)}s")
             return sessions("greeter")
-        attendre(pret, 900, "écran de connexion", 5)
+        attendre(pret, 420, "écran de connexion", 5)
         vm.qmp("query-status")            # relève les redémarrages survenus depuis la dernière capture
         if vm.redemarrages: constats.append(f"premier démarrage : la machine a redémarré {vm.redemarrages} fois avant l'écran de connexion")
         attendre(lambda: vm.nuances() > 100, 120, "image à l'écran de connexion"); time.sleep(12); vm.capture("connexion")
