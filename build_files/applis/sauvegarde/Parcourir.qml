@@ -11,7 +11,7 @@ ListView {
     onVisibleChanged: Qt.callLater(() => { const i = visible ? headerItem?.retour : avant; if (i) i.forceActiveFocus(Qt.OtherFocusReason); })
     Keys.onEscapePressed: reculer()
     clip: true; boundsBehavior: Flickable.StopAtBounds
-    model: f.entrees
+    model: f.entrees; currentIndex: -1; keyNavigationEnabled: false
     ScrollBar.vertical: ScrollBar { id: sb; policy: ScrollBar.AsNeeded; padding: 3; width: 11
         contentItem: Rectangle { radius: 3; color: v.pal.texte; opacity: sb.active && sb.size < 1 ? .32 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } } }
 
