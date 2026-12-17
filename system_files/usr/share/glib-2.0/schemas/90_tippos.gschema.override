@@ -1,0 +1,16 @@
+# Applis GTK (GNOME, Chrome, Flatpak) : valeurs de départ. KDE recopie ensuite ici la police, les icônes, le curseur et les boutons choisis dans les Réglages.
+[org.gnome.desktop.interface]
+gtk-theme='adw-gtk3-dark'
+color-scheme='prefer-dark'
+icon-theme='TippOS'
+cursor-theme='breeze_cursors'
+font-name='Google Sans Flex Medium 10'
+document-font-name='Google Sans Flex Medium 10'
+monospace-font-name='Fira Code 10'
+font-antialiasing='grayscale'
+font-hinting='none'
+font-rendering='manual'
+
+[org.gnome.desktop.wm.preferences]
+button-layout=':minimize,maximize,close'
+titlebar-font='Google Sans Flex Semi-Bold 10'

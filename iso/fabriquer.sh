@@ -15,7 +15,7 @@ for i in 1 2 3 4 5 6 7 8; do curl -fL -sS --retry 3 -C - -o "$ISO" "https://down
 curl -fsSL https://fedoraproject.org/fedora.gpg | gpg --batch --import; gpg --batch --output sommes --decrypt "$SOMMES"
 grep "$ISO" sommes | sha256sum -c -
 mkdir -p ajout/images
-cp -r "$ICI/produit" "$W/produit"; mkdir -p "$W/produit/usr/share/fonts/inter"; cp /usr/share/fonts/rsms-inter-fonts/Inter-{Regular,Medium,SemiBold,Bold}.ttf "$W/produit/usr/share/fonts/inter/"
+cp -r "$ICI/produit" "$W/produit"; mkdir -p "$W/produit/usr/share/fonts/inter"; cp /usr/share/fonts/rsms-inter-fonts/Inter-{Regular,Medium,SemiBold,Bold}.ttf /polices/tippos-google-sans-flex/GoogleSansFlex.ttf "$W/produit/usr/share/fonts/inter/"
 find "$W/produit" -type f -exec chmod 644 {} +; chmod 755 "$W/produit/usr/libexec/tippos-installateur" "$W/produit/usr/libexec/tippos-outils/"*
 (cd "$W/produit" && find . | cpio -o -H newc --owner=0:0 --quiet | gzip -9) > ajout/images/product.img
 mkdir -p "$SORTIE"

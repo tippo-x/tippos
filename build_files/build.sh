@@ -2,8 +2,10 @@
 # Recette TippOS : ce qu'on retire, ajoute et règle par-dessus Bazzite.
 # Principe : moins de choses installées, mais tout ce qui est là est réglé d'avance.
 set -euxo pipefail
+# Téléchargements : une coupure du réseau ne doit pas faire rater toute l'image
+export CURL_HOME=/tmp/curl; mkdir -p $CURL_HOME; printf -- '--retry 6\n--retry-delay 5\n--retry-all-errors\n--connect-timeout 30\n' > $CURL_HOME/.curlrc
 
-VERSION_TIPPOS=1.5
+VERSION_TIPPOS=1.6
 export NOM=${NOM:-tippos}; NOM=${NOM##*/}
 DNF="dnf5 -y --setopt=install_weak_deps=False"
 
@@ -57,14 +59,14 @@ rm -f /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /etc/xdg/autostart/org
 
 # Composants compilés dans l'étape précédente : verre liquide, style d'applis, icônes, assistant de bienvenue
 # Un composant compilé pour d'autres bibliothèques que celles de cette image ne se chargerait pas : il est écarté, bruyamment.
-for c in glass darkly dock connexion bienvenue applis; do
+for c in glass darkly dock attente bulles menus panneaux reglages verrou connexion bienvenue applis; do
   [ -d "/composants/$c" ] || continue
-  M=$(find "/composants/$c" -type f \( -name '*.so*' -o -path '*/bin/*' \) -exec ldd {} \; 2>&1 | grep -E 'not found|no version information' | sort -u | head -5 || true)
+  M=$(find "/composants/$c" -type f \( -name '*.so*' -o -path '*/bin/*' -o -path '*/libexec/*' \) -exec ldd {} \; 2>&1 | grep -E 'not found|no version information' | sort -u | head -5 || true)
   [ -z "$M" ] && continue
   echo "::warning title=TippOS::$c incompatible avec cette image, écarté : $(tr '\n' ' ' <<< "$M")"; ECARTES="${ECARTES:-} $c"
   [ "$c" = bienvenue ] || [ "$c" = applis ] || [ "$c" = connexion ] && { echo "::error::$c est indispensable"; exit 1; }
 done
-for c in glass darkly dock connexion icones bienvenue applis; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
+for c in glass darkly dock attente bulles menus panneaux reglages verrou connexion icones bienvenue applis; do case " ${ECARTES:-} " in *" $c "*) continue ;; esac; [ -d "/composants/$c" ] && cp -a "/composants/$c/." /; done
 [ -f /composants/alertes.txt ] && { echo "::warning::$(tr '\n' ' ' < /composants/alertes.txt)"; }
 rm -rf /usr/share/plasma/desktoptheme/darkly /usr/share/color-schemes/Darkly.colors /usr/lib64/cmake/Darkly /usr/share/applications/{darklystyleconfig,kcm_darklydecoration}.desktop
 
@@ -79,7 +81,7 @@ fi
 for f in /usr/lib/system-release /usr/lib/fedora-release /etc/system-release /etc/fedora-release; do [ -f "$f" ] && [ ! -L "$f" ] && sed -i 's/^Bazzite/TippOS/' "$f"; done; cat /etc/system-release
 
 # Outils de contributeur Fedora : rien à faire dans le menu d'un utilisateur
-grep -rlE '^Name(\[[a-z_A-Z]+\])?=.*(Fedora Account|compte Fedora)' /usr/share/applications | while read -r d; do echo "masqué : $d"; sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$d"; done
+{ grep -rlE '^Name(\[[a-z_A-Z]+\])?=.*(Fedora Account|compte Fedora)' /usr/share/applications || true; } | while read -r d; do echo "masqué : $d"; sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$d"; done
 # Garder dans le menu Démarrer uniquement ce qu'un utilisateur ouvre vraiment
 for f in cardwire-gui firewall-config gkbd-keyboard-display gnome-disk-image-mounter gnome-disk-image-writer nvidia-settings kdesystemsettings signon-ui yad-icon-browser \
          org.kde.kinfocenter org.kde.kwalletmanager org.kde.klipper org.kde.plasma.emojier org.kde.knewstuff-dialog6 org.gnupg.pinentry-qt org.kde.kdeconnect.sms org.kde.kdeconnect.app \
@@ -189,12 +191,28 @@ systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-
 # Message « Système de fichiers non pris en charge » à chaque clé USB : inquiétant et inutile
 systemctl --global disable ntfs-nag.service 2>/dev/null || true; rm -f /usr/lib/systemd/user/ntfs-nag.service
 
+# Barre du haut de 34 px : KDE la forçait à 44, la taille des coins ronds du Dock, alors qu'elle n'en a pas
+P=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/views/Panel.qml
+sed -i 's/readonly property int minPanelHeight: translucentItem.minimumDrawingHeight$/readonly property int minPanelHeight: panel.floating ? translucentItem.minimumDrawingHeight : Math.min(translucentItem.minimumDrawingHeight, 28)/' $P
+grep -q 'panel.floating ? translucentItem' $P || echo "::warning title=TippOS::KDE a changé Panel.qml : barre du haut de 44 px"
+
+# Démarrage : la connexion et le bureau d'abord
+bash /ctx/demarrage.sh
+# Applis des autres familles : fournies (images, PDF, archives…), GTK et Chrome, boutique, terminal.
+# Si l'une change à la source, l'image sort quand même avec l'écran d'origine : les mises à jour de sécurité ne doivent jamais attendre un dessin.
+bash /ctx/applis-kde.sh
+bash /ctx/gtk.sh || echo "::warning title=TippOS::Applis GTK : thème d'origine"
+python3 /ctx/boutique.py || echo "::warning title=TippOS::Boutique d'origine (Bazaar a changé)"
+python3 /ctx/terminal.py || echo "::warning title=TippOS::Terminal d'origine (Konsole a changé)"
 ### 6. CACHES ET DÉMARRAGE ##################################################
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
 fc-cache -f
 update-desktop-database /usr/share/applications || true
 glib-compile-schemas /usr/share/glib-2.0/schemas || true
 # L'image de démarrage contient l'écran de boot : on la refait pour y mettre le logo TippOS.
+# Un seul logo, au centre, du démarrage jusqu'au bureau. Les petites images des fenêtres (mot de passe du disque chiffré) viennent du thème « spinner ».
+T=/usr/share/plymouth/themes; for i in bullet capslock entry keyboard keymap-render lock box; do [ -f $T/spinner/$i.png ] && [ ! -f $T/tippos/$i.png ] && cp $T/spinner/$i.png $T/tippos/; done
+plymouth-set-default-theme tippos; [ "$(plymouth-set-default-theme)" = tippos ] || { echo "::error::Thème de démarrage absent"; exit 1; }
 KV=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core | tail -1)
 export DRACUT_NO_XATTR=1; mkdir -p "$(realpath -m /root)"
 dracut --force --no-hostonly --reproducible --zstd --kver "$KV" --add "ostree fido2" "/usr/lib/modules/$KV/initramfs.img"

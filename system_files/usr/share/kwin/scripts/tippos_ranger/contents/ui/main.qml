@@ -35,7 +35,7 @@ Item {
     readonly property color encre: clair ? "#1b1d22" : "#f2f3f6"
     readonly property color doux: clair ? "#8a8d96" : "#9a9ea8"
     readonly property color accent: "#4f7cff"
-    readonly property string police: "Inter"
+    readonly property string police: Qt.application.font.family
     readonly property int espace: 8        // vide entre deux fenêtres
 
     // ---- dispositions : [x, y, largeur, hauteur] entre 0 et 1

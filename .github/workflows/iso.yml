@@ -24,7 +24,7 @@ jobs:
       - name: Tester l'installateur (choix du disque, recette, comptes)
         run: for t in moteur relais pin versions confort jeux aide monpc sauvegarde atelier raccourcis; do python3 -B iso/tests/test_$t.py || exit 1; done
       - name: Fabriquer l'ISO
-        run: mkdir -p sortie && sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie
+        run: mkdir -p sortie && sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/fonts:/polices:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie
       - name: Garder l'ISO de test
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,27 +1,30 @@
 [Common]
 CornerRadius=16
 ShadowSize=ShadowLarge
-ShadowStrength=80
-ShadowColor=0,0,0
+ShadowStrength=110
+ShadowColor=0,0,20
 OutlineCloseButton=false
 FloatingTitlebar=false
 
 [Style]
 AnimationsDuration=160
 MenuOpacity=58
-DolphinSidebarOpacity=48
-MenuBarOpacity=62
-ToolBarOpacity=62
-TabBarOpacity=62
+DolphinSidebarOpacity=80
+DolphinViewOpacity=88
+MenuBarOpacity=88
+ToolBarOpacity=88
+TabBarOpacity=88
 AdjustToDarkThemes=false
 WindowDragMode=WD_MINIMAL
 ViewDrawFocusIndicator=false
-NewDolphinSelectionStyle=true
+NewDolphinSelectionStyle=false
 ScrollBarAddLineButtons=0
 ScrollBarSubLineButtons=0
+SplitterProxyWidth=8
 
 [Windeco]
-TitleAlignment=AlignCenter
+OtherCornerRadius=20
+TitleAlignment=AlignCenterFullWidth
 ButtonSize=ButtonDefault
 DrawHighlight=true
 DrawTitleBarSeparator=false
@@ -29,3 +32,4 @@ BlurTransparentTitleBar=true
 MatchInactiveTitleBar=true
 OutlineEnabled=true
 RoundedCorners=true
+AnimationsDuration=120

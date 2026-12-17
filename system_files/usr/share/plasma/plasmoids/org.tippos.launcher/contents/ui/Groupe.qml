@@ -1,6 +1,5 @@
 import QtQuick
-import org.kde.plasma.components as PC3
-import org.kde.kirigami as Kirigami
+import "Textes.js" as Textes
 
 // Un groupe de résultats : un titre discret puis ses lignes.
 // « source » : modèle d'un runner KDE ; « tableau » : lignes locales (actions, web).
@@ -25,13 +24,11 @@ Column {
     width: parent ? parent.width : 0
     spacing: 2
 
-    PC3.Label {
+    Texte {
         visible: !g.meilleur
         text: g.titre
-        leftPadding: 12; topPadding: 8; bottomPadding: 2
-        font.pointSize: Kirigami.Theme.smallFont.pointSize
-        font.weight: Font.DemiBold
-        opacity: .55
+        leftPadding: 12; topPadding: 16; bottomPadding: 6
+        px: 14; font.weight: 650; second: true
     }
     // Lignes d'un runner
     Repeater {
@@ -45,13 +42,14 @@ Column {
             width: g.width
             sourceComponent: Ligne {
                 id: l
-                titre: rang.model.display ?? ""
-                sous: rang.model.description ?? ""
-                icone: rang.model.decoration
+                titre: g.gid === 0 ? Textes.nom(rang.model.favoriteId, rang.model.display ?? "", Qt.locale().name) : (rang.model.display ?? "")
+                sous: g.moteur.racine.estEspace(rang.model.description) ? g.moteur.tr("espace") : (rang.model.description ?? "")
+                glyphe: typeof rang.model.decoration === "string" && rang.model.decoration.endsWith("-symbolic") ? rang.model.decoration : ""      // une icône nue reçoit la même pastille que les nôtres
+                icone: g.moteur.racine.iconeDe(rang.model.description, rang.model.decoration)
                 grand: g.meilleur
                 reponse: g.reponse
                 courant: g.moteur.cg === g.gid && g.moteur.ci === rang.index
-                aide: !courant ? "" : (g.reponse ? "↵  " + (g.moteur.copie ? g.moteur.tr("copie") : g.moteur.tr("copier")) : "↵")
+                aide: g.moteur.tr(!g.reponse ? "ouvrir" : g.moteur.copie ? "copie" : "copier")
                 onMontrer: item => g.montrer(item)
                 onDevient: g.moteur.actif = l
                 onPart: if (g.moteur.actif === l) g.moteur.actif = null
@@ -76,10 +74,9 @@ Column {
                 id: ll
                 titre: rangL.modelData.titre
                 sous: rangL.modelData.sous ?? ""
-                icone: rangL.modelData.icone
+                glyphe: rangL.modelData.icone
                 grand: g.meilleur
                 courant: g.moteur.cg === g.gid && g.moteur.ci === rangL.index
-                aide: courant ? "↵" : ""
                 onMontrer: item => g.montrer(item)
                 onDevient: g.moteur.actif = ll
                 onPart: if (g.moteur.actif === ll) g.moteur.actif = null

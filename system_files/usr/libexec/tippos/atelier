@@ -317,6 +317,12 @@ def ollama_demarrer():
     return 0 if ollama_attendre(90) else code_de(1, "L'IA n'a pas répondu à temps")
 def ollama_arreter(): return 0 if lancer(["podman", "stop", "-t", "10", OLLAMA_NOM], timeout=60).returncode == 0 else 1
 
+def ollama_retirer():
+    """Retire l'IA, ses modèles et son image, et rend toute la place. Ne touche que ce que TippOS a créé lui-même."""
+    lancer(["podman", "rm", "--force", "--time", "10", OLLAMA_NOM], timeout=120); lancer(["podman", "volume", "rm", "--force", "tippos-ollama"], timeout=120)
+    for i in (OLLAMA_IMAGE, OLLAMA_IMAGE_AMD): lancer(["podman", "rmi", i], timeout=180)
+    return 0 if analyser_podman(lancer(["podman", "ps", "-a", "--format", "{{.Names}}|{{.State}}"], timeout=30).stdout) is None else 1
+
 def ollama_modele(n):
     if n not in MODELES: return 1
     if not ollama_attendre(3) and ollama_demarrer(): return 1
@@ -353,6 +359,7 @@ def main(argv):
     elif a == ["ollama", "installer"]: sys.exit(ollama_installer())
     elif a == ["ollama", "demarrer"]: sys.exit(ollama_demarrer())
     elif a == ["ollama", "arreter"]: sys.exit(ollama_arreter())
+    elif a == ["ollama", "retirer"]: sys.exit(ollama_retirer())
     elif len(a) == 3 and a[:2] == ["ollama", "modele"]: sys.exit(ollama_modele(a[2]))
     elif len(a) == 3 and a[:2] == ["ollama", "oublier"]: sys.exit(ollama_oublier(a[2]))
     elif len(a) == 3 and a[:2] == ["ollama", "discuter"] and NOM_MODELE.match(a[2]): terminal(["podman", "exec", "-it", OLLAMA_NOM, "ollama", "run", a[2]])

@@ -5,12 +5,12 @@ import QtQuick.Controls.Basic
 ApplicationWindow {
     id: f
     visible: true
-    width: 700; height: 820; minimumWidth: 560; minimumHeight: 560
+    width: 760; height: 800; minimumWidth: 640; minimumHeight: 560
     title: t("Comfort", "Confort", "見やすさ・聞きやすさ")
     SystemPalette { id: systeme }
-    readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window })
-    color: Qt.alpha(systeme.window, .72)
-    font.family: "Inter"; font.pixelSize: 15
+    readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
+    color: Qt.alpha(systeme.window, .80)
+    font.family: Qt.application.font.family; font.weight: Font.Medium; font.pixelSize: 14
 
     readonly property int l: Qt.locale().name.startsWith("fr") ? 1 : Qt.locale().name.startsWith("ja") ? 2 : 0
     function t(en, fr, ja) { return l === 1 ? fr : l === 2 ? ja : en; }
@@ -51,6 +51,10 @@ ApplicationWindow {
         Systeme.verre(f);
         if (demo) { cas(demo); if (arg("--capture")) minuteur.start(); if (demo === "bas") bas.start(); } else lire();
     }
+    // Une commande rapide ne doit rien faire clignoter : l'attente ne se montre qu'au bout d'un moment
+    property bool lent: false
+    onOccupeChanged: lent = false
+    Timer { interval: 400; running: f.occupe; onTriggered: f.lent = true }
     Timer { id: bas; interval: 500; onTriggered: defil.contentY = Math.max(0, defil.contentHeight - defil.height) }
     Timer { id: minuteur; interval: 1400; onTriggered: { Systeme.capturer(f, f.arg("--capture")); Qt.quit(); } }
 
@@ -66,133 +70,137 @@ ApplicationWindow {
         }
     }
 
-    component Etiquette: Text { color: Qt.alpha(f.pal.texte, .62); font.pixelSize: 12; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: .6 }
-    component Aide: Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, .78); font.pixelSize: 14 }
-    component Touche: Rectangle {
-        property alias texte: tt.text
-        implicitWidth: tt.implicitWidth + 20; implicitHeight: 30; radius: 8
-        color: Qt.alpha(f.pal.texte, .10); border { width: 1; color: Qt.alpha(f.pal.texte, .18) }
-        Text { id: tt; anchors.centerIn: parent; color: f.pal.texte; font.pixelSize: 14; font.weight: Font.DemiBold }
+    readonly property color doux: Qt.alpha(pal.texte, .72)
+    readonly property int largeurVignette: Math.max(90, Math.min(112, (width - 302) / 4))
+    function choisir(nom, valeur) { if (!occupe) regler(nom, valeur); }
+
+    component Rubrique: Intertitre { pal: f.pal; color: f.doux }
+    component Reglage: Ligne { pal: f.pal; couleurDetail: f.doux }
+    component Choix: Vignettes { pal: f.pal; largeur: f.largeurVignette }
+    component Bascule: Interrupteur {
+        property bool etat
+        signal demande(string v)
+        pal: f.pal; checked: etat
+        onToggled: { if (f.occupe) checked = Qt.binding(() => etat); else demande(checked ? "oui" : "non"); }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
-    // Une rubrique : titre, explication, puis son contenu
-    component Rubrique: Carte {
-        id: r
-        property string titre: ""
-        property string aide: ""
-        default property alias contenu: corps.data
-        pal: f.pal
-        Layout.fillWidth: true
-        implicitHeight: cl.implicitHeight + 36
-        ColumnLayout { id: cl; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 } spacing: 10
-            Etiquette { text: r.titre }
-            Aide { visible: r.aide !== ""; text: r.aide }
-            ColumnLayout { id: corps; Layout.fillWidth: true; spacing: 10 }
-        }
+    component Touche: Row {
+        property string touches
+        property string effet
+        spacing: 8
+        Rectangle { width: tt.implicitWidth + 18; height: 26; radius: 7; color: Qt.alpha(f.pal.texte, .10); border { width: 1; color: Qt.alpha(f.pal.texte, .18) }
+            Text { id: tt; anchors.centerIn: parent; text: touches; color: f.pal.texte; font { pixelSize: 13; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting } } }
+        Text { anchors.verticalCenter: parent.verticalCenter; text: effet; color: f.doux; font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
     }
 
-    ColumnLayout {
-        anchors { fill: parent; margins: 28; bottomMargin: 20 }
-        spacing: 12
-        RowLayout { spacing: 14; Layout.fillWidth: true
-            Image { source: "file:///usr/share/icons/hicolor/scalable/apps/tippos.svg"; sourceSize: Qt.size(112, 112); Layout.preferredWidth: 48; Layout.preferredHeight: 48 }
-            ColumnLayout { spacing: 0; Layout.fillWidth: true
-                Text { text: f.title; color: f.pal.texte; font.pixelSize: 28; font.weight: Font.Bold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                Text { text: f.t("Easier to see, read and hear. Every change applies right now.", "Voir, lire et entendre mieux. Chaque réglage s'applique tout de suite.", "見やすく、読みやすく、聞きやすく。変更はすぐに反映されます。")
-                    color: Qt.alpha(f.pal.texte, .78); font.pixelSize: 15; Layout.fillWidth: true; wrapMode: Text.Wrap }
+    Attente { pal: f.pal; taille: 28; anchors.centerIn: parent; visible: f.lent && !f.e }
+
+    Defilement {
+        id: defil
+        anchors.fill: parent; pal: f.pal; bottomMargin: avis.visible ? avis.height + 12 : 0
+        EnTete { width: parent.width; pal: f.pal; icone: "tippos-confort"; titre: f.title
+            phrase: f.t("See, read and hear more easily.", "Voir, lire et entendre mieux.", "見やすく、読みやすく、聞きやすく。")
+            Item { width: remise.width + 32; height: remise.height
+                Attente { pal: f.pal; visible: f.lent && !!f.e; y: (parent.height - height) / 2; x: remise.enabled ? 0 : parent.width - width }
+                Bouton { id: remise; anchors.right: parent.right; pal: f.pal; enabled: !!f.e && f.e.modifie; opacity: enabled ? 1 : 0; Accessible.ignored: !enabled
+                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                    text: f.t("Put everything back as before", "Tout remettre comme avant", "すべて元に戻す"); onClicked: if (!f.occupe) f.toutRemettre() }
             }
         }
 
-        Carte { pal: f.pal; Layout.fillWidth: true; visible: f.message !== "" && !f.occupe; border.color: "#ff6b6b"; implicitHeight: txt.implicitHeight + 28
-            Text { id: txt; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 18 } wrapMode: Text.Wrap; color: f.pal.texte
-                text: ({
-                    erreur: f.t("That didn't work. Try again in a moment.", "Ça n'a pas marché. Réessaie dans un instant.", "うまくいきませんでした。しばらくしてからもう一度お試しください。"),
-                    absente: f.t("This font is not on this computer, so nothing was changed.", "Cette police n'est pas sur cet ordinateur, donc rien n'a changé.", "このフォントはこのコンピューターにないため、何も変更していません。"),
-                    illisible: f.t("Can't read the current settings. You can still try a change.", "Impossible de lire les réglages actuels. Tu peux quand même essayer un changement.", "現在の設定を読み取れません。変更はお試しいただけます。")
-                })[f.message] ?? "" }
-        }
+        Column { id: pile; width: parent.width; spacing: 10; visible: !!f.e; opacity: f.lent ? .6 : 1
+            Behavior on opacity { NumberAnimation { duration: 160 } }
 
-        BusyIndicator { visible: f.occupe && !f.e; running: visible; Layout.alignment: Qt.AlignHCenter }
-
-        Flickable {
-            id: defil
-            Layout.fillWidth: true; Layout.fillHeight: true
-            clip: true; contentWidth: width; contentHeight: pile.implicitHeight + 4
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-            visible: !!f.e
-            ColumnLayout { id: pile; width: defil.width - 12; spacing: 12; enabled: !f.occupe; opacity: f.occupe ? .6 : 1
-
-                Rubrique { titre: f.t("Text size", "Taille du texte", "文字の大きさ")
-                    aide: f.t("Makes the text of the system and of most apps bigger. A few apps need to be closed and opened again.", "Agrandit le texte du système et de la plupart des applis. Quelques applis demandent d'être fermées puis rouvertes.", "システムとほとんどのアプリの文字を大きくします。一部のアプリは、いったん閉じて開き直す必要があります。")
-                    Choix { pal: f.pal; Layout.fillWidth: true; courant: f.e ? f.e.texte : ""; onChoisi: v => f.regler("texte", v)
-                        options: [{ v: "normal", label: f.t("Normal", "Normal", "ふつう"), apercu: "Aa", taille: 18 }, { v: "grand", label: f.t("Large", "Grand", "大きい"), apercu: "Aa", taille: 23 },
-                                  { v: "tres-grand", label: f.t("Very large", "Très grand", "とても大きい"), apercu: "Aa", taille: 29 }, { v: "enorme", label: f.t("Huge", "Énorme", "特大"), apercu: "Aa", taille: 37 }] }
+            Rubrique { text: f.t("Seeing and reading", "Voir et lire", "見る・読む") }
+            Groupe { pal: f.pal; width: parent.width
+                Reglage { id: rt; titre: f.t("Text size", "Taille du texte", "文字の大きさ")
+                    detail: f.t("For the system and most apps", "Pour le système et presque toutes les applis", "システムとほとんどのアプリ")
+                    info: f.t("A few apps need to be closed and opened again.", "Quelques applis demandent d'être fermées puis rouvertes.", "一部のアプリは、いったん閉じて開き直す必要があります。")
+                    Choix { sujet: rt.titre; courant: f.e ? f.e.texte : ""; onChoisi: v => f.choisir("texte", v)
+                        options: [{ v: "normal", label: f.t("Normal", "Normal", "ふつう"), lettres: "Aa", taille: 18 }, { v: "grand", label: f.t("Large", "Grand", "大きい"), lettres: "Aa", taille: 23 },
+                                  { v: "tres-grand", label: f.t("Very large", "Très grand", "とても大きい"), lettres: "Aa", taille: 29 }, { v: "enorme", label: f.t("Huge", "Énorme", "特大"), lettres: "Aa", taille: 37 }] }
                 }
-
-                Rubrique { titre: f.t("Mouse pointer", "Curseur de la souris", "マウスカーソル")
-                    aide: f.t("Easier to find on the screen. Apps that are already open may keep the old size until you reopen them.", "Plus facile à retrouver sur l'écran. Les applis déjà ouvertes gardent parfois l'ancienne taille jusqu'à leur réouverture.", "画面で見つけやすくなります。すでに開いているアプリは、開き直すまで前の大きさのままのことがあります。")
-                    Choix { pal: f.pal; Layout.fillWidth: true; courant: f.e ? f.e.curseur : ""; onChoisi: v => f.regler("curseur", v)
-                        options: [{ v: "normal", label: f.t("Normal", "Normal", "ふつう"), apercu: "↖", taille: 24 }, { v: "grand", label: f.t("Large", "Grand", "大きい"), apercu: "↖", taille: 36 },
-                                  { v: "tres-grand", label: f.t("Very large", "Très grand", "とても大きい"), apercu: "↖", taille: 48 }] }
+                Reglage { id: rc; titre: f.t("Pointer", "Curseur", "マウスカーソル")
+                    detail: f.t("Easier to find on the screen", "Plus facile à retrouver à l'écran", "画面で見つけやすくなります")
+                    info: f.t("Apps that are already open may keep the old size until you reopen them.", "Les applis déjà ouvertes gardent parfois l'ancienne taille jusqu'à leur réouverture.", "すでに開いているアプリは、開き直すまで前の大きさのままのことがあります。")
+                    Choix { sujet: rc.titre; courant: f.e ? f.e.curseur : ""; onChoisi: v => f.choisir("curseur", v)
+                        options: [{ v: "normal", label: f.t("Normal", "Normal", "ふつう"), curseur: 24 }, { v: "grand", label: f.t("Large", "Grand", "大きい"), curseur: 36 },
+                                  { v: "tres-grand", label: f.t("Very large", "Très grand", "とても大きい"), curseur: 48 }] }
                 }
+                Reglage { id: rp; visible: !!f.e && (f.e.polices.atkinson || f.e.polices.opendyslexic)
+                    titre: f.t("Easier font", "Police plus lisible", "読みやすいフォント")
+                    detail: f.t("For dyslexia or tired eyes", "Pour la dyslexie ou la vue fatiguée", "ディスレクシアや見えにくさに")
+                    info: f.t("It applies to the text of the system and of most apps.", "Elle s'applique au texte du système et de la plupart des applis.", "システムとほとんどのアプリの文字に使われます。")
+                    Choix { sujet: rp.titre; courant: f.e ? f.e.police : ""; onChoisi: v => f.choisir("police", v)
+                        options: [{ v: "defaut", label: f.t("Usual", "Habituelle", "いつもの"), lettres: "Abc 123" }]
+                            .concat(f.e && f.e.polices.atkinson ? [{ v: "atkinson", label: "Atkinson Hyperlegible", lettres: "Abc 123", famille: "Atkinson Hyperlegible Next" }] : [])
+                            .concat(f.e && f.e.polices.opendyslexic ? [{ v: "opendyslexic", label: "OpenDyslexic", lettres: "Abc 123", taille: 18, famille: "OpenDyslexic" }] : []) }
+                }
+            }
 
-                Rubrique { titre: f.t("Colors for color blindness", "Couleurs pour les daltoniens", "色覚のための色補正")
-                    aide: f.t("Changes the colors of the whole screen so that they are easier to tell apart. Pick the kind that fits you, and look at the colors below.", "Change les couleurs de tout l'écran pour mieux les distinguer. Choisis celle qui te convient, et regarde les couleurs ci-dessous.", "画面全体の色を、見分けやすい色に変えます。合うものを選び、下の色を見て確かめてください。")
-                    Choix { pal: f.pal; Layout.fillWidth: true; courant: f.e ? f.e.daltonisme : ""; onChoisi: v => f.regler("daltonisme", v)
-                        options: [{ v: "aucun", label: f.t("None", "Aucune", "なし") }, { v: "protanopie", label: f.t("Little red (protanopia)", "Peu de rouge (protanopie)", "赤が弱い（1型）") },
-                                  { v: "deuteranopie", label: f.t("Little green (deuteranopia)", "Peu de vert (deutéranopie)", "緑が弱い（2型）") }, { v: "tritanopie", label: f.t("Little blue (tritanopia)", "Peu de bleu (tritanopie)", "青が弱い（3型）") }] }
-                    RowLayout { Layout.fillWidth: true; spacing: 6
+            Rubrique { text: f.t("Colors for color blindness", "Couleurs pour les daltoniens", "色覚のための色補正") }
+            Groupe { pal: f.pal; width: parent.width
+                Reglage { id: rd; titre: f.t("Correction", "Correction", "色の補正")
+                    detail: f.t("Changes the colors of the whole screen", "Change les couleurs de tout l'écran", "画面全体の色を変えます")
+                    info: f.t("Pick the kind that fits you, and look at the colors below.", "Choisis celle qui te convient, et regarde les couleurs juste dessous.", "合うものを選び、下の色を見て確かめてください。")
+                    Choix { sujet: f.t("Colors for color blindness", "Couleurs pour les daltoniens", "色覚のための色補正"); courant: f.e ? f.e.daltonisme : ""; onChoisi: v => f.choisir("daltonisme", v)
+                        options: [{ v: "aucun", label: f.t("None", "Aucune", "なし"), couleurs: [1, 1, 1] },
+                                  { v: "protanopie", label: f.t("Little red", "Peu de rouge", "赤が弱い"), note: f.t("Protanopia", "Protanopie", "1型"), couleurs: [0, 1, 1] },
+                                  { v: "deuteranopie", label: f.t("Little green", "Peu de vert", "緑が弱い"), note: f.t("Deuteranopia", "Deutéranopie", "2型"), couleurs: [1, 0, 1] },
+                                  { v: "tritanopie", label: f.t("Little blue", "Peu de bleu", "青が弱い"), note: f.t("Tritanopia", "Tritanopie", "3型"), couleurs: [1, 1, 0] }] }
+                }
+                Reglage { titre: f.t("Try it", "Essaie", "確かめる"); detail: f.t("Can you tell these colors apart?", "Distingues-tu bien ces couleurs ?", "色を見分けられますか？")
+                    Row { width: f.largeurVignette * 4 + 30
                         Repeater { model: [{ c: "#e53935", n: f.t("Red", "Rouge", "赤") }, { c: "#fb8c00", n: f.t("Orange", "Orange", "橙") }, { c: "#fdd835", n: f.t("Yellow", "Jaune", "黄") }, { c: "#43a047", n: f.t("Green", "Vert", "緑") },
                                             { c: "#00acc1", n: f.t("Cyan", "Cyan", "水色") }, { c: "#1e5bd8", n: f.t("Blue", "Bleu", "青") }, { c: "#8e24aa", n: f.t("Purple", "Violet", "紫") }, { c: "#ec407a", n: f.t("Pink", "Rose", "ピンク") }]
-                            ColumnLayout { required property var modelData; Layout.fillWidth: true; Layout.preferredWidth: 1; spacing: 4
-                                Rectangle { Layout.fillWidth: true; implicitHeight: 40; radius: 10; color: modelData.c; border { width: 1; color: Qt.alpha("white", .25) } }
-                                Text { Layout.fillWidth: true; text: modelData.n; horizontalAlignment: Text.AlignHCenter; color: f.pal.texte; font.pixelSize: 12; elide: Text.ElideRight }
+                            Column { required property var modelData; width: parent.width / 8; spacing: 6; topPadding: 4; bottomPadding: 2
+                                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 34; height: 34; radius: 17; color: modelData.c; border { width: 1; color: Qt.alpha(f.pal.texte, .22) } }
+                                Text { width: parent.width; text: modelData.n; horizontalAlignment: Text.AlignHCenter; color: f.doux; font { pixelSize: 12; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
                             }
                         }
                     }
                 }
+            }
 
-                Rubrique { titre: f.t("Animations", "Animations", "アニメーション")
-                    aide: f.t("Fewer movements on the screen, calmer for the eyes. Windows then appear at once.", "Moins de mouvements à l'écran, plus calme pour les yeux. Les fenêtres apparaissent alors d'un coup.", "画面の動きを減らして、目にやさしくします。ウィンドウはすぐに表示されます。")
-                    Choix { pal: f.pal; Layout.fillWidth: true; courant: f.e ? f.e.animations : ""; onChoisi: v => f.regler("animations", v)
-                        options: [{ v: "normales", label: f.t("As usual", "Comme d'habitude", "いつも通り") }, { v: "reduites", label: f.t("Reduced", "Réduites", "減らす") }] }
+            Rubrique { text: f.t("Help", "Aides", "補助機能") }
+            Groupe { pal: f.pal; width: parent.width
+                Reglage { id: ra; glyphe: "vent"; teinte: "lagon"; titre: f.t("Reduce animations", "Réduire les animations", "アニメーションを減らす")
+                    detail: f.t("Calmer for the eyes: windows appear at once", "Plus calme pour les yeux : les fenêtres apparaissent d'un coup", "目にやさしく、ウィンドウがすぐに表示されます")
+                    Bascule { etat: !!f.e && f.e.animations === "reduites"; Accessible.name: ra.titre; onDemande: v => f.regler("animations", v === "oui" ? "reduites" : "normales") }
                 }
-
-                Rubrique { titre: f.t("Font that is easier to read", "Police plus facile à lire", "読みやすいフォント")
-                    visible: !!f.e && (f.e.polices.atkinson || f.e.polices.opendyslexic)
-                    aide: f.t("Helps with dyslexia and poor eyesight. It applies to the text of the system and of most apps.", "Aide en cas de dyslexie ou de vue fatiguée. Elle s'applique au texte du système et de la plupart des applis.", "ディスレクシアや見えにくさを助けます。システムとほとんどのアプリの文字に使われます。")
-                    Choix { pal: f.pal; Layout.fillWidth: true; courant: f.e ? f.e.police : ""; onChoisi: v => f.regler("police", v)
-                        options: [{ v: "defaut", label: f.t("Usual", "Habituelle", "いつもの"), apercu: "Abc 123", taille: 20 }]
-                            .concat(f.e && f.e.polices.atkinson ? [{ v: "atkinson", label: "Atkinson Hyperlegible", apercu: "Abc 123", taille: 20, famille: "Atkinson Hyperlegible Next" }] : [])
-                            .concat(f.e && f.e.polices.opendyslexic ? [{ v: "opendyslexic", label: "OpenDyslexic", apercu: "Abc 123", taille: 20, famille: "OpenDyslexic" }] : []) }
-                }
-
-                Rubrique { titre: f.t("Screen magnifier", "Loupe de l'écran", "画面拡大鏡")
-                    aide: f.t("Zooms into a part of the screen. Turn it on, then use these keys:", "Agrandit une partie de l'écran. Active-la, puis utilise ces touches :", "画面の一部を拡大します。オンにして、次のキーを使います。")
-                    RowLayout { Layout.fillWidth: true; spacing: 8; visible: !!f.e && f.e.loupe
-                        Touche { texte: "Win  +" } Text { text: f.t("zoom in", "agrandir", "拡大"); color: f.pal.texte }
-                        Touche { texte: "Win  −" } Text { text: f.t("zoom out", "réduire", "縮小"); color: f.pal.texte }
-                        Touche { texte: "Win  0" } Text { text: f.t("back to normal", "taille normale", "元に戻す"); color: f.pal.texte }
-                        Item { Layout.fillWidth: true }
+                Reglage { id: rl; glyphe: "loupe"; teinte: "bleu"; titre: f.t("Screen magnifier", "Loupe de l'écran", "画面拡大鏡")
+                    detail: f.t("Zooms into a part of the screen", "Agrandit une partie de l'écran", "画面の一部を拡大します")
+                    dessous: Flow { width: parent.width; spacing: 8; topPadding: 2; visible: !!f.e && f.e.loupe; height: visible ? implicitHeight : 0
+                        Touche { touches: "Win  +"; effet: f.t("zoom in", "agrandir", "拡大"); rightPadding: 8 }
+                        Touche { touches: "Win  −"; effet: f.t("zoom out", "réduire", "縮小"); rightPadding: 8 }
+                        Touche { touches: "Win  0"; effet: f.t("normal size", "taille normale", "元に戻す") }
                     }
-                    Bouton { pal: f.pal; principal: !!f.e && !f.e.loupe; text: f.e && f.e.loupe ? f.t("Turn the magnifier off", "Désactiver la loupe", "拡大鏡をオフにする") : f.t("Turn the magnifier on", "Activer la loupe", "拡大鏡をオンにする")
-                        onClicked: f.regler("loupe", f.e.loupe ? "non" : "oui") }
+                    Bascule { etat: !!f.e && f.e.loupe; Accessible.name: rl.titre; onDemande: v => f.regler("loupe", v) }
                 }
-
-                Rubrique { titre: f.t("Screen reader", "Lecteur d'écran", "スクリーンリーダー")
-                    visible: !!f.e && f.e.lecteur.disponible
-                    aide: f.t("Reads aloud what is on the screen. Start it here, and stop it here when you don't need it.", "Lit à voix haute ce qui est à l'écran. Lance-le ici, et arrête-le ici quand tu n'en as plus besoin.", "画面の内容を声で読み上げます。ここで開始し、不要になったらここで停止します。")
-                    Bouton { pal: f.pal; principal: !!f.e && !f.e.lecteur.actif; text: f.e && f.e.lecteur.actif ? f.t("Stop the screen reader", "Arrêter le lecteur d'écran", "スクリーンリーダーを停止") : f.t("Start the screen reader", "Lancer le lecteur d'écran", "スクリーンリーダーを開始")
-                        onClicked: f.regler("lecteur", f.e.lecteur.actif ? "non" : "oui") }
+                Reglage { id: re; visible: !!f.e && f.e.lecteur.disponible; glyphe: "son"; teinte: "violet"; titre: f.t("Screen reader", "Lecteur d'écran", "スクリーンリーダー")
+                    detail: f.t("Reads aloud what is on the screen", "Lit à voix haute ce qui est à l'écran", "画面の内容を声で読み上げます")
+                    Bascule { etat: !!f.e && f.e.lecteur.actif; Accessible.name: re.titre; onDemande: v => f.regler("lecteur", v) }
                 }
             }
         }
+    }
 
-        RowLayout { Layout.fillWidth: true; spacing: 12
-            BusyIndicator { visible: f.occupe && !!f.e; running: visible; implicitWidth: 32; implicitHeight: 32 }
-            Item { Layout.fillWidth: true }
-            Bouton { pal: f.pal; principal: !!f.e && f.e.modifie; enabled: !f.occupe && !!f.e && f.e.modifie
-                text: f.t("Put everything back as before", "Tout remettre comme avant", "すべて元に戻す"); onClicked: f.toutRemettre() }
-        }
+    // Un problème se voit où qu'on soit dans la page, sans rien déplacer
+    Rectangle {
+        id: avis
+        readonly property bool montre: f.message !== "" && !f.occupe
+        readonly property var mots: ({
+            erreur: [f.t("That didn't work", "Ça n'a pas marché", "うまくいきませんでした"), f.t("Try again in a moment.", "Réessaie dans un instant.", "しばらくしてからもう一度お試しください。")],
+            absente: [f.t("Nothing was changed", "Rien n'a changé", "変更していません"), f.t("This font is not on this computer.", "Cette police n'est pas sur cet ordinateur.", "このフォントはこのコンピューターにありません。")],
+            illisible: [f.t("Can't read the current settings", "Impossible de lire les réglages actuels", "現在の設定を読み取れません"), f.t("You can still try a change.", "Tu peux quand même essayer un changement.", "変更はお試しいただけます。")]
+        })[f.message] ?? dernier
+        property var dernier: ["", ""]
+        onMotsChanged: dernier = mots
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 28; rightMargin: 28; bottomMargin: montre ? 20 : 12 }
+        height: lg.height; radius: 16; color: Qt.tint(f.pal.fond, Qt.alpha(f.pal.alerte, .14)); border { width: 1; color: Qt.alpha(f.pal.alerte, .55) }
+        opacity: montre ? 1 : 0; visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 180 } }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Ligne { id: lg; pal: f.pal; glyphe: "alerte"; teinte: "orange"; titre: avis.mots[0]; detail: avis.mots[1]; couleurDetail: Qt.alpha(f.pal.texte, .8); Accessible.role: Accessible.AlertMessage }
     }
 }

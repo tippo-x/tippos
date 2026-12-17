@@ -54,7 +54,7 @@ jobs:
           exit 1
       - name: Fabriquer l'ISO
         if: inputs.version != 'publiée'
-        run: mkdir -p sortie && sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie tippos.essai
+        run: mkdir -p sortie && sudo podman run --rm --privileged -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/fonts:/polices:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie tippos.essai
       - name: Récupérer l'ISO publiée
         if: inputs.version == 'publiée'
         env:

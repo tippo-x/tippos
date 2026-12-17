@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
-import org.kde.plasma.components as PC3
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.taskmanager as TaskManager
 import org.kde.kirigami as Kirigami
@@ -29,20 +29,29 @@ PlasmoidItem {
     Plasmoid.onActivated: ouvrirMenu()      // Win+X
     fullRepresentation: RowLayout {
         id: rangee
-        spacing: 2
+        spacing: 6
         Layout.minimumWidth: implicitWidth
         Layout.preferredWidth: implicitWidth
         MouseArea {
             id: logo
             Layout.fillHeight: true
-            Layout.preferredWidth: Math.round(height * 1.35)
+            Layout.preferredWidth: 40
             hoverEnabled: true
             onPressed: systeme.ouvrir()
-            Rectangle { anchors { fill: parent; margins: 3 } radius: 8; color: Kirigami.Theme.textColor; opacity: logo.containsMouse ? .12 : 0 }
-            Kirigami.Icon { anchors.centerIn: parent; width: 17; height: 17; source: "tippos-symbolic"; isMask: true; color: Kirigami.Theme.textColor }
+            Rectangle { anchors { fill: parent; margins: 3 } radius: height / 2; color: Kirigami.Theme.textColor; opacity: logo.containsMouse ? .14 : 0; Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } } }
+            Kirigami.Icon { anchors.centerIn: parent; width: 22; height: 22; source: "tippos-start"; roundToIconSize: false; animated: false; scale: logo.pressed ? .92 : 1 }
             MenuSysteme { id: systeme; ancre: logo }
             Connections { target: racine; function onOuvrirMenu() { systeme.ouvrir(); } }
         }
-        PC3.Label { text: racine.nomActif; font.weight: Font.Bold; textFormat: Text.PlainText; elide: Text.ElideRight; Layout.maximumWidth: 320; leftPadding: 4 }
+        Text {
+            readonly property real echelle: Math.max(1, Math.min(1.5, Kirigami.Theme.defaultFont.pointSize / 10))
+            text: racine.nomActif
+            textFormat: Text.PlainText
+            color: Kirigami.Theme.textColor
+            font { family: Kirigami.Theme.defaultFont.family; pixelSize: Math.round(14 * echelle); weight: 650 }
+            renderType: Screen.devicePixelRatio % 1 === 0 ? Text.NativeRendering : Text.QtRendering
+            elide: Text.ElideRight
+            Layout.maximumWidth: 320
+        }
     }
 }

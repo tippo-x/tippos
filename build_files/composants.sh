@@ -5,6 +5,8 @@
 # Résultat dans /out, copié ensuite dans l'image. Un composant qui ne compile pas n'arrête pas
 # la fabrication : l'image sort avec le flou standard de KWin, et les mises à jour continuent.
 set -uo pipefail
+# Téléchargements : une coupure du réseau ne doit pas faire rater toute l'image
+export CURL_HOME=/tmp/curl; mkdir -p $CURL_HOME; printf -- '--retry 6\n--retry-delay 5\n--retry-all-errors\n--connect-timeout 30\n' > $CURL_HOME/.curlrc
 
 GLASS_REPO=https://github.com/4v3ngR/kwin-effects-glass.git
 GLASS_REV=a589608d0
@@ -20,7 +22,7 @@ DNF="dnf5 -y --setopt=install_weak_deps=False --setopt=keepcache=False"
 alerte() { echo "::warning title=TippOS::$*"; echo "!! $*" >> /out/alertes.txt; }
 
 # Outils : leur version importe peu.
-$DNF install git cmake ninja-build gcc gcc-c++ extra-cmake-modules gettext pam-devel vulkan-headers libepoxy-devel libdrm-devel wayland-devel \
+$DNF install git cmake ninja-build gcc gcc-c++ extra-cmake-modules gettext pam-devel plasma-wayland-protocols-devel wayland-protocols-devel vulkan-headers libepoxy-devel libdrm-devel wayland-devel \
   || { echo "::error::Outils de compilation introuvables"; exit 1; }
 
 # En-têtes : à la version ET à la révision exactes de l'image. Les dépôts de Fedora avancent plus vite que Bazzite ; compilé contre un Qt ou un
@@ -32,7 +34,7 @@ revision() { # paquet -devel → version-révision de la bibliothèque présente
 }
 ENTETES=(qt6-{qtbase,qtbase-private,qtdeclarative,qttools}-devel
   kf6-{kconfig,kconfigwidgets,kcoreaddons,kcmutils,kcolorscheme,kguiaddons,ki18n,kiconthemes,kwindowsystem,frameworkintegration,kirigami,kio,kglobalaccel,knotifications,kcrash,kservice,kpackage,kdbusaddons,kxmlgui,kwidgetsaddons,ksvg,kitemmodels,kauth,kbookmarks,kcodecs,kcompletion,kitemviews,kjobwidgets,solid,knewstuff,attica,sonnet,ktextwidgets,kirigami-addons}-devel
-  {kwin,kwayland,kdecoration,libplasma,plasma-workspace,plasma-activities,plasma-activities-stats,libksysguard}-devel)
+  {kwin,layer-shell-qt,kwayland,kdecoration,libplasma,plasma-workspace,plasma-activities,plasma-activities-stats,libksysguard}-devel)
 VOULUS=(); for p in "${ENTETES[@]}"; do VOULUS+=("$p-$(revision "$p")"); done
 $DNF install "${VOULUS[@]}" || $DNF install --skip-unavailable --skip-broken "${VOULUS[@]}" || true
 for p in "${ENTETES[@]}"; do                         # ce que les dépôts n'ont plus
@@ -48,11 +50,12 @@ compiler() { # nom dépôt révision options…
   local nom=$1 repo=$2 rev=$3; shift 3
   ( set -e
     git clone -q "$repo" "/tmp/src/$nom"; cd "/tmp/src/$nom"; git checkout -q "$rev"
-    [ "$nom" = darkly ] && { python3 /ctx/boutons-fenetre.py "$PWD" || alerte "Boutons de fenêtre non modifiés"; }
+    [ "$nom" = darkly ] && { python3 /ctx/boutons-fenetre.py "$PWD" || alerte "Boutons de fenêtre non modifiés"; python3 /ctx/menus.py darkly "$PWD" || alerte "Menus des applis : dessin d'origine"; }
+    [ "$nom" = glass ] && { python3 /ctx/verre.py "$PWD" || alerte "Coins du verre non corrigés"; }
     cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF "$@"
     cmake --build build -j"$(nproc)"
     DESTDIR="/out/$nom" cmake --install build --strip
-  ) && echo "== $nom compilé" || { rm -rf "/out/$nom"; alerte "$nom n'a pas compilé (KWin $KWIN, Plasma $PLASMA)"; }
+  ); if [ $? = 0 ]; then echo "== $nom compilé"; else rm -rf "/out/$nom"; alerte "$nom n'a pas compilé (KWin $KWIN, Plasma $PLASMA)"; fi      # pas de « && » après la parenthèse : il annule set -e, et une révision introuvable donnait la dernière version du dépôt, sans un mot
 }
 [ "$DEVEL" = "$KWIN" ] && compiler glass "$GLASS_REPO" "$GLASS_REV" -DGLASS_X11=OFF
 compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
@@ -60,14 +63,39 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
 # Dock : barre d'icônes de KDE (même version que Plasma) + loupe, rebond et enfoncement
 ( set -e; mkdir -p /tmp/src/dock; V=$(rpm -q --qf '%{VERSION}' plasma-desktop)
   curl -fsSL "https://github.com/KDE/plasma-desktop/archive/refs/tags/v$V.tar.gz" | tar xz -C /tmp/src/dock --strip-components=1
-  python3 /ctx/dock.py /tmp/src/dock "$V"; cd /tmp/src/dock
+  python3 /ctx/dock.py /tmp/src/dock "$V"; python3 /ctx/menus.py dock /tmp/src/dock || alerte "Clic droit du Dock : menu d'origine"; python3 /ctx/panneaux.py dock /tmp/src/dock || alerte "Aperçus du Dock : dessin d'origine"; cd /tmp/src/dock
   cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF; cmake --build build -j"$(nproc)"
   DESTDIR=/out/dock cmake --install build --strip; find /out/dock -type f
-) && echo "== dock compilé" || { rm -rf /out/dock; alerte "Dock animé non compilé (Plasma $PLASMA) : barre d'icônes d'origine"; }
+) ; find /out/dock -name '*taskmanager*.so' 2>/dev/null | grep -q . && echo "== dock compilé" || { rm -rf /out/dock; alerte "Dock animé non compilé (Plasma $PLASMA) : barre d'icônes d'origine"; }
+
+# Écran d'attente : celui de KDE, mais qui reste jusqu'à ce que la barre et le Dock soient prêts (même version que Plasma)
+( set -e; mkdir -p /tmp/src/attente; curl -fsSL "https://github.com/KDE/plasma-workspace/archive/refs/tags/v$PLASMA.tar.gz" | tar xz -C /tmp/src/attente --strip-components=3 --wildcards '*/ksplash/ksplashqml'
+  python3 /ctx/attente.py /tmp/src/attente; cd /tmp/src/attente
+  cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr; cmake --build build
+  DESTDIR=/out/attente cmake --install build --strip; find /out/attente -type f
+) ; [ -x /out/attente/usr/bin/ksplashqml ] && echo "== écran d'attente compilé" || { rm -rf /out/attente; alerte "Écran d'attente non compilé (Plasma $PLASMA) : celui de KDE"; }
+
+# Notifications et affichage du volume : ceux de KDE (même version que Plasma), avec le dessin TippOS
+( set -e; mkdir -p /tmp/src/bulles; curl -fsSL "https://github.com/KDE/plasma-workspace/archive/refs/tags/v$PLASMA.tar.gz" | tar xz -C /tmp/src/bulles --strip-components=1
+  python3 /ctx/notifications.py /tmp/src/bulles "$PLASMA"; cd /tmp/src/bulles
+  cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF; cmake --build build -j"$(nproc)"
+  DESTDIR=/out/bulles cmake --install build --strip; find /out/bulles -type f
+) ; [ "$(find /out/bulles -name '*.so' 2>/dev/null | wc -l)" -ge 2 ] && echo "== bulles compilées" || { rm -rf /out/bulles; alerte "Bulles non compilées (Plasma $PLASMA) : affichage d'origine"; }
+
+# Clic droit du bureau, infobulles de la barre, icônes des menus
+python3 /ctx/menus.py bureau /out/menus "$PLASMA"; [ $? = 0 ] || { rm -rf /out/menus; alerte "Menus du bureau non compilés (Plasma $PLASMA) : ceux de KDE"; }
+
+# Réseau, son, Bluetooth, batterie, presse-papiers, zone d'icônes repliée
+bash /ctx/panneaux.sh "$PLASMA"; [ $? = 0 ] || { rm -rf /out/panneaux; alerte "Panneaux non compilés (Plasma $PLASMA) : ceux de KDE"; }
+
+# Réglages (appli de KDE, rangée et redessinée) et écran de connexion (programme de KDE, notre dessin). En cas d'échec, l'image garde ceux de KDE.
+bash /ctx/reglages.sh; [ $? = 0 ] || { rm -rf /out/reglages; alerte "Réglages non compilés (Plasma $PLASMA) : appli d'origine"; }
+bash /ctx/verrou.sh; [ $? = 0 ] || { rm -rf /out/verrou; alerte "Écran de connexion non compilé (Plasma $PLASMA) : celui de KDE"; }
 
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608
-  mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ) || alerte "Icônes Colloid absentes"
+  mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ); [ $? = 0 ] || { rm -rf /out/icones; alerte "Icônes Colloid absentes"; }
+python3 /ctx/icones-lumiere.py /out/icones/usr/share/icons/Colloid || alerte "Icônes d'applis : lumière TippOS non appliquée"
 
 # PIN de connexion (module PAM). S'il ne compile pas, l'image ne doit pas sortir avec une connexion à moitié branchée : build.sh vérifie sa présence.
 mkdir -p /out/connexion/usr/lib64/security && gcc -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=3 -fstack-protector-strong -fPIC -shared -s -Wl,-z,relro,-z,now -o /out/connexion/usr/lib64/security/pam_tippos_pin.so /ctx/connexion/pam_tippos_pin.c -lpam \

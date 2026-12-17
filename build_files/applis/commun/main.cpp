@@ -1,8 +1,10 @@
 // Socle commun des applis TippOS : une petite fenêtre QML (Main.qml de l'appli), et des commandes exécutées sans bloquer l'interface.
 #include <QApplication>
+#include <QFont>
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QScreen>
@@ -12,7 +14,10 @@
 
 class Systeme : public QObject {
     Q_OBJECT
+    // Faux quand « Animations » est coupé dans les réglages de KDE ou dans Confort
+    Q_PROPERTY(bool animations READ animations CONSTANT)
 public:
+    bool animations() const { const QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals"), QSettings::IniFormat); return s.value(QStringLiteral("KDE/AnimationDurationFactor"), 1).toDouble() > 0; }
     using QObject::QObject;
     // Lance une commande et renvoie sa sortie par le signal `fini`.
     Q_INVOKABLE void executer(const QString &id, const QStringList &cmd) { executerAvec(id, cmd, QString()); }
@@ -40,10 +45,31 @@ static double agrandissement() {
     return points > 10 ? qMin(points / 10, 1.4) : 1;
 }
 
+// Avec Tab, la fenêtre défile jusqu'au bouton choisi. Pas avec la souris : on ne clique que ce qu'on voit.
+static void suivreClavier(QQuickWindow *f) {
+    QQuickItem *i = f->activeFocusItem();
+    const int raison = i ? i->property("focusReason").toInt() : -1;
+    if (raison != Qt::TabFocusReason && raison != Qt::BacktabFocusReason) return;
+    for (QQuickItem *p = i->parentItem(); p; p = p->parentItem()) {
+        if (!p->inherits("QQuickFlickable")) continue;
+        auto *contenu = p->property("contentItem").value<QQuickItem *>();
+        if (!contenu) return;
+        const QRectF r = i->mapRectToItem(contenu, QRectF(0, 0, i->width(), i->height()));
+        const double haut = p->property("contentY").toDouble(), vue = p->height(), marge = 28;
+        double y = haut;
+        if (r.top() - marge < haut) y = r.top() - marge;
+        else if (r.bottom() + marge > haut + vue) y = r.bottom() + marge - vue;
+        p->setProperty("contentY", qBound(0., y, qMax(0., p->property("contentHeight").toDouble() - vue)));
+        return;
+    }
+}
+
 int main(int argc, char **argv) {
     const double agrandi = agrandissement();
     if (agrandi > 1) qputenv("QT_SCALE_FACTOR", QByteArray::number(agrandi));
     QApplication app(argc, argv);
+    // Sans les réglages de KDE (autre bureau, essais), la police de TippOS quand même
+    if (!qEnvironmentVariable("XDG_CURRENT_DESKTOP").contains(QLatin1String("KDE"))) { QFont p(QStringLiteral("Google Sans Flex"), 10); p.setWeight(QFont::Medium); QApplication::setFont(p); }
     QApplication::setApplicationName(QStringLiteral("tippos-" TIPPOS_NOM));
     QApplication::setDesktopFileName(QStringLiteral("org.tippos." TIPPOS_NOM));
     QQuickStyle::setStyle(QStringLiteral("Basic"));
@@ -53,6 +79,7 @@ int main(int argc, char **argv) {
     moteur.rootContext()->setContextProperty(QStringLiteral("Systeme"), &systeme);
     moteur.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (moteur.rootObjects().isEmpty()) return 1;
+    if (auto *f = qobject_cast<QQuickWindow *>(moteur.rootObjects().first())) QObject::connect(f, &QQuickWindow::activeFocusItemChanged, f, [f] { suivreClavier(f); }, Qt::QueuedConnection);
     if (auto *f = qobject_cast<QQuickWindow *>(moteur.rootObjects().first()); f && f->screen()) {      // agrandie, la fenêtre doit quand même tenir dans l'écran
         const QSize place = f->screen()->availableGeometry().size() - QSize(40, 70);
         if (agrandi > 1 && (f->width() > place.width() || f->height() > place.height())) { f->setMinimumSize(f->minimumSize().boundedTo(place)); f->resize(f->size().boundedTo(place)); }

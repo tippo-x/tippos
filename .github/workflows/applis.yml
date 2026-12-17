@@ -17,7 +17,7 @@ jobs:
           mkdir -p captures
           # Même préparation que composants.sh (outils et en-têtes), puis seulement le bloc des applis
           { echo "set -uo pipefail"; sed -n '/^mkdir -p \/out/,/^DEVEL=/p' build_files/composants.sh; sed -n '/^# Applis TippOS/,/^find \/out/p' build_files/composants.sh | grep -v '^find /out'; } > build_files/essai.sh
-          sudo docker run --rm -v "$PWD/build_files:/ctx" -v "$PWD/captures:/captures" -e CAPTURES=/captures ghcr.io/tippo-x/tippos-amd:latest bash /ctx/essai.sh
+          sudo docker run --rm -v "$PWD/build_files:/ctx" -v "$PWD/captures:/captures" -v "$PWD/system_files/usr/share/fonts/tippos-google-sans-flex:/usr/share/fonts/tippos-google-sans-flex:ro" -e CAPTURES=/captures ghcr.io/tippo-x/tippos-amd:latest bash /ctx/essai.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: captures, path: captures }

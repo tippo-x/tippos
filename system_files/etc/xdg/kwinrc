@@ -6,6 +6,8 @@ magiclampEnabled=true
 scaleEnabled=false
 tippos_fenetresEnabled=true
 tippos_rangerEnabled=true
+# Assombrissait le Dock et la barre dès qu'un de leurs panneaux s'ouvrait
+dialogparentEnabled=false
 squashEnabled=false
 minimizeallEnabled=true
 
@@ -25,13 +27,13 @@ MenuCornerRadius=16
 TopCornerRadius=16
 BottomCornerRadius=16
 UseDeclaredCornerRadius=false
-Saturation=1.0
+Saturation=1.6
 BlurSaturationCompensation=false
 Brightness=1.0
-PhysicallyBasedRefraction=true
-RefractionStrength=12
-RefractionEdgeSize=18
-RefractionRGBFringing=3
+PhysicallyBasedRefraction=false
+RefractionStrength=0
+RefractionEdgeSize=0
+RefractionRGBFringing=0
 RefractionExcludeWindows=true
 RefractionExcludeTooltips=true
 RimSpecular=false
@@ -54,3 +56,6 @@ library=org.kde.darkly
 theme=Darkly
 BorderSize=None
 BorderSizeAuto=false
+
+[TabBox]
+LayoutName=org.tippos.alttab

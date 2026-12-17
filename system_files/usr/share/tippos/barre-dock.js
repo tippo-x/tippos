@@ -4,24 +4,20 @@ panels().forEach(function (p) { p.remove(); });
 // ---- Barre du haut : menu TippOS, fenêtre active, icônes système, heure ----
 var barre = new Panel;
 barre.location = "top";
-barre.height = 2 * Math.round(gridUnit * 1.55 / 2);
+barre.height = 2 * Math.round(gridUnit * 2.125 / 2);
 barre.floating = false;
 barre.opacity = "translucent";
 var menu = barre.addWidget("org.tippos.menu");
 menu.globalShortcut = "Meta+X";
 barre.addWidget("org.kde.plasma.panelspacer");
-barre.addWidget("org.kde.plasma.systemtray");
+var zone = barre.addWidget("org.kde.plasma.systemtray");          // l'essentiel : réseau, son, saisie ; le reste est dans le centre de contrôle ou sous la flèche
+zone.currentConfigGroup = ["General"];
+zone.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth", "org.kde.plasma.mediacontroller", "org.kde.plasma.keyboardlayout", "org.kde.plasma.keyboardindicator", "org.kde.plasma.manage-inputmethod", "org.kde.kscreen", "org.kde.plasma.weather"]);
+zone.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume"]);
+zone.writeConfig("iconSpacing", 3);
 var controle = barre.addWidget("org.tippos.controle");
 controle.globalShortcut = "Meta+A";
-var heure = barre.addWidget("org.kde.plasma.digitalclock");
-heure.currentConfigGroup = ["Appearance"];
-heure.writeConfig("dateDisplayFormat", "BesideTime");
-heure.writeConfig("dateFormat", "custom");
-heure.writeConfig("customDateFormat", "ddd d MMM");
-heure.writeConfig("autoFontAndSize", false);
-heure.writeConfig("fontFamily", "Inter");
-heure.writeConfig("fontWeight", 500);
-heure.writeConfig("fontSize", 10);
+var heure = barre.addWidget("org.tippos.horloge");
 
 // ---- Dock : bouton Démarrer, applis, corbeille ----
 var dock = new Panel;

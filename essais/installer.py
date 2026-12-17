@@ -131,9 +131,15 @@ def nouveautes():
         if vu != DISPOSITION[o.clavier]: raise Echec(f"la session est en {vu}, l'installateur en {DISPOSITION[o.clavier]}")
     with etape("Dock et loupe", vital=False):
         vm.sh("pkill tippos-bienvenu"); vm.souris(300, 500); time.sleep(3); vm.capture("dock"); avant = vm.pixels()
-        # Comme une main : la souris arrive en glissant, elle ne saute pas sur l'icône
-        vm.souris(ICONE[0] - 60, ICONE[1]); time.sleep(.2); vm.souris(ICONE[0] - 20, ICONE[1]); time.sleep(.2); vm.souris(*ICONE); time.sleep(1.5); vm.capture("dock-loupe"); l = vm.largeur_changee(avant, *DOCK); vm.souris(300, 500)
-        if l < 150: raise Echec(f"la souris ne change que {l} pixels de large dans le Dock : pas de loupe")          # une simple surbrillance touche une seule icône
+        # Comme une main : la souris arrive en glissant. Huit passages, car la loupe ratait parfois (2 essais sur 25 environ, jusqu'à la 1.5)
+        l = []
+        for k in range(8):
+            for x in (60, 20, 0): vm.souris(ICONE[0] - x, ICONE[1]); time.sleep(.2)
+            time.sleep(1.3)
+            if not k: vm.capture("dock-loupe")
+            l.append(vm.largeur_changee(avant, *DOCK)); vm.souris(300, 500); time.sleep(1.2)
+        note("Dock", f"echo 'largeur changée sous la souris, 8 passages : {l}'")
+        if min(l) < 150: raise Echec(f"la loupe du Dock a raté {sum(x < 150 for x in l)} passages sur 8 : {l}")          # une simple surbrillance touche une seule icône
     regle = False
     with etape("Choix d'un code PIN", vital=False):
         if vm.sh("test -x /usr/libexec/tippos/connexion && echo oui") != "oui": raise Echec("cette version de TippOS n'a pas de code PIN")
