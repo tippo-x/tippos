@@ -1,0 +1,13 @@
+[Unit]
+Description=TippOS : lecture d'avance des fichiers du bureau
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionPathExists=!/run/ostree-live
+[Service]
+Type=exec
+# La version du système sert de clé : après une mise à jour, la liste est apprise à nouveau, une seule fois
+ExecStart=/bin/sh -c 'exec /usr/libexec/tippos/prechauffe demarrage /etc/tippos/prechauffe "$(readlink /ostree/boot.*/*/*/0 2>/dev/null | head -1)" "/run/user/*/tippos-bureau-pret"'
+OOMScoreAdjust=500
+[Install]
+WantedBy=sysinit.target

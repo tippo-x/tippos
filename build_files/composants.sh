@@ -32,7 +32,7 @@ revision() { # paquet -devel → version-révision de la bibliothèque présente
 }
 ENTETES=(qt6-{qtbase,qtbase-private,qtdeclarative,qttools}-devel
   kf6-{kconfig,kconfigwidgets,kcoreaddons,kcmutils,kcolorscheme,kguiaddons,ki18n,kiconthemes,kwindowsystem,frameworkintegration,kirigami,kio,kglobalaccel,knotifications,kcrash,kservice,kpackage,kdbusaddons,kxmlgui,kwidgetsaddons,ksvg,kitemmodels,kauth,kbookmarks,kcodecs,kcompletion,kitemviews,kjobwidgets,solid,knewstuff,attica,sonnet,ktextwidgets,kirigami-addons}-devel
-  {kwin,kwayland,kdecoration,libplasma,plasma-workspace,plasma-activities,plasma-activities-stats,libksysguard}-devel)
+  {kwin,layer-shell-qt,kwayland,kdecoration,libplasma,plasma-workspace,plasma-activities,plasma-activities-stats,libksysguard}-devel)
 VOULUS=(); for p in "${ENTETES[@]}"; do VOULUS+=("$p-$(revision "$p")"); done
 $DNF install "${VOULUS[@]}" || $DNF install --skip-unavailable --skip-broken "${VOULUS[@]}" || true
 for p in "${ENTETES[@]}"; do                         # ce que les dépôts n'ont plus
@@ -64,6 +64,17 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
   cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF; cmake --build build -j"$(nproc)"
   DESTDIR=/out/dock cmake --install build --strip; find /out/dock -type f
 ) && echo "== dock compilé" || { rm -rf /out/dock; alerte "Dock animé non compilé (Plasma $PLASMA) : barre d'icônes d'origine"; }
+
+# Écran d'attente : celui de KDE, mais qui reste jusqu'à ce que la barre et le Dock soient prêts (même version que Plasma)
+( set -e; mkdir -p /tmp/src/attente; curl -fsSL "https://github.com/KDE/plasma-workspace/archive/refs/tags/v$PLASMA.tar.gz" | tar xz -C /tmp/src/attente --strip-components=3 --wildcards '*/ksplash/ksplashqml'
+  python3 /ctx/attente.py /tmp/src/attente; cd /tmp/src/attente
+  cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr; cmake --build build
+  DESTDIR=/out/attente cmake --install build --strip; find /out/attente -type f
+) && echo "== écran d'attente compilé" || { rm -rf /out/attente; alerte "Écran d'attente non compilé (Plasma $PLASMA) : celui de KDE"; }
+
+# Lecture d'avance au démarrage
+mkdir -p /out/prechauffe/usr/libexec/tippos /out/prechauffe/usr/lib/systemd/system && gcc -O2 -Wall -Wextra -Werror -pthread -s -o /out/prechauffe/usr/libexec/tippos/prechauffe /ctx/prechauffe/prechauffe.c \
+  && install -m644 /ctx/prechauffe/tippos-prechauffe.service /out/prechauffe/usr/lib/systemd/system/ || { rm -rf /out/prechauffe; alerte "Lecture d'avance non compilée"; }
 
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608
