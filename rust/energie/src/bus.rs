@@ -174,7 +174,16 @@ impl Annexe {
     }
 }
 
-pub async fn servir() -> zbus::Result<()> {
+/// Le service, jusqu'à l'arrêt demandé par systemd. L'attente se fait hors de `block_on` : dedans, async-io réveillerait le processeur pour rien.
+pub fn servir() -> zbus::Result<()> {
+    let (s, fil) = zbus::block_on(preparer())?; veille::lancer(&s);
+    signal_hook::iterator::Signals::new([signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT])?.forever().next();
+    // Arrêt : tout revient comme avant
+    zbus::block_on(async { let _ = s.bus.release_name(ANCIEN.0).await; let _ = s.bus.release_name(NOUVEAU.0).await; });
+    { let mut e = s.etat(); e.machine.rendre(); if e.actif == Profil::Economie { let _ = e.annexes.send(Annexe { wifi: Some(false), jeu: None }); } let (vide, _) = mpsc::channel(); e.annexes = vide; }
+    let _ = fil.join(); Ok(())
+}
+async fn preparer() -> zbus::Result<(Service, std::thread::JoinHandle<()>)> {
     let dossier = |v: &str, d: &str| PathBuf::from(std::env::var(v).unwrap_or_else(|_| d.into()));
     let fichier = dossier("STATE_DIRECTORY", "/var/lib/tippos-energie").join("profil"); let memoire = dossier("RUNTIME_DIRECTORY", "/run/tippos-energie").join("avant");
     // Première fois : on reprend le choix fait du temps de tuned-ppd
@@ -188,10 +197,5 @@ pub async fn servir() -> zbus::Result<()> {
     bus.object_server().at(ANCIEN.1, Ancien(s.clone())).await?; bus.object_server().at(NOUVEAU.1, Nouveau(s.clone())).await?;
     bus.request_name(NOUVEAU.0).await?; bus.request_name(ANCIEN.0).await?; println!("prêt, profil : {}", base.nom());          // l'ancien en dernier : c'est lui que systemd attend
     let t = s.clone(); bus.executor().spawn(async move { if let Err(e) = t.suivre_batterie().await { eprintln!("<4>batterie non suivie ({e})"); } }, "batterie").detach();
-    veille::lancer(&s);
-    signal_hook::iterator::Signals::new([signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT])?.forever().next();
-    // Arrêt : tout revient comme avant
-    let _ = bus.release_name(ANCIEN.0).await; let _ = bus.release_name(NOUVEAU.0).await;
-    { let mut e = s.etat(); e.machine.rendre(); if e.actif == Profil::Economie { let _ = e.annexes.send(Annexe { wifi: Some(false), jeu: None }); } let (vide, _) = mpsc::channel(); e.annexes = vide; }
-    let _ = fil.join(); Ok(())
+    Ok((s, fil))
 }

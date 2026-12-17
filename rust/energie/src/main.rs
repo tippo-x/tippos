@@ -10,7 +10,7 @@ use reglages::{Machine, Profil};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(mode) = args.first() else { return Ok(zbus::block_on(bus::servir())?) };
+    let Some(mode) = args.first() else { return Ok(bus::servir()?) };
     let p = args.get(1).and_then(|t| Profil::lire(t)).ok_or("profil : power-saver, balanced ou performance")?;
     let batterie = args.get(2).is_some_and(|t| t == "batterie");
     let racine = args.get(2 + usize::from(batterie)).map_or("/", String::as_str);

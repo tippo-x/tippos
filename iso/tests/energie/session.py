@@ -63,7 +63,7 @@ printf '[Autologin]\\nUser={C}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.c
     vm.touche("esc"); time.sleep(1); clic(1740, 17); time.sleep(2.5); clic(1582, 218); verifier("centre de contrôle, Performances → oui", devenir("performance")); time.sleep(2); vm.capture("controle-performances"); clic(1582, 218); verifier("centre de contrôle, Performances → non", devenir("balanced")); vm.touche("esc")
 
     dire("\n### Droits, demandes des applis, pannes\n")
-    r = vm.sh(f"runuser -u nobody -- busctl set-property {N} ActiveProfile s performance 2>&1"); verifier("refusé hors de la session", profil() == "balanced" and "uthoriz" in r, r)
+    r = vm.sh(f"runuser -u nobody -- busctl set-property {N} ActiveProfile s performance 2>&1"); verifier("refusé hors de la session", profil() == "balanced" and ("uthoriz" in r or "denied" in r), r)
     r = choisir("turbo"); verifier("profil inconnu refusé", "Invalid profile" in r, r)
     tenir = "import dbus, time, sys; b = dbus.SystemBus(); i = dbus.Interface(b.get_object('%s', '%s'), '%s'); c = [i.HoldProfile(p, 'essai', 'org.tippos.essai') for p in sys.argv[2:]]; print(c, flush=True); time.sleep(float(sys.argv[1])); [i.ReleaseProfile(x) for x in c]"
     vm.sh("cat > /tmp/tenir.py <<'X'\n" + tenir % ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles", "net.hadess.PowerProfiles") + "\nX\nchmod 644 /tmp/tenir.py"); moniteur = "systemd-run -q --unit=oreille sh -c 'busctl monitor --match=\"type=signal,path=/net/hadess/PowerProfiles\" > /tmp/signaux 2>&1'"; vm.sh(moniteur)
