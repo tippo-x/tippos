@@ -224,6 +224,14 @@ mkdir -p {TRAVAIL}; touch {TRAVAIL}/erreur
 %end
 
 %post --nochroot
+# Clé complète : les applis de base sont dans la clé (dossier applis = dépôt Flatpak signé par Flathub). Le premier démarrage les y retrouve par leur empreinte
+# au lieu de les télécharger ; ce qui manque ou a changé vient d'Internet comme avant. La copie est effacée dès que les applis sont installées.
+if [ -d /run/install/repo/applis/objects ]; then
+  V=$(ls -d /mnt/sysroot/ostree/deploy/*/var | head -n1); E=$(ls -d /mnt/sysroot/ostree/deploy/*/deploy/*.0/etc | head -n1)
+  if [ -n "$V" ] && [ -n "$E" ]; then
+    mkdir -p "$V/lib/flatpak/sideload-repos" "$E/systemd/system/tippos-applis.service.d" && cp -r /run/install/repo/applis "$V/lib/flatpak/sideload-repos/tippos" && printf '%s\\n' '[Service]' "ExecStopPost=/usr/bin/bash -c 'grep -qx 1 /var/lib/tippos/applis && rm -rf /var/lib/flatpak/sideload-repos/tippos; true'" > "$E/systemd/system/tippos-applis.service.d/depot-cle.conf" || rm -rf "$V/lib/flatpak/sideload-repos/tippos"
+  fi
+fi
 sync; mkdir -p {TRAVAIL}; touch {TRAVAIL}/fini
 # L'installateur affiche sa dernière page ; on redémarre quand l'utilisateur clique
 while [ ! -e {TRAVAIL}/redemarrer ]; do sleep 1; done

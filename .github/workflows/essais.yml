@@ -57,7 +57,7 @@ jobs:
           exit 1
       - name: Fabriquer l'ISO
         if: inputs.version != 'publiée'
-        run: mkdir -p sortie && sudo podman run --rm --privileged -e SYSTEMES="${{ inputs.version == 'complète' && 'tippos-amd' || '' }}" -v "$PWD/cosign.pub:/cosign.pub:ro" -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/fonts:/polices:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie tippos.essai && sudo find sortie -name 'TippOS-complet.iso' -exec mv {} sortie/TippOS-installation.iso \;
+        run: mkdir -p sortie && sudo podman run --rm --privileged -e SYSTEMES="${{ inputs.version == 'complète' && 'tippos-amd' || '' }}" -e LISTE_APPLIS="${{ inputs.version == 'complète' && '/tippos/applis.txt' || '' }}" -v "$PWD/system_files/usr/share/tippos:/tippos:ro" -v "$PWD/cosign.pub:/cosign.pub:ro" -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/fonts:/polices:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie tippos.essai && sudo find sortie -name 'TippOS-complet.iso' -exec mv {} sortie/TippOS-installation.iso \;
       - name: Récupérer l'ISO publiée
         if: inputs.version == 'publiée'
         env:
