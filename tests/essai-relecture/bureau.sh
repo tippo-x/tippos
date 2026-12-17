@@ -19,7 +19,7 @@ plasmashell >/tmp/shell.log 2>&1 & sleep 25
 photo bureau; places bureau 6
 if [ "$M" = un-15 ]; then :
 else
-  souris 1860 16 clic; sleep 2; photo horloge; places horloge 6; souris 900 500 clic; sleep 1; souris 1799 16 clic; sleep 2; photo centre; places centre 6; souris 900 500 clic; sleep 1
+  souris 1860 16 clic; sleep 2; photo horloge; places horloge 6; W=$(grep -c . /tmp/shell.log); souris 900 500 clic; sleep 1; souris 1799 16 clic; sleep 2; photo centre; places centre 6; souris 900 500 clic; sleep 1
   js 'panels().forEach(p => { p.screen = 1; })'; sleep 6; photo bureau-2e
   souris 3780 16 clic; sleep 2; photo horloge-2e; places horloge-2e 6; souris 900 500 clic; sleep 1; souris 3719 16 clic; sleep 2; photo centre-2e; places centre-2e 6; souris 900 500 clic; sleep 1
   js 'panels().forEach(p => { p.screen = 0; })'; sleep 4

@@ -17,7 +17,7 @@ case $E in faits*)
   echo "## desktop"; for a in input-remapper-gtk org.fedoraproject.welcome; do grep -H NoDisplay /usr/share/applications/$a.desktop; done; ls /etc/xdg/autostart
   exit 0;; esac
 cd /tmp; dnf5 -y install gcc wayland-devel plasma-wayland-protocols-devel > /tmp/dnf.log 2>&1 || dnf5 -y install gcc wayland-devel plasma-wayland-protocols >> /tmp/dnf.log 2>&1 || tail -5 /tmp/dnf.log
-X=$(find /usr/share -name fake-input.xml | head -1); wayland-scanner client-header "$X" fi.h; wayland-scanner private-code "$X" fi.c; gcc -I/tmp -o /usr/bin/souris /src/tests/essai-relecture/souris.c fi.c -lwayland-client || echo "souris non compilée"
+X=$(find /usr/share -name fake-input.xml | head -1); wayland-scanner client-header "$X" fi.h; wayland-scanner private-code "$X" fi.c; gcc -I/tmp -o /usr/bin/souris /src/tests/essai-relecture/souris.c fi.c -lwayland-client -lm || echo "souris non compilée"
 [ -n "$BRANCHE" ] && cp -a /src/system_files/usr/share/plasma/plasmoids/. /usr/share/plasma/plasmoids/ && cp -a /src/system_files/usr/libexec/tippos/. /usr/libexec/tippos/
 useradd -u 1500 -M -d /maison essai; chown 1500 /maison; chmod -R a+rw /dev/dri 2>/dev/null
 mkdir -p /run/dbus /run/user/1500; dbus-daemon --system --fork 2>/dev/null; (NetworkManager >/dev/null 2>&1 &); chown 1500 /run/user/1500; chmod 700 /run/user/1500
