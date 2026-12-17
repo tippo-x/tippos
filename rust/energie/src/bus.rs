@@ -174,7 +174,7 @@ impl Annexe {
     }
 }
 
-/// Le service, jusqu'à l'arrêt demandé par systemd. L'attente se fait hors de `block_on` : dedans, async-io réveillerait le processeur pour rien.
+/// Le service, jusqu'à l'arrêt demandé par systemd. Au repos, seul un fil de la crate `blocking` (tirée par zbus) se réveille encore, deux fois par seconde.
 pub fn servir() -> zbus::Result<()> {
     let (s, fil) = zbus::block_on(preparer())?; veille::lancer(&s);
     signal_hook::iterator::Signals::new([signal_hook::consts::SIGTERM, signal_hook::consts::SIGINT])?.forever().next();
