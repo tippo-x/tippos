@@ -68,7 +68,8 @@ impl Service {
         zbus::block_on(self.annoncer(a));
     }
     pub fn refroidissement(&self) { let mut a = vec![]; self.etat().verifier(&mut a); zbus::block_on(self.annoncer(a)); }
-    pub fn materiel_arrive(&self) { let mut e = self.etat(); let (p, b) = (e.actif, e.batterie); let n = e.machine.completer(p, b); if n > 0 { println!("matériel arrivé : {n} réglages"); } if p == Profil::Economie { let _ = e.annexes.send(Annexe { wifi: Some(true), jeu: None }); } }
+    pub fn materiel_arrive(&self) { let mut e = self.etat(); let (p, b) = (e.actif, e.batterie); let n = e.machine.completer(p, b); if n > 0 { println!("matériel arrivé : {n} réglages"); }
+        if p == Profil::Economie { let _ = e.annexes.send(Annexe { wifi: Some(true), jeu: None }); } }
 
     async fn autorise(&self, h: &Header<'_>, interface: &str, action: &str) -> fdo::Result<String> {
         let refus = |t: String| fdo::Error::AccessDenied(t); let qui = h.sender().ok_or_else(|| refus("appel sans expéditeur".into()))?.to_string();
@@ -173,7 +174,7 @@ pub async fn servir() -> zbus::Result<()> {
     let fichier = dossier("STATE_DIRECTORY", "/var/lib/tippos-energie").join("profil"); let memoire = dossier("RUNTIME_DIRECTORY", "/run/tippos-energie").join("avant");
     // Première fois : on reprend le choix fait du temps de tuned-ppd
     let base = [fichier.as_path(), Path::new("/etc/tuned/ppd_base_profile")].iter().find_map(|f| Profil::lire(&std::fs::read_to_string(f).ok()?)).unwrap_or(Profil::Equilibre);
-    let (annexes, file) = mpsc::channel(); let mut machine = Machine::new("/", Some(memoire)); machine.appliquer(base, false);
+    let (annexes, file) = mpsc::channel::<Annexe>(); let mut machine = Machine::new("/", Some(memoire)); machine.appliquer(base, false);
     let fil = std::thread::spawn(move || { for a in file { a.faire(); } });
     let _ = annexes.send(Annexe::nouvelle(base, Profil::Equilibre));
     let bus = zbus::connection::Builder::system()?.build().await?;
