@@ -57,6 +57,7 @@ PlasmoidItem {
         Texte {
             id: ligne
             colonnes: true
+            anchors.baseline: b.debout ? undefined : jour.baseline          // une date en japonais est plus haute que l'heure : même ligne de base quand même
             horizontalAlignment: Text.AlignHCenter
             taille: b.debout ? 12 : 14; font.weight: 600; color: Kirigami.Theme.textColor
             text: b.debout ? F.heure(appli.maintenant, appli.loc).replace(/[:\s]+/g, "\n") : F.heure(appli.maintenant, appli.loc)
