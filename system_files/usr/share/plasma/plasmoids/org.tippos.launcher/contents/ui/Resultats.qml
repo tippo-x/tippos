@@ -1,7 +1,4 @@
 import QtQuick
-import QtQuick.Controls as QQC2
-import org.kde.plasma.components as PC3
-import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.kicker as Kicker
 import "Textes.js" as Textes
 import "Actions.js" as Actions
@@ -28,7 +25,7 @@ Item {
     readonly property var sReg: mReg.count > 0 ? mReg.modelForRow(0) : null
     readonly property var sFic: mFic.count > 0 ? mFic.modelForRow(0) : null
     readonly property var actions: Actions.chercher(texte, Qt.locale().name)
-    readonly property var webLigne: [{ id: "web", titre: tr("web").replace("%1", saisie), icone: "internet-web-browser-symbolic" }]
+    readonly property var webLigne: [{ id: "web", titre: tr("web").replace("%1", saisie), icone: "globe" }]
     readonly property var caps: [6, 3, 4, 5, 4, 1]
 
     function compte(g) {
@@ -126,8 +123,9 @@ Item {
     // --- Affichage
     function defiler(item) {
         const y = item.mapToItem(contenu, 0, 0).y;
-        if (y < defile.contentY) defile.contentY = y;
-        else if (y + item.height > defile.contentY + defile.height) defile.contentY = y + item.height - defile.height;
+        if (y < 64) defile.contentY = 0;
+        else if (y < defile.contentY) defile.contentY = y - 8;
+        else if (y + item.height > defile.contentY + defile.height) defile.contentY = Math.min(y + item.height - defile.height + 8, Math.max(0, defile.contentHeight - defile.height));
     }
     function sourceDe(g) { return [sApps, sRep, sReg, sFic, null, null][g] ?? null; }
     function tableauDe(g) { return g === 4 ? actions : (g === 5 ? webLigne : []); }
@@ -136,10 +134,9 @@ Item {
     Flickable {
         id: defile
         anchors.fill: parent
-        contentWidth: width; contentHeight: contenu.height
+        contentWidth: width; contentHeight: contenu.height + 12
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        QQC2.ScrollBar.vertical: PC3.ScrollBar { }
         onHeightChanged: contentY = Math.min(contentY, Math.max(0, contentHeight - height))
         Column {
             id: contenu
@@ -151,22 +148,23 @@ Item {
             Groupe { moteur: res; gid: 2; titre: res.titres[2]; source: res.sReg; cap: res.caps[2]; sauter: res.meilleur === 2; onMontrer: item => res.defiler(item) }
             Groupe { moteur: res; gid: 3; titre: res.titres[3]; source: res.sFic; cap: res.caps[3]; sauter: res.meilleur === 3; onMontrer: item => res.defiler(item) }
             Groupe { moteur: res; gid: 4; titre: res.titres[4]; local: true; tableau: res.actions; sauter: res.meilleur === 4; onMontrer: item => res.defiler(item) }
-            Loader { width: contenu.width; sourceComponent: vide }
+            Loader { width: contenu.width; active: visible; visible: res.saisie.length > 0 && res.totalHorsWeb === 0 && !res.enCours; sourceComponent: vide }
             Groupe { moteur: res; gid: 5; titre: res.titres[5]; local: true; tableau: res.webLigne; sauter: res.meilleur === 5; onMontrer: item => res.defiler(item) }
         }
     }
+    Defilement { vue: defile }
     Component {
         id: vide
-        PC3.Label {
-            visible: res.saisie.length > 0 && res.totalHorsWeb === 0 && !res.enCours
-            height: visible ? implicitHeight + 16 : 0
-            width: parent ? parent.width : 0
-            text: res.tr("rien").replace("%1", res.saisie)
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            opacity: .7
+        Column {
+            topPadding: 36; bottomPadding: 28; spacing: 14
+            Icone { nom: "loupe"; taille: 40; opacity: .35; anchors.horizontalCenter: parent.horizontalCenter }
+            Texte {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(parent.width - 48, 420)
+                text: res.tr("rien").replace("%1", res.saisie)
+                px: 15; second: true; lineHeight: 1.2
+                wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
+            }
         }
     }
 }

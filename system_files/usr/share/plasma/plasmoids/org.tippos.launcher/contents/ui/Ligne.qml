@@ -1,6 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
-import org.kde.plasma.components as PC3
 import org.kde.kirigami as Kirigami
 
 // Une ligne de résultat. « grand » : le meilleur résultat ; « reponse » : le résultat d'un calcul ou d'une conversion.
@@ -9,6 +7,7 @@ Item {
     property string titre
     property string sous
     property var icone
+    property string glyphe               // pictogramme TippOS (actions, web), posé sur une pastille
     property bool grand: false
     property bool reponse: false
     property bool courant: false
@@ -18,7 +17,9 @@ Item {
     signal devient()
     signal part()
 
-    implicitHeight: grand ? (reponse ? 92 : 72) : 52
+    readonly property int cote: grand ? 56 : 36
+    readonly property color encre: courant ? "white" : Kirigami.Theme.textColor
+    implicitHeight: Math.max(grand ? 88 : 56, textes.implicitHeight + (grand ? 32 : 16))
     height: implicitHeight
     onCourantChanged: if (courant) { devient(); montrer(ligne); }
     Component.onCompleted: if (courant) devient()
@@ -26,26 +27,51 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: grand ? 16 : 12
-        color: ligne.courant ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-        opacity: ligne.courant ? .55 : (zone.containsMouse ? .08 : (ligne.grand ? .06 : 0))
+        radius: ligne.grand ? 18 : 14
+        color: Kirigami.Theme.textColor
+        opacity: zone.containsMouse ? .10 : (ligne.grand ? .06 : 0)
     }
-    RowLayout {
-        anchors { fill: parent; leftMargin: ligne.grand ? 16 : 12; rightMargin: 12 }
-        spacing: 12
-        Kirigami.Icon { Layout.preferredWidth: ligne.grand ? 48 : 32; Layout.preferredHeight: Layout.preferredWidth; source: ligne.icone; visible: valid }
-        ColumnLayout {
-            Layout.fillWidth: true; spacing: 0
-            PC3.Label {
-                Layout.fillWidth: true
-                text: ligne.titre
-                elide: Text.ElideRight; textFormat: Text.PlainText; maximumLineCount: 1
-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * (ligne.reponse ? 2.2 : (ligne.grand ? 1.25 : 1))
-                font.weight: ligne.grand ? Font.DemiBold : Font.Normal
-            }
-            PC3.Label { Layout.fillWidth: true; visible: text.length > 0; text: ligne.sous; elide: Text.ElideRight; textFormat: Text.PlainText; maximumLineCount: 1; opacity: .65; font: Kirigami.Theme.smallFont }
+    Rectangle {
+        anchors.fill: parent
+        radius: ligne.grand ? 18 : 14
+        visible: ligne.courant
+        gradient: Gradient { GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } }
+    }
+    Item {
+        id: image
+        readonly property bool la: ligne.glyphe !== "" || vignette.valid
+        anchors { left: parent.left; leftMargin: ligne.grand ? 16 : 12; verticalCenter: parent.verticalCenter }
+        width: la ? ligne.cote : 0; height: ligne.cote
+        Kirigami.Icon { id: vignette; width: ligne.cote; height: width; visible: ligne.glyphe === ""; source: ligne.glyphe === "" ? ligne.icone : ""; roundToIconSize: false; animated: false }
+        Rectangle {
+            anchors.fill: parent; visible: ligne.glyphe !== ""
+            radius: Math.round(width * .28)
+            color: Qt.alpha(ligne.encre, ligne.courant ? .22 : .11)
+            Icone { anchors.centerIn: parent; nom: ligne.glyphe; taille: ligne.grand ? 28 : 20; color: ligne.encre }
         }
-        PC3.Label { text: ligne.aide; visible: text.length > 0; opacity: .6; font: Kirigami.Theme.smallFont }
+    }
+    Column {
+        id: textes
+        anchors { left: image.right; leftMargin: !image.la ? 4 : ligne.grand ? 16 : 14; right: touche.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+        spacing: ligne.grand ? 3 : 1
+        Texte {
+            width: parent.width
+            text: ligne.titre
+            color: ligne.encre
+            elide: Text.ElideRight; maximumLineCount: ligne.grand ? 2 : 1; wrapMode: ligne.grand ? Text.Wrap : Text.NoWrap
+            px: ligne.reponse ? (ligne.grand ? 34 : 18) : (ligne.grand ? 21 : 15)
+            font.weight: ligne.reponse || ligne.grand ? 700 : 600
+        }
+        Texte { width: parent.width; visible: text.length > 0; text: ligne.sous; color: ligne.encre; opacity: ligne.courant ? .84 : .62; elide: Text.ElideRight; maximumLineCount: 1; px: ligne.grand ? 14 : 13 }
+    }
+    // Ce que fait Entrée sur la ligne choisie ; sa place est réservée, rien ne bouge quand la sélection change.
+    Row {
+        id: touche
+        anchors { right: parent.right; rightMargin: ligne.grand ? 18 : 14; verticalCenter: parent.verticalCenter }
+        spacing: 8
+        opacity: ligne.courant ? 1 : 0
+        Texte { visible: ligne.grand && text !== ""; text: ligne.aide; color: "white"; px: 13; font.weight: 600; anchors.verticalCenter: parent.verticalCenter }
+        Icone { nom: "entree"; taille: 18; color: "white"; anchors.verticalCenter: parent.verticalCenter }
     }
     MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: ligne.active() }
 }
