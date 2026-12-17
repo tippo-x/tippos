@@ -11,6 +11,16 @@ TippOS s'installe seul sur le PC, sans Windows à côté ni compte en ligne. Il 
 > [!NOTE]
 > Le projet est jeune, fait par une seule personne avec l'aide d'une IA, et a surtout été essayé en machine virtuelle. Lis [où il en est](#où-en-est-le-projet) avant de l'installer.
 
+## Nouveau dans la 1.6 : la finition
+
+Aucune nouvelle fonction. Chaque écran a été redessiné, du démarrage à l'extinction.
+
+- **Une seule famille d'écrans.** Installateur, connexion, verrouillage, bureau, menus, Réglages, Fichiers, applis TippOS : même verre, mêmes arrondis, même police, mêmes boutons. Le mode clair est aussi soigné que le sombre.
+- **Des icônes cohérentes** pour les applis, les réglages, les dossiers et les menus.
+- **Un démarrage sans à-coups.** Le logo reste affiché, puis le bureau apparaît complet. La connexion n'attend plus Internet ni les services inutiles.
+- **Un calendrier** dans la barre du haut, avec les jours fériés.
+- **Des textes plus courts**, plus lisibles, et des réglages accessibles au clavier.
+
 ## Nouveau dans les versions 1.3 à 1.5
 
 Des applis faites pour TippOS, qui s'ouvrent depuis le menu et parlent français, anglais et japonais. Elles ont surtout été essayées en machine virtuelle.
