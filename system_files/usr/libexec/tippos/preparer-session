@@ -9,7 +9,7 @@ C = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config
 def actif(v): return re.split(r"(?<!\\),", v)[0]
 def lire(p):
     d, g = {}, ""
-    try: t = open(p, encoding="utf-8").read().splitlines()
+    try: t = open(p, encoding="utf-8", errors="surrogateescape").read().splitlines()
     except OSError: return d
     for l in t:
         if l.startswith("["): g = l; d.setdefault(g, {})
@@ -32,7 +32,7 @@ def migrer():
             if os.path.exists(src): os.makedirs(os.path.dirname(f"{garde}/{f}"), exist_ok=True); shutil.move(src, f"{garde}/{f}")
     open(temoin, "w").write("bureau repris" if ancien else "compte neuf")
 try: migrer()
-except OSError: pass                                                 # ne jamais empêcher l'ouverture de la session
+except (OSError, ValueError): pass                                   # ne jamais empêcher l'ouverture de la session ; ValueError : fichier qui n'est pas en UTF-8
 
 # L'horloge de KDE laisse sa place à celle de TippOS, une seule fois (1.6) : remise à la main ensuite, celle de KDE reste
 def horloge():
@@ -64,9 +64,9 @@ def zone():
     if r: open(q + ".tmp", "w", encoding="utf-8").write(r); os.replace(q + ".tmp", q)
     os.makedirs(E, exist_ok=True); open(temoin, "w").close()
 try: zone()
-except OSError: pass
+except (OSError, ValueError): pass
 try: horloge()
-except OSError: pass
+except (OSError, ValueError): pass
 
 # Fond d'écran introuvable (image supprimée, clé retirée) : KDE laissait un écran blanc de plusieurs secondes à chaque ouverture de session. On remet celui de TippOS.
 def fond():
@@ -81,7 +81,7 @@ def fond():
     n = re.sub(r"(?m)^(Image=(?:file://)?)(.*)$", voir, t)
     if n != t: open(p + ".tmp", "w", encoding="utf-8").write(n); os.replace(p + ".tmp", p)
 try: fond()
-except OSError: pass
+except (OSError, ValueError): pass
 
 # ---- 2. Explorateur de fichiers : masquer le système en lecture seule, affiché comme un disque sans nom « plein à 100 % »
 def masquer_systeme():
@@ -92,7 +92,7 @@ def masquer_systeme():
     e = ' <separator>\n  <info>\n   <metadata owner="http://www.kde.org">\n    <UDI>/org/kde/fstab/overlay/</UDI>\n    <isSystemItem>true</isSystemItem>\n    <IsHidden>true</IsHidden>\n   </metadata>\n  </info>\n </separator>\n'
     i = t.rindex("</xbel>"); open(p + ".tmp", "w", encoding="utf-8").write(t[:i] + e + t[i:]); os.replace(p + ".tmp", p)
 try: masquer_systeme()
-except OSError: pass
+except (OSError, ValueError): pass
 
 # ---- 3. Raccourcis
 try: fait = open(M).read() == VERSION
@@ -107,6 +107,6 @@ if not fait:
             if len(p) >= 2 and p[0] != p[1] and p[0] != (poses.get(g, {}).get(k) or ANCIENS.get((g, k), "")): continue        # modifié à la main
             u[g][k] = v if len(p) < 3 or not p[2] else ",".join(v.split(",")[:2] + p[2:])
     os.makedirs(os.path.dirname(C), exist_ok=True); os.makedirs(E, exist_ok=True)
-    open(C + ".tmp", "w", encoding="utf-8").write("\n".join(g + "\n" + "".join(f"{k}={v}\n" for k, v in kv.items()) for g, kv in u.items())); os.replace(C + ".tmp", C)
+    open(C + ".tmp", "w", encoding="utf-8", errors="surrogateescape").write("\n".join(g + "\n" + "".join(f"{k}={v}\n" for k, v in kv.items()) for g, kv in u.items())); os.replace(C + ".tmp", C)
     open(f"{E}/raccourcis-poses.ini", "w", encoding="utf-8").write("\n".join(g + "\n" + "".join(f"{k}={actif(v)}\n" for k, v in kv.items()) for g, kv in lire("/usr/share/tippos/raccourcis.ini").items()))
     open(M, "w").write(VERSION)
