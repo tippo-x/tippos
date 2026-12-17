@@ -525,21 +525,24 @@ def zone(S):
     exiger(f"{Q}/ExpandedRepresentation.qml", "hiddenLayout plasmoidContainer backAction setActiveApplet internalAction contextualActions HighPriority NormalPriority alwaysShowAsMenu configuration.pin footerHeight")
     exiger(f"{Q}/main.qml", "popupWindow hiddenLayout plasmoidContainer preloadedStorage systemTrayState")
     ecrire(f"{Q}/ExpandedRepresentation.qml", ZONE_CADRE)
-    # Ordre des icônes : Plasma trie par catégorie puis par NOM AFFICHÉ (sortedsystemtraymodel.cpp, tant que « manualIconOrder » est faux) ;
-    # le nom de la batterie change avec son état, donc sa place changeait d'un démarrage à l'autre. Rang fixe : batterie, réseau, son, en dernier.
-    # Une personne qui range ses icônes à la main (manualIconOrder) garde son ordre : seule la branche automatique est touchée.
+    # Ordre des icônes : Plasma trie par catégorie puis par NOM AFFICHÉ (SortedSystemTrayModel::lessThanSystemTray) ; le nom de la batterie
+    # change avec son état, donc sa place changeait d'un démarrage à l'autre. Rang fixe, à droite : batterie, réseau, son.
     changer(f"{D}/sortedsystemtraymodel.cpp",
-        ("            return leftIsNotifications ? -1 : 1;\n        }\n",
-         """            return leftIsNotifications ? -1 : 1;
-        }
-        // TippOS : à droite, toujours dans cet ordre
-        static const QStringList fin = {QStringLiteral("org.kde.plasma.battery"), QStringLiteral("org.kde.plasma.networkmanagement"), QStringLiteral("org.kde.plasma.volume")};
-        const int leftRank = fin.indexOf(left.data(static_cast<int>(BaseModel::BaseRole::ItemId)).toString());
-        const int rightRank = fin.indexOf(right.data(static_cast<int>(BaseModel::BaseRole::ItemId)).toString());
-        if (leftRank != rightRank) {
-            return leftRank == -1 ? -1 : rightRank == -1 ? 1 : leftRank - rightRank;
-        }
-"""))
+        ("        return true;\n    }\n\n    const int categoriesComparison = compareCategoriesOrderly(left, right);\n    if (categoriesComparison == 0) {\n        return QSortFilterProxyModel::lessThan(left, right);",
+         """        return true;
+    }
+
+    // TippOS : à droite, toujours dans cet ordre
+    static const QStringList fin = {QStringLiteral("org.kde.plasma.battery"), QStringLiteral("org.kde.plasma.networkmanagement"), QStringLiteral("org.kde.plasma.volume")};
+    const int leftRank = fin.indexOf(itemIdLeft.toString());
+    const int rightRank = fin.indexOf(itemIdRight.toString());
+    if (leftRank != rightRank) {
+        return rightRank == -1 ? true : leftRank == -1 ? false : leftRank < rightRank;
+    }
+
+    const int categoriesComparison = compareCategoriesOrderly(left, right);
+    if (categoriesComparison == 0) {
+        return QSortFilterProxyModel::lessThan(left, right);"""))
     exiger(f"{Q}/HiddenItemsView.qml", "ItemLoader hiddenModel itemCount layout")
     ecrire(f"{Q}/HiddenItemsView.qml", ZONE_GRILLE)
     changer(f"{Q}/main.qml",
