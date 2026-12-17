@@ -42,7 +42,7 @@ def eteindre():
 def allumer(): vm.demarrer([(disque, "Disque")], ram="10G"); pret()
 def arret_precedent(quoi):
     """Ce que le journal du démarrage d'avant dit de l'arrêt de notre service."""
-    j = vm.sh("journalctl -b -1 -u tippos-energie --no-pager -o short-monotonic | tail -4", 20) or ""; g = re.findall(r"\[ *([\d.]+)\]", j)
+    j = vm.sh("journalctl -b -1 -u tippos-energie --no-pager -o short-monotonic | tail -4", 20) or ""; g = re.findall(r"(?m)^\[ *([\d.]+)\]", j)
     verifier(f"{quoi} : service arrêté proprement", "Deactivated successfully" in j and "Stopped tippos-energie" in j and not re.search("timed out|SIGKILL|Failed", j), f"{(float(g[-1]) - float(g[-3])) * 1000:.0f} ms" if len(g) > 2 else j)
 def demarrages():
     unite = {"tuned": "tuned-ppd", "tippos-energie": "tippos-energie"}; m = {q: {"total": [], "graphical.target": [], "bureau": [], "profils prêts": [], "arrêt": []} for q in unite}; actuel = None
