@@ -14,10 +14,10 @@ RuntimeDirectory=tippos-energie
 # Les valeurs d'avant survivent à un plantage, pas à un arrêt normal
 RuntimeDirectoryPreserve=restart
 
-# Rien n'est accessible en écriture, sauf les réglages des profils
+# Rien n'est accessible en écriture, sauf les réglages des profils (des dossiers : SELinux refuse à systemd d'ouvrir un seul fichier de /proc/sys)
 ProtectSystem=strict
 ProtectKernelTunables=yes
-ReadWritePaths=-/sys/devices -/sys/module -/sys/firmware/acpi -/proc/sys/vm -/proc/sys/kernel/nmi_watchdog -/proc/sys/net/core/somaxconn
+ReadWritePaths=-/sys/devices -/sys/module -/sys/firmware/acpi -/proc/sys/vm -/proc/sys/kernel -/proc/sys/net/core
 NoNewPrivileges=yes
 # iw (économie du Wi-Fi) ; aucun autre pouvoir
 CapabilityBoundingSet=CAP_NET_ADMIN

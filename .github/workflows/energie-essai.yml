@@ -42,8 +42,8 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf python3-numpy python3-pil acpica-tools && sudo chmod 666 /dev/kvm; df -h /; grep -m1 'model name' /proc/cpuinfo
       - name: L'image TippOS, plus le programme, pas activé
         run: |
-          chmod 755 sortie/usr/libexec/tippos/energie; printf 'FROM ghcr.io/tippo-x/tippos-amd:essai\nCOPY usr /usr\n' > sortie/Containerfile
-          sudo podman build -q -t localhost/energie sortie; mkdir -p /tmp/disque; truncate -s 40G /tmp/disque/t.raw
+          printf '%s\n' 'FROM quay.io/fedora/fedora:45 AS energie' 'COPY rust/energie /src' 'COPY build_files/energie.sh /' 'RUN bash /energie.sh /src /out' 'FROM ghcr.io/tippo-x/tippos-amd:essai' 'COPY --from=energie /out/usr /usr' > /tmp/Containerfile
+          time sudo podman build -f /tmp/Containerfile -t localhost/energie . 2>&1 | grep -vE 'Compiling|Copying|Checking' | tail -40; mkdir -p /tmp/disque; truncate -s 40G /tmp/disque/t.raw
           sudo podman run --rm --privileged --pid=host --security-opt label=disable -v /dev:/dev -v /var/lib/containers:/var/lib/containers -v /tmp/disque:/sortie localhost/energie bootc install to-disk --generic-image --via-loopback --filesystem btrfs --wipe --skip-fetch-check /sortie/t.raw 2>&1 | tail -5; sudo chown "$USER" /tmp/disque/t.raw
       - run: python3 -B iso/tests/energie/session.py /tmp/disque/t.raw captures
       - run: cat captures/mesures.md >> "$GITHUB_STEP_SUMMARY"

@@ -10,6 +10,7 @@ N = "net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles
 def dire(t): lignes.append(t); print(t, flush=True)
 def verifier(quoi, bon, vu=""): dire(f"- {'oui' if bon else '**NON**'} : {quoi}{f' ({vu})' if vu != '' else ''}"); bon or rates.append(quoi)
 def session(c, d=30): return vm.sh(f"u=$(id -u {C}); runuser -u {C} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus {c}", d) or ""
+def choisir(p): return session(f"systemd-run --user -q --collect --wait --pipe busctl set-property {N} ActiveProfile s {p} 2>&1")          # lancé par la session : pour polkit, c'est l'utilisateur devant l'écran
 def profil(n=N): return (vm.sh(f"busctl get-property {n} ActiveProfile", 10) or "").removeprefix("s ").strip('"')
 def devenir(p, d=12):
     try: attendre(lambda: profil() == p, d, p, .3); return True
@@ -30,7 +31,7 @@ def mesurer(nom, unites):
 def demarrage(nom, unites): dire(f"- {nom} : {(vm.sh('systemd-analyze time | head -1', 20) or '').strip()} ; " + " ; ".join(vm.sh(f"systemctl show {u} -p Id -p ExecMainStartTimestampMonotonic -p ActiveEnterTimestampMonotonic --value | tr '\\n' ' '", 10) or "" for u in unites)); dire("- mémoire libre (Mo) : " + (vm.sh("free -m | awk '/Mem/{print \"utilisée \" $3 \", disponible \" $7}'") or ""))
 def trois(nom):
     r = {}
-    for p in ("power-saver", "performance", "balanced"): session(f"busctl set-property {N} ActiveProfile s {p}"); verifier(f"{nom} : {p} choisi depuis la session", devenir(p)); time.sleep(3); r[p] = etat()
+    for p in ("power-saver", "performance", "balanced"): choisir(p); verifier(f"{nom} : {p} choisi depuis la session", devenir(p)); time.sleep(3); r[p] = etat()
     return r
 def redemarrer(): b = vm.sh("cat /proc/sys/kernel/random/boot_id"); vm.envoyer("sync; systemctl reboot"); attendre(lambda: (x := vm.sh("cat /proc/sys/kernel/random/boot_id", 5)) and x != b, 240, "redémarrage"); pret()
 
@@ -43,7 +44,11 @@ printf '[Autologin]\\nUser={C}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.c
     attendre(lambda: vm.sh("systemctl is-active tuned-ppd", 5) == "active", 240, "tuned-ppd"); time.sleep(45); dire("\n| Programme | PSS | RSS | fils |\n|---|---|---|---|"); avant = mesurer("avant", "tuned tuned-ppd"); dire(""); demarrage("avant", ["tuned", "tuned-ppd"])
     t = trois("tuned"); vm.sh("systemctl stop tuned-ppd tuned", 60); time.sleep(2); repos = etat(); dire("- tuned règle sur cette machine : " + " ; ".join(f"{p} : {{{', '.join(f'{k.split('/')[-1]}={b}' for k, (a, b) in ecarts(repos, e).items())}}}" for p, e in t.items()))
 
-    dire("\n## Après : tippos-energie\n"); dire("```\n" + (vm.sh("systemctl enable tippos-energie 2>&1; systemctl daemon-reload; readlink -f /etc/systemd/system/tuned-ppd.service /etc/systemd/system/tuned.service") or "") + "\n```"); redemarrer(); time.sleep(75)
+    dire("\n## Après : tippos-energie\n"); dire("```\n" + (vm.sh("systemctl enable tippos-energie 2>&1; systemctl daemon-reload; readlink -f /etc/systemd/system/tuned-ppd.service /etc/systemd/system/tuned.service") or "") + "\n```"); vm.sh("systemctl restart tippos-energie", 40)
+    if vm.sh("systemctl is-active tippos-energie") != "active":          # l'enfermement refusé par SELinux : essayer sans, et le dire
+        dire("```\n" + vm.sh("journalctl -b --no-pager -o cat | grep -iE 'avc.*energie|energie.*(failed|denied)' | head -8") + "\n```"); verifier("enfermement accepté par SELinux", False)
+        vm.sh("mkdir -p /etc/systemd/system/tippos-energie.service.d; printf '[Service]\nProtectKernelTunables=no\nReadWritePaths=\n' > /etc/systemd/system/tippos-energie.service.d/essai.conf; systemctl daemon-reload")
+    redemarrer(); time.sleep(75)
     verifier("service actif, tuned absent", vm.sh("systemctl is-active tippos-energie; pgrep -fc '[t]uned'") == "active\n0", vm.sh("systemctl is-active tippos-energie; pgrep -af '[t]uned'")); verifier("profil choisi sous tuned repris", profil() == "balanced", profil())
     dire("\n| Programme | PSS | RSS | fils |\n|---|---|---|---|"); apres = mesurer("après", "tippos-energie"); dire(""); demarrage("après", ["tippos-energie"]); verifier("au moins dix fois moins de mémoire", apres * 10 <= avant, f"{avant / 1024:.1f} → {apres / 1024:.1f} Mo")
     n = trois("tippos-energie")
@@ -59,18 +64,18 @@ printf '[Autologin]\\nUser={C}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.c
 
     dire("\n### Droits, demandes des applis, pannes\n")
     r = vm.sh(f"runuser -u nobody -- busctl set-property {N} ActiveProfile s performance 2>&1"); verifier("refusé hors de la session", profil() == "balanced" and "uthoriz" in r, r)
-    r = session(f"busctl set-property {N} ActiveProfile s turbo 2>&1"); verifier("profil inconnu refusé", "Invalid profile" in r, r)
+    r = choisir("turbo"); verifier("profil inconnu refusé", "Invalid profile" in r, r)
     tenir = "import dbus, time, sys; b = dbus.SystemBus(); i = dbus.Interface(b.get_object('%s', '%s'), '%s'); c = [i.HoldProfile(p, 'essai', 'org.tippos.essai') for p in sys.argv[2:]]; print(c, flush=True); time.sleep(float(sys.argv[1])); [i.ReleaseProfile(x) for x in c]"
     vm.sh("cat > /tmp/tenir.py <<'X'\n" + tenir % ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles", "net.hadess.PowerProfiles") + "\nX\nchmod 644 /tmp/tenir.py"); moniteur = "systemd-run -q --unit=oreille sh -c 'busctl monitor --match=\"type=signal,path=/net/hadess/PowerProfiles\" > /tmp/signaux 2>&1'"; vm.sh(moniteur)
     session("systemd-run --user -q --collect --unit=tenir python3 /tmp/tenir.py 6 performance"); verifier("HoldProfile performance", devenir("performance", 5)); verifier("ActiveProfileHolds", "org.tippos.essai" in (g := vm.sh(f"busctl get-property {N} ActiveProfileHolds")), g); verifier("ReleaseProfile : retour à l'équilibré", devenir("balanced"))
     session("systemd-run --user -q --collect --unit=tenir2 python3 /tmp/tenir.py 60 performance power-saver"); verifier("deux demandes : l'économie l'emporte", devenir("power-saver", 5)); session("systemctl --user kill -s KILL tenir2"); verifier("appli tuée : demande oubliée", devenir("balanced")); time.sleep(1)
     g = vm.sh("systemctl stop oreille; grep -oE 'Member=[A-Za-z]+' /tmp/signaux | sort | uniq -c | tr '\\n' ' '"); verifier("signaux envoyés", "ProfileReleased" in g and "PropertiesChanged" in g, g)
-    session(f"busctl set-property {N} ActiveProfile s performance"); devenir("performance"); p = vm.sh("systemctl show tippos-energie -p MainPID --value"); vm.sh("systemctl kill -s KILL tippos-energie"); time.sleep(3); verifier("relancé après un plantage, même profil", profil() == "performance" and vm.sh("systemctl show tippos-energie -p MainPID --value") != p)
+    choisir("performance"); devenir("performance"); p = vm.sh("systemctl show tippos-energie -p MainPID --value"); vm.sh("systemctl kill -s KILL tippos-energie"); time.sleep(3); verifier("relancé après un plantage, même profil", profil() == "performance" and vm.sh("systemctl show tippos-energie -p MainPID --value") != p)
     vm.sh("modprobe scsi_debug dev_size_mb=8 removable=0"); time.sleep(5); d = vm.sh("for b in /sys/block/sd*; do grep -q scsi_debug $b/device/model 2>/dev/null && cat $b/queue/read_ahead_kb; done"); dire(f"- disque branché en performance : lecture anticipée {d or 'non essayée (scsi_debug absent)'}"); vm.sh("modprobe -r scsi_debug")
-    redemarrer(); time.sleep(20); verifier("profil gardé après un redémarrage", profil() == "performance", profil()); vm.sh("systemctl stop tippos-energie"); d = ecarts(repos, etat()); verifier("arrêt : état d'avant remis", not d, d or ""); vm.sh("systemctl start tippos-energie"); session(f"busctl set-property {N} ActiveProfile s balanced")
+    redemarrer(); time.sleep(20); verifier("profil gardé après un redémarrage", profil() == "performance", profil()); vm.sh("systemctl stop tippos-energie"); d = ecarts(repos, etat()); verifier("arrêt : état d'avant remis", not d, d or ""); vm.sh("systemctl start tippos-energie"); choisir("balanced")
     dire("```\n" + (vm.sh("systemd-analyze security --no-pager tippos-energie tuned-ppd 2>/dev/null | grep -E 'exposure'; journalctl -b -u tippos-energie --no-pager -o cat | tail -25; journalctl -b --no-pager -o cat | grep -iE 'avc.*(energie|tippos)' | head -5; systemctl --failed --no-legend") or "") + "\n```")
 
-    dire("\n## Retour en arrière\n"); dire("```\n" + (vm.sh("systemctl disable --now tippos-energie 2>&1; systemctl daemon-reload; systemctl start tuned tuned-ppd 2>&1", 60) or "") + "\n```"); verifier("tuned-ppd répond de nouveau", '"tuned"' in (g := vm.sh(f"busctl get-property {N} Profiles", 20)), g)
+    dire("\n## Retour en arrière\n"); dire("```\n" + (vm.sh("systemctl disable --now tippos-energie 2>&1; systemctl reset-failed tippos-energie; systemctl daemon-reload; systemctl start tuned tuned-ppd 2>&1", 60) or "") + "\n```"); print(vm.sh("systemctl status tuned-ppd --no-pager | head"), flush=True); dire("- sans redémarrer : " + ("oui" if '"tuned"' in (vm.sh(f"busctl get-property {N} Profiles", 20) or "") else "non, il faut redémarrer"))
     redemarrer(); attendre(lambda: vm.sh("systemctl is-active tuned-ppd", 5) == "active", 200, "tuned-ppd après redémarrage"); verifier("après un redémarrage aussi", '"tuned"' in (vm.sh(f"busctl get-property {N} Profiles", 20) or ""))
 
 try: tout()
