@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Le service d'énergie dans une vraie session : tuned d'abord (avant), puis le nôtre (après), sur la même machine, puis le retour en arrière.
-  session.py <disque.raw> <dossier de sortie>      le disque contient l'image TippOS plus le programme, pas activé
+  session.py <disque.raw> <dossier de sortie> [demarrages]
+« demarrages » : seulement les temps de démarrage et d'arrêt, trois fois chacun, en alternant les deux. Le disque contient l'image TippOS plus le programme, pas activé
 Écrit mesures.md ; finit en échec si un contrôle rate."""
-import json, os, re, subprocess, sys, time
+import os, re, statistics, subprocess, sys, time
 ICI = os.path.dirname(os.path.abspath(__file__)); REGARD = f"{ICI}/../regard"; sys.path.insert(0, f"{ICI}/../../../essais"); os.environ["PATH"] = f"{REGARD}/machine:{os.environ['PATH']}"
 from vm import VM, Echec, attendre
-disque, sortie = sys.argv[1:]; vm = VM("/tmp/energie", sortie); C = "essai"; lignes, rates = [], []
+disque, sortie = sys.argv[1:3]; DEMARRAGES = sys.argv[3:] == ["demarrages"]; vm = VM("/tmp/energie", sortie); C = "essai"; lignes, rates = [], []
 N = "net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles"; U = "org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles"
 def dire(t): lignes.append(t); print(t, flush=True)
 def verifier(quoi, bon, vu=""): dire(f"- {'oui' if bon else '**NON**'} : {quoi}{f' ({vu})' if vu != '' else ''}"); bon or rates.append(quoi)
@@ -35,12 +36,36 @@ def trois(nom):
     return r
 def redemarrer(): b = vm.sh("cat /proc/sys/kernel/random/boot_id"); vm.envoyer("sync; systemctl reboot"); attendre(lambda: (x := vm.sh("cat /proc/sys/kernel/random/boot_id", 5)) and x != b, 240, "redémarrage"); pret()
 
+def eteindre():
+    """Arrêt complet, comme par le menu ; rend sa durée."""
+    t = time.monotonic(); vm.sh("sync"); propre = vm.arreter(); d = time.monotonic() - t; verifier("le PC s'éteint tout seul", propre, f"{d:.1f} s"); return d
+def allumer(): vm.demarrer([(disque, "Disque")], ram="10G"); pret()
+def arret_precedent(quoi):
+    """Ce que le journal du démarrage d'avant dit de l'arrêt de notre service."""
+    j = vm.sh("journalctl -b -1 -u tippos-energie --no-pager -o short-monotonic | tail -4", 20) or ""; g = re.findall(r"\[ *([\d.]+)\]", j)
+    verifier(f"{quoi} : service arrêté proprement", "Deactivated successfully" in j and "Stopped tippos-energie" in j and not re.search("timed out|SIGKILL|Failed", j), f"{(float(g[-1]) - float(g[-3])) * 1000:.0f} ms" if len(g) > 2 else j)
+def demarrages():
+    unite = {"tuned": "tuned-ppd", "tippos-energie": "tippos-energie"}; m = {q: {"total": [], "graphical.target": [], "bureau": [], "profils prêts": [], "arrêt": []} for q in unite}; actuel = None
+    for q in ("tuned", "tippos-energie", "tippos-energie", "tuned", "tuned", "tippos-energie"):
+        vm.sh(f"systemctl --no-reload {'enable' if q == 'tippos-energie' else 'disable'} tippos-energie", 30); d = eteindre(); actuel and m[actuel]["arrêt"].append(d); allumer(); actuel = q
+        attendre(lambda: vm.sh(f"systemctl is-active {unite[q]}", 5) == "active", 240, unite[q]); attendre(lambda: "Startup finished" in (vm.sh("systemd-analyze time 2>&1", 10) or ""), 240, "fin du démarrage"); time.sleep(5)
+        verifier(f"{q} seul en service", (vm.sh("pgrep -fc '[/]usr/sbin/tuned'") != "0") == (q == "tuned") and (vm.sh("pgrep -fc '[/]usr/libexec/tippos/energie'") != "0") != (q == "tuned"))
+        t = vm.sh("systemd-analyze time | head -1"); dire(f"- {q} : {t}"); g = re.search(r"= (?:(\d+)min )?([\d.]+)s", t); m[q]["total"].append(int(g[1] or 0) * 60 + float(g[2]))
+        for k, c in (("graphical.target", "systemctl show graphical.target"), ("profils prêts", f"systemctl show {unite[q]}")): m[q][k].append(int(vm.sh(f"{c} -p ActiveEnterTimestampMonotonic --value")) / 1e6)
+        m[q]["bureau"].append(int(re.sub(r"\D", "", session("systemctl --user show tippos-bureau-pret -p ActiveEnterTimestampMonotonic --value")) or 0) / 1e6)
+        if q == "tippos-energie" and len(m[q]["total"]) == 2: arret_precedent("démarrage précédent")
+    d = eteindre(); m[actuel]["arrêt"].append(d)
+    dire("\n| Secondes | tuned (3 fois) | médiane | tippos-energie (3 fois) | médiane |\n|---|---|---|---|---|")
+    for k in m["tuned"]: dire(f"| {k} | " + " | ".join(f"{' ; '.join(f'{x:.1f}' for x in m[q][k])} | {statistics.median(m[q][k]):.1f}" for q in m) + " |")
+
 def tout():
     if subprocess.run(["iasl", "-p", "/tmp/energie/batterie", f"{REGARD}/batterie.dsl"], capture_output=True).returncode == 0: os.environ["REGARD_ACPI"] = "/tmp/energie/batterie.aml"
     vm.demarrer([(disque, "Disque")], ram="10G"); attendre(lambda: vm.sh("systemctl is-active plasmalogin", 5) == "active", 300, "écran de connexion")
     vm.sh(f"""systemctl stop uupd.timer 2>/dev/null; systemctl mask tippos-applis.service uupd.timer; mkdir -p /etc/plasmalogin.conf.d /etc/tippos; useradd -m -G wheel {C}; echo fr:oss > /etc/tippos/clavier; localectl set-locale LANG=fr_FR.UTF-8
 printf '[Autologin]\\nUser={C}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.conf.d/60-essai.conf; restorecon -R /etc/plasmalogin.conf.d /etc/tippos; mkdir -p /home/{C}/.config; chown -R {C}: /home/{C}""", 60)
-    redemarrer(); dire("## Avant : tuned et tuned-ppd\n"); verifier("notre service n'est pas activé dans l'image", vm.sh("systemctl is-enabled tippos-energie") == "disabled")
+    redemarrer()
+    if DEMARRAGES: return demarrages()
+    dire("## Avant : tuned et tuned-ppd\n"); verifier("notre service n'est pas activé dans l'image", vm.sh("systemctl is-enabled tippos-energie") == "disabled")
     attendre(lambda: vm.sh("systemctl is-active tuned-ppd", 5) == "active", 240, "tuned-ppd"); time.sleep(45); dire("\n| Programme | PSS | RSS | fils |\n|---|---|---|---|"); avant = mesurer("avant", "tuned tuned-ppd"); dire(""); demarrage("avant", ["tuned", "tuned-ppd"])
     t = trois("tuned"); vm.sh("systemctl stop tuned-ppd tuned", 60); time.sleep(2); repos = etat(); dire("- tuned règle sur cette machine : " + " ; ".join(f"{p} : {{{', '.join(f'{k.split('/')[-1]}={b}' for k, (a, b) in ecarts(repos, e).items())}}}" for p, e in t.items()))
 
@@ -74,6 +99,10 @@ printf '[Autologin]\\nUser={C}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.c
     vm.sh("modprobe scsi_debug dev_size_mb=8 removable=0"); time.sleep(5); d = vm.sh("for b in /sys/block/sd*; do grep -q scsi_debug $b/device/model 2>/dev/null && cat $b/queue/read_ahead_kb; done"); dire(f"- disque branché en performance : lecture anticipée {d or 'non essayée (scsi_debug absent)'}"); vm.sh("modprobe -r scsi_debug")
     redemarrer(); time.sleep(20); verifier("profil gardé après un redémarrage", profil() == "performance", profil()); vm.sh("systemctl stop tippos-energie"); d = ecarts(repos, etat()); verifier("arrêt : état d'avant remis", not d, d or ""); vm.sh("systemctl start tippos-energie"); choisir("balanced")
     dire("```\n" + (vm.sh("systemd-analyze security --no-pager tippos-energie tuned-ppd 2>/dev/null | grep -E 'exposure'; journalctl -b -u tippos-energie --no-pager -o cat | tail -25; journalctl -b --no-pager -o cat | grep -iE 'avc.*(energie|tippos)' | head -5; systemctl --failed --no-legend") or "") + "\n```")
+
+    dire("\n### Redémarrage et arrêt du PC, en Économie\n"); choisir("power-saver"); verifier("économie choisie", devenir("power-saver")); redemarrer(); arret_precedent("redémarrage"); time.sleep(10); verifier("économie gardée après le redémarrage", profil() == "power-saver", profil())
+    eteindre(); allumer(); time.sleep(10); arret_precedent("extinction"); verifier("économie gardée après l'extinction", profil() == "power-saver", profil()); d = ecarts(t["power-saver"], etat()); verifier("réglages de l'économie en place", not d, d or "")
+    choisir("balanced"); devenir("balanced")
 
     dire("\n## Retour en arrière\n"); dire("```\n" + (vm.sh("systemctl disable --now tippos-energie 2>&1; systemctl reset-failed tippos-energie; systemctl daemon-reload; systemctl start tuned tuned-ppd 2>&1", 60) or "") + "\n```"); print(vm.sh("systemctl status tuned-ppd --no-pager | head"), flush=True); dire("- sans redémarrer : " + ("oui" if '"tuned"' in (vm.sh(f"busctl get-property {N} Profiles", 20) or "") else "non, il faut redémarrer"))
     redemarrer(); attendre(lambda: vm.sh("systemctl is-active tuned-ppd", 5) == "active", 200, "tuned-ppd après redémarrage"); verifier("après un redémarrage aussi", '"tuned"' in (vm.sh(f"busctl get-property {N} Profiles", 20) or ""))
