@@ -15,6 +15,8 @@ KWin.TabBoxSwitcher {
             id: fenetre
             location: PlasmaCore.Types.Floating
             visible: true
+            // À garder, même vide : sans lui, une carte graphique qui redémarre arrête KWin, donc toute la session
+            onSceneGraphError: () => {}
             flags: Qt.ToolTip | Qt.X11BypassWindowManagerHint
             x: Math.round(tabBox.screenGeometry.x + (tabBox.screenGeometry.width - width) / 2)
             y: Math.round(tabBox.screenGeometry.y + (tabBox.screenGeometry.height - height) / 2)

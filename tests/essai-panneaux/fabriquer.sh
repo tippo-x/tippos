@@ -29,3 +29,5 @@ for mode in ${MODES:-sombre:fr_FR:1}; do IFS=: read -r ton lg ech <<< "$mode"
   pkill -u essai; sleep 2; rm -rf /home/essai/.config /home/essai/.local /home/essai/.cache
 done
 grep -hE "(Syntax|Reference|Type)Error|is not a type|Cannot assign|unavailable|non-existent|Binding loop" $C/bureau-*.log | sort | uniq -c | sort -rn | head -40
+grep -h "Alt+Tab :" $C/bureau-*.log
+exit 0

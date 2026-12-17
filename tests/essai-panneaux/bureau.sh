@@ -22,7 +22,6 @@ presse "sudo rpm-ostree status"; presse "明日の打ち合わせは午後六時
 souris 900 500; photo bureau; souris 900 400 droit; sleep 2; photo preuve-clic; souris 300 800 clic; sleep 1
 (pacat --client-name="Lecteur de musique" /dev/zero >/dev/null 2>&1 &)
 dolphin ~/Documents >/dev/null 2>&1 & sleep 3; dolphin --new-window ~/Téléchargements >/dev/null 2>&1 & systemsettings >/dev/null 2>&1 & tippos-versions >/dev/null 2>&1 & sleep 12
-souris touches 56+ 300 15+ 15- 9000 56- & sleep 2.5; photo alttab; wait $!; sleep 1
 souris 824 1040; sleep 4; photo apercu -p; souris 858 1040; sleep 4; photo apercu2 -p; souris 900 420; sleep 1.5
 cle() { souris $1 16 clic; sleep 2; }; fin() { souris 100 700 clic; sleep 1; }
 cle 1607; photo batterie; fin
@@ -32,3 +31,5 @@ cle 1705; souris 1781 138 clic; sleep 2; souris 1600 360; sleep .7; photo blueto
 cle 1705; souris 1697 138 clic; sleep 2; souris 1600 220; sleep .7; photo presse; fin
 souris touches 125+ 47+ 47- 125-; sleep 2; photo win-v; souris touches 1+ 1-; sleep 1
 souris touches 125+ 15+ 15- 125-; sleep 3; photo vue
+/usr/libexec/kwin-tabbox-preview /usr/share/kwin/tabbox/org.tippos.alttab/contents/ui/main.qml & sleep 5; photo alttab; kill $!; sleep 1
+souris touches 56+ 300 15+ 15- 4000 56-; sleep 2; pidof kwin_wayland >/dev/null && echo "== Alt+Tab : KWin toujours en vie" || echo "!! Alt+Tab : KWin arrete"
