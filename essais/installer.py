@@ -192,6 +192,22 @@ def nouveautes():
         with etape("Nouvelle connexion avec le PIN", vital=False): fermer(); connecter(pin, "pin"); bureau(); time.sleep(12); vm.capture("bureau-pin")
     with etape("Nouvelle connexion avec le mot de passe", vital=False): fermer(); connecter(secret, "mot-de-passe-2"); bureau(); time.sleep(12); vm.capture("bureau-mot-de-passe")
 
+def applis_de_base():
+    """Premier démarrage : temps, octets reçus et contenu des applis de base (service tippos-applis). Avec la clé complète, elles doivent être là sans Internet."""
+    with etape("Applis de base", vital=False):
+        attendu = [l.strip() for l in (vm.sh("grep -vE '^\\s*(#|$)' /usr/share/tippos/applis.txt", 10) or "").splitlines() if l.strip()]
+        try: attendre(lambda: (vm.sh("cat /var/lib/tippos/applis 2>/dev/null", 10) or "").strip() == "1", 420 if sans_reseau else 1800, "applis de base installées", 10)
+        finally:
+            r = note("Applis de base : service, réseau, contenu", "systemctl show tippos-applis -p ActiveState -p Result -p ExecMainStartTimestampMonotonic -p ExecMainExitTimestampMonotonic; echo uptime $(cut -d' ' -f1 /proc/uptime); "
+                     "awk '/:/ && !/lo:/{s+=$2} END {printf \"recu_Mo %d\\n\", s/1e6}' /proc/net/dev; du -sm /var/lib/flatpak; ls -la /var/lib/flatpak/sideload-repos 2>&1; flatpak list --system --columns=application,size; journalctl -u tippos-applis --no-pager -o short-monotonic | tail -n 25", 60)
+            m = {k: int(v) for k, v in re.findall(r"ExecMain(Start|Exit)TimestampMonotonic=(\d+)", r)}
+            if m.get("Start") and m.get("Exit"): constats.append(f"applis de base : {(m['Exit'] - m['Start']) / 1e6:.0f} s, démarrées à {m['Start'] / 1e6:.0f} s après le démarrage")
+            for motif, f in ((r"recu_Mo (\d+)", "reçu par Internet depuis le démarrage"), (r"(\d+)\s+/var/lib/flatpak", "taille de /var/lib/flatpak")):
+                if (x := re.search(motif, r)): constats.append(f"applis de base : {f} : {x[1]} Mo")
+        manque = [a for a in attendu if a not in (vm.sh("flatpak list --system --columns=application", 20) or "").split()]
+        if manque and o.complete: raise Echec(f"clé complète : applis absentes au bureau sans Internet : {' '.join(manque)}")
+        if manque: constats.append(f"applis absentes : {' '.join(manque)}")
+
 def utiliser():
     with etape("Écran de connexion"):
         vm.demarrer(disques); sans_reseau and vm.qmp("set_link", name="n0", up=False); debut = time.monotonic(); vues = [15, 40, 70, 120, 240, 480]          # secondes
@@ -208,6 +224,7 @@ def utiliser():
         if vm.nuances() < 100: raise Echec("le bureau est ouvert mais l'écran est vide")
         for l in ("esc", "meta_l"): vm.touche(l); time.sleep(5)
         vm.capture("menu"); vm.touche("esc"); time.sleep(2)
+    applis_de_base()
     if sans_reseau: vm.qmp("set_link", name="n0", up=True); time.sleep(15)          # comme une personne qui se connecte une fois le bureau ouvert
     nouveautes()
     with etape("Image installée", vital=False):
