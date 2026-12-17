@@ -83,6 +83,7 @@ compiler darkly "$DARKLY_REPO" "$DARKLY_REV" -DBUILD_QT5=OFF -DBUILD_QT6=ON
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608
   mkdir -p /out/icones/usr/share/icons; ./install.sh -p -d /out/icones/usr/share/icons -s default -t default >/dev/null ) || alerte "Icônes Colloid absentes"
+python3 /ctx/icones-lumiere.py /out/icones/usr/share/icons/Colloid || alerte "Icônes d'applis : lumière TippOS non appliquée"
 
 # PIN de connexion (module PAM). S'il ne compile pas, l'image ne doit pas sortir avec une connexion à moitié branchée : build.sh vérifie sa présence.
 mkdir -p /out/connexion/usr/lib64/security && gcc -O2 -Wall -Wextra -Werror -D_FORTIFY_SOURCE=3 -fstack-protector-strong -fPIC -shared -s -Wl,-z,relro,-z,now -o /out/connexion/usr/lib64/security/pam_tippos_pin.so /ctx/connexion/pam_tippos_pin.c -lpam \

@@ -91,8 +91,10 @@ PlasmoidItem {
     compactRepresentation: MouseArea {
         id: bouton
         readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
-        Layout.minimumWidth: vertical ? -1 : height
-        Layout.maximumWidth: vertical ? -1 : height
+        // Même pas que les autres icônes du Dock (68 px pour un Dock de 62) et même marge à gauche qu'à droite : mesuré à l'écran
+        readonly property real pas: Math.round(height * 1.203)
+        Layout.minimumWidth: vertical ? -1 : pas
+        Layout.maximumWidth: vertical ? -1 : pas
         Layout.minimumHeight: vertical ? width : -1
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -102,8 +104,10 @@ PlasmoidItem {
         Rectangle { anchors { fill: parent; margins: 3 } radius: 14; color: Kirigami.Theme.textColor; opacity: racine.expanded ? .13 : 0; Behavior on opacity { NumberAnimation { duration: 100 } } }
         Kirigami.Icon {
             // Même loupe que les applis du Dock (build_files/dock.py)
-            readonly property real repos: Math.round(Math.min(parent.width, parent.height) * 1.02)          // même taille que les autres icônes du Dock
+            readonly property real repos: Math.round(Math.min(parent.width, parent.height))          // même taille que les autres icônes du Dock
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: bouton.vertical ? 0 : bouton.height * .025
+            anchors.verticalCenterOffset: bouton.vertical ? 0 : -bouton.height * .006
             width: repos * 1.22; height: width
             source: "tippos-start"; roundToIconSize: false
             scale: (bouton.containsMouse ? 1 : 1 / 1.22) * (bouton.pressed ? .88 : 1)

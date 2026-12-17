@@ -65,7 +65,7 @@ FocusScope {
     }
 
     component Filet: Rectangle { implicitHeight: 1; height: 1; color: Kirigami.Theme.textColor; opacity: .10 }
-    component Titre: Texte { px: 17; font.weight: 700; leftPadding: 12; height: Math.round(40 * page.taille) }
+    component Titre: Texte { px: 17; font.weight: 700; leftPadding: 12; height: Math.round(42 * page.taille); verticalAlignment: Text.AlignBottom; bottomPadding: 2 }      // plus près de ses icônes que de ce qui précède
 
     // Recherche
     Rectangle {
@@ -140,7 +140,7 @@ FocusScope {
                     Keys.onTabPressed: { toutes.currentIndex = 0; toutes.forceActiveFocus(); }
                     Keys.onBacktabPressed: champ.forceActiveFocus()
                 }
-                Item { width: 1; height: 8; visible: epingles.count > 0 }
+                Item { width: 1; height: 4; visible: epingles.count > 0 }
                 Titre { text: page.tr("toutes") }
                 GridView {
                     id: toutes

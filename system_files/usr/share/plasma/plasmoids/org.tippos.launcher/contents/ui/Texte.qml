@@ -13,7 +13,9 @@ Text {
     font.pixelSize: Math.round(px * echelle)
     font.weight: 500
     font.letterSpacing: -(px >= 17 ? .02 : .006) * px * echelle
-    font.features: ({ "tnum": 1 })
+    property bool chiffres: /^[\d\s.,:%]+$/.test(text)      // chiffres alignés seulement pour les nombres : cette option élargit aussi les espaces
+    font.features: chiffres ? ({ "tnum": 1 }) : ({})
+    font.hintingPreference: Font.PreferNoHinting      // sans cela, chaque lettre est arrondie au pixel et les mots s'étirent
     renderType: Screen.devicePixelRatio % 1 === 0 ? Text.NativeRendering : Text.QtRendering
     verticalAlignment: Text.AlignVCenter
 }

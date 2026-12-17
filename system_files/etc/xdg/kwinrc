@@ -6,6 +6,8 @@ magiclampEnabled=true
 scaleEnabled=false
 tippos_fenetresEnabled=true
 tippos_rangerEnabled=true
+# Assombrissait le Dock et la barre dès qu'un de leurs panneaux s'ouvrait
+dialogparentEnabled=false
 squashEnabled=false
 minimizeallEnabled=true
 
