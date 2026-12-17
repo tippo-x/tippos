@@ -28,7 +28,7 @@ def attendre(condition, delai, quoi, pas=2):
 
 class VM:
     def __init__(s, dossier, sortie):
-        s.d, s.sortie, s.p, s.n, s.discret = dossier, sortie, None, 0, False
+        s.d, s.sortie, s.p, s.n, s.discret = dossier, sortie, None, 0, False; s.debit_cle = 0          # Mo/s ; 0 : sans limite
         os.makedirs(dossier, exist_ok=True); os.makedirs(sortie, exist_ok=True)
         subprocess.run(["cp", OVMF.format("VARS"), f"{dossier}/vars.fd"], check=True)          # mémoire du micrologiciel, gardée d'un démarrage à l'autre
 
@@ -46,7 +46,7 @@ class VM:
              "-qmp", f"unix:{s.d}/qmp.sock,server=on,wait=off"]
         for i, (f, modele) in enumerate(disques):
             c += ["-drive", f"file={f},format=raw,if=none,id=d{i},cache=unsafe,discard=unmap", "-device", f"scsi-hd,drive=d{i},bus=scsi.0,vendor=Essai,product={modele},serial=ESSAI{i},rotation_rate=1"]
-        if iso: c += ["-drive", f"file={iso},format=raw,media=cdrom,readonly=on,if=none,id=cd", "-device", "scsi-cd,drive=cd,bus=scsi.0,bootindex=0"]
+        if iso: c += ["-drive", f"file={iso},format=raw,media=cdrom,readonly=on,if=none,id=cd" + (f",throttling.bps-read={s.debit_cle * 10**6}" if s.debit_cle else ""), "-device", "scsi-cd,drive=cd,bus=scsi.0,bootindex=0"]
         for nom, texte in REGLAGES.items(): c += ["-smbios", f"type=11,value=io.systemd.credential.binary:{nom}={base64.b64encode(texte.encode()).decode()}"]
         s.p = subprocess.Popen(c, stdin=subprocess.DEVNULL); s.tampon = b""; s.redemarrages = 0
         s.q = attendre(lambda: s._connecter("qmp.sock"), 20, "démarrage de QEMU", .3); s.f = s.q.makefile("rw"); s.f.readline(); s.qmp("qmp_capabilities")

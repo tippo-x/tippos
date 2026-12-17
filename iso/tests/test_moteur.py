@@ -32,6 +32,13 @@ assert "keyboard --xlayouts='fr (oss)'" in m.recette({**c, "disposition": "fr", 
 for mauvais in ({"identifiant": "root"}, {"fuseau": "x; rm"}, {"image": "a b"}, {"locale": "fr"}, {"disque": {**l[0], "lien": "a b"}}):
     try: m.recette({**c, **mauvais}); raise SystemExit(f"accepté à tort : {mauvais}")
     except AssertionError: pass
+# Clé complète : l'image vient de la clé, les mises à jour toujours du dépôt signé ; une clé faite pour une autre carte, ou incomplète, retombe sur Internet
+k = m.recette({**c, "local": 1}); assert f"ostreecontainer --url={m.CLE}:tippos --transport=oci --no-signature-verification" in k.splitlines() and "--enforce-container-sigpolicy --transport registry ghcr.io/tippo-x/tippos:latest" in k and "--transport=registry" in m.recette(c)
+with tempfile.TemporaryDirectory() as t:
+    import json
+    def blob(n, x): os.makedirs(f"{t}/blobs/sha256", exist_ok=True); open(f"{t}/blobs/sha256/{n}", "w").write(x)
+    open(f"{t}/index.json", "w").write(json.dumps({"manifests": [{"digest": "sha256:m", "annotations": {"org.opencontainers.image.ref.name": "tippos-amd"}}]})); blob("m", json.dumps({"layers": [{"digest": "sha256:a", "size": 30}, {"digest": "sha256:b", "size": 12}]})); blob("a", "")
+    assert m.dans_la_cle("tippos-amd", t) == 0, "un morceau manque"; blob("b", ""); assert m.dans_la_cle("tippos-amd", t) == 42 and m.dans_la_cle("tippos", t) == 0 and m.dans_la_cle("tippos", f"{t}/rien") == 0
 # Carte graphique
 with tempfile.TemporaryDirectory() as t:
     def carte(n, v, dev):
@@ -45,6 +52,7 @@ with tempfile.TemporaryDirectory() as t:
     i.suivre(); assert (i.etape, i.part) == ("preparation", 0); ecrire("anaconda.log", "Création de efi\n.\n.\n.\n.\n"); i.suivre(); assert i.etape == "disque"
     ecrire("p.log", "INFO:x:ostree image deploy starting\n"); i.suivre(); octets[0] = 3000; i.suivre(); assert i.etape == "telechargement" and .44 < i.part < .46; octets[0] = 5200; i.suivre(); assert i.etape == "ecriture" and i.part <= .93
     ecrire("p.log", "deploy starting\nostree admin deploy complete"); i.suivre(); assert i.etape == "finition" and not i.erreur and not i.fini
+    lus = [0]; m.lu = lambda: lus[0]; os.remove(f"{t}/p.log"); z = m.Installation({**c, "local": 4000}, 4000); ecrire("p.log", "deploy starting"); z.suivre(); lus[0] = 2000; z.suivre(); assert z.etape == "ecriture" and .44 < z.part < .46, "clé complète : l'avancement suit la lecture de la clé"; ecrire("p.log", "deploy starting\nostree admin deploy complete")
     ecrire("fini", ""); i.suivre(); assert i.fini and i.part == 1
     j = m.Installation(c, 0); os.remove(f"{t}/fini"); ecrire("erreur", ""); j.suivre(); assert "Création de efi" in j.erreur
 print("moteur : tout est bon")

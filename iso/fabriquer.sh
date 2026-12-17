@@ -1,10 +1,12 @@
 #!/bin/bash
 # ISO TippOS = installateur officiel Fedora (inchangé, donc compatible Secure Boot) + nos réglages (images/product.img).
 #   fabriquer.sh <version Fedora> <dossier de sortie> [option de démarrage]       à lancer en root dans un conteneur Fedora
+#   SYSTEMES="tippos-amd tippos" fabriquer.sh …   clé complète : ces images sont DANS la clé (dossier systeme/), rien n'est téléchargé pendant l'installation.
+#     Leur signature est vérifiée ici. Les morceaux sont copiés tels quels : le système installé reconnaît ceux qu'il a déjà, et ses mises à jour restent petites.
 #   L'option (« tippos.essai » : installer la version d'essai) ne sert qu'aux essais automatiques, jamais à l'ISO publiée.
 set -euxo pipefail
 F=$1; SORTIE=$2; W=$(mktemp -d); ICI=$(cd "$(dirname "$0")" && pwd)
-dnf -y install lorax xorriso cpio gnupg2 curl rsms-inter-fonts >/dev/null
+dnf -y install skopeo lorax xorriso cpio gnupg2 curl rsms-inter-fonts >/dev/null
 U=https://dl.fedoraproject.org/pub/fedora/linux/releases/$F/Everything/x86_64/iso
 ISO=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-netinst-x86_64-$F-[0-9.]+\.iso" | sort -V | tail -1)
 SOMMES=$(curl -fsSL "$U/" | grep -oE "Fedora-Everything-$F-[0-9.]+-x86_64-CHECKSUM" | sort -V | tail -1)
@@ -25,5 +27,15 @@ mkdir -p "$SORTIE"
 ARGS="inst.stage2=hd:LABEL=TIPPOS quiet systemd.show_status=false loglevel=3 vt.global_cursor_default=0 plymouth.enable=0 rd.plymouth=0 console=tty2${3:+ $3}"
 mkdir -p ajout/images/tippos; cp "$ICI"/menu/*.txt ajout/images/tippos/; cp "$ICI/produit/usr/share/tippos-installateur/demarrage.jpg" ajout/images/tippos/fond.jpg
 sed "s#ARGS#$ARGS#; s/^# Menu de la clé.*/# Menu de la clé TippOS/" "$ICI/menu/menu.cfg" > ajout/images/tippos/menu.cfg
-mkksiso --volid TIPPOS --add ajout/images -R 'set default="1"' 'set default="0"' -R 'set timeout=60' "search --no-floppy --set=root -l TIPPOS; source /images/tippos/menu.cfg" "$ISO" "$SORTIE/TippOS-installation.iso"
-cd "$SORTIE"; sha256sum TippOS-installation.iso > TippOS-installation.iso.sha256; ls -lh
+COMPLETE=()
+if [ -n "${SYSTEMES:-}" ]; then
+  E=latest; [[ "${3:-}" == *tippos.essai* ]] && E=essai; mkdir -p ajout/systeme /etc/containers/registries.d
+  printf 'docker:\n  ghcr.io/tippo-x:\n    use-sigstore-attachments: true\n' > /etc/containers/registries.d/tippos.yaml
+  # Tout ce qui n'est pas signé par la clé TippOS est refusé
+  echo '{"default":[{"type":"reject"}],"transports":{"docker":{"ghcr.io/tippo-x":[{"type":"sigstoreSigned","keyPath":"/cosign.pub","signedIdentity":{"type":"matchRepository"}}]}}}' > politique.json
+  for i in $SYSTEMES; do for k in 1 2 3 4 5; do skopeo --policy politique.json copy -q --preserve-digests --remove-signatures --retry-times 3 "docker://ghcr.io/tippo-x/$i:$E" "oci:ajout/systeme:$i" && break; [ $k = 5 ] && exit 1; sleep 10; done; done
+  du -sh ajout/systeme; COMPLETE=(--add ajout/systeme); NOM=TippOS-complet
+fi
+NOM=${NOM:-TippOS-installation}
+mkksiso --volid TIPPOS --add ajout/images "${COMPLETE[@]}" -R 'set default="1"' 'set default="0"' -R 'set timeout=60' "search --no-floppy --set=root -l TIPPOS; source /images/tippos/menu.cfg" "$ISO" "$SORTIE/$NOM.iso"
+cd "$SORTIE"; sha256sum $NOM.iso > $NOM.iso.sha256; ls -lh

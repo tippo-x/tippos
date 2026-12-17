@@ -110,7 +110,7 @@ class Installateur(Gtk.ApplicationWindow):
     def __init__(s, app):
         super().__init__(application=app, title="TippOS"); s.set_default_size(1280, 800); s.fullscreen()
         s.lg = "en"; s.nom_langue = ""; s.poids = 0; s.fuseau_vu = ""; s.travail = None; s.reseau = False; s.suite = None; s.ici = "langue"
-        s.c = dict(locale="", disposition="", variante="", seconde="", fuseau="", disque=None, nom="", identifiant="", empreinte="", image=moteur.variante())
+        s.c = dict(locale="", disposition="", variante="", seconde="", fuseau="", disque=None, nom="", identifiant="", empreinte="", image=moteur.variante()); s.c["local"] = moteur.dans_la_cle(s.c["image"])          # clé complète : aucune étape n'attend Internet
         m = Gdk.Display.get_default().get_monitors(); z = m[0].get_geometry() if len(m) else None; L, H = (z.width, z.height) if z else (1920, 1080)
         global ECHELLE; ECHELLE = echelle(L, H); large = min(1244, max(940, L / ECHELLE - 100))          # même largeur dans toutes les langues
         # Nos textes japonais et coréens en vraie graisse : la police CJK de l'ISO n'a que le maigre. Un signe absent retombe sur elle.
@@ -135,7 +135,7 @@ class Installateur(Gtk.ApplicationWindow):
         t = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE); t.connect("key-pressed", s.touche); s.add_controller(t)
         fond(moteur.fuseau, lambda z: setattr(s, "fuseau_vu", z)); s.mesurer()
     def t(s, cle, *a): return texte(cle, s.lg, *a)
-    def mesurer(s): fond(lambda: moteur.poids(s.c["image"]), lambda n: setattr(s, "poids", n or s.poids))
+    def mesurer(s): fond(lambda: s.c["local"] or moteur.poids(s.c["image"]), lambda n: setattr(s, "poids", n or s.poids))
 
     # ─── Langue ───
     def page_langue(s):
@@ -174,7 +174,7 @@ class Installateur(Gtk.ApplicationWindow):
         mots = boite(True, 3, etiquette(s.t(titre), "titre"), etiquette(s.t(sous), "sous", *(["attention"] if attention else [])), valign=CENTRE, hexpand=True); tete = boite(False, 16, tuile(icone, couleur, True), mots); tete.set_size_request(-1, px(56))
         return boite(True, 24, tete, boite(True, espace, *corps, vexpand=True))
     def aller(s, n):
-        if n == "internet" and s.reseau: n = "disque"
+        if n == "internet" and (s.reseau or s.c["local"]): n = "disque"
         s.ici = n; s.voile.set_reveal_child(n == "langue")
         if n in ("langue", "autres"):
             s.grand.set_visible_child_name(n)
@@ -185,8 +185,9 @@ class Installateur(Gtk.ApplicationWindow):
     def pied_de_page(s, n):
         for b in (s.gauche, s.droite, s.etapes): vider(b)
         s.pied.set_visible(n != "cours")
-        for i, cle in enumerate(ETAPES):
-            fait = i < RANG[n]; ici = i == RANG[n] and n != "secure"; rond = au_centre(Icone("coche", 14, 2.8) if fait else etiquette(str(i + 1), x=.5, retour=False), "rond")
+        l = [(k, c) for k, c in enumerate(ETAPES) if c != "n_internet" or not s.c["local"]]
+        for i, (k, cle) in enumerate(l):
+            fait = k < RANG[n]; ici = k == RANG[n] and n != "secure"; rond = au_centre(Icone("coche", 14, 2.8) if fait else etiquette(str(i + 1), x=.5, retour=False), "rond")
             s.etapes.append(boite(False, 12, rond, etiquette(s.t(cle), retour=False), css=("etape", *(["fait"] if fait else ["ici"] if ici else []))))
         avant = {"secure": "langue", "clavier": "langue", "internet": "clavier", "disque": "clavier", "compte": "disque", "resume": "compte"}; s.suite = None
         if n in avant:
@@ -337,7 +338,7 @@ class Installateur(Gtk.ApplicationWindow):
         while w:                # le champ de recherche de GTK est en anglais
             e = w.pop(); isinstance(e, Gtk.SearchEntry) and e.set_property("placeholder-text", s.t("chercher")); e = e.get_first_child()
             while e: w.append(e); e = e.get_next_sibling()
-        for i, (c, v) in enumerate([("r_langue", s.nom_langue), ("n_clavier", clavier), ("n_compte", f"{s.c['nom']} ({s.c['identifiant']})"), ("r_fuseau", z), ("r_disque", s.nom_disque())] + ([("r_dl", poids)] if s.poids else [])):
+        for i, (c, v) in enumerate([("r_langue", s.nom_langue), ("n_clavier", clavier), ("n_compte", f"{s.c['nom']} ({s.c['identifiant']})"), ("r_fuseau", z), ("r_disque", s.nom_disque())] + ([("r_dl", poids)] if s.poids and not s.c["local"] else [])):
             b = boite(True, 2, etiquette(s.t(c), "note", retour=False), etiquette(v, "fort", "valeur", retour=False, ellipsize=Pango.EllipsizeMode.END) if isinstance(v, str) else v, valign=CENTRE, vexpand=True, margin_start=20, margin_end=20)
             e = boite(True, 0, b); e.set_size_request(-1, px(65 if i > 1 else 66)); s.lignes.attach(e, i % 2, i // 2 * 2, 1, 1)
             if i > 1 and i % 2 == 0: s.lignes.attach(filet(20, 20), 0, i - 1, 2, 1)
@@ -355,7 +356,7 @@ class Installateur(Gtk.ApplicationWindow):
         s.suite.set_sensitive(False); d = s.c["disque"]; meme = lambda x: all(x[k] == d[k] for k in ("peripherique", "serie", "taille", "etat"))
         def verifie(l):         # le disque est-il toujours là, et est-ce bien le même ?
             if not any(map(meme, l)): s.aller("disque"); return
-            s.c["windows_a_cote"] = any(x["etat"] == "windows" and not meme(x) for x in l); s.travail = moteur.Installation(dict(s.c), s.poids); s.travail.lancer(); s.n = 0; s.aller("cours"); GLib.timeout_add_seconds(1, s.battre)
+            s.c["windows_a_cote"] = any(x["etat"] == "windows" and not meme(x) for x in l); s.travail = moteur.Installation(dict(s.c), s.c["local"] or s.poids); s.travail.lancer(); s.n = 0; s.aller("cours"); GLib.timeout_add_seconds(1, s.battre)
         fond(moteur.disques, verifie)
     def battre(s):
         t = s.travail; t.suivre(); s.n += 1
@@ -372,7 +373,7 @@ class Installateur(Gtk.ApplicationWindow):
     def redemarrer(s): s.suite.set_sensitive(False); s.travail.redemarrer()
     def page_erreur(s):
         s.journal = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR); d = Gtk.Expander(label=s.t("details"), child=defilant(s.journal, min_content_height=px(240), margin_bottom=16), margin_start=px(16), margin_end=px(16))
-        return s.page("erreur", "erreur_s", "alerte", "rouge", boite(True, 0, d, css=("encart",)))
+        return s.page("erreur", "erreur_cle" if s.c["local"] else "erreur_s", "alerte", "rouge", boite(True, 0, d, css=("encart",)))
     def reessayer(s): s.suite.set_sensitive(False); moteur.sortie("systemctl", "--no-wall", "reboot")      # relancer Anaconda sans redémarrer se fige : on repart de la clé, proprement
 
 class Application(Gtk.Application):
