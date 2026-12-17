@@ -2,7 +2,7 @@
 """1. Compte venu d'un autre système KDE (Bazzite, Kinoite…) : range son ancien bureau et laisse TippOS poser le sien.
 2. Pose les raccourcis TippOS dans le compte. KDE ne lit pas ceux du système : il faut les écrire ici, avant KWin.
 Ne tourne qu'une fois par version ; un raccourci que l'utilisateur a changé lui-même n'est pas écrasé."""
-import os, re, shutil, time
+import os, re, shutil, time, urllib.parse
 VERSION = "5"
 E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); M = f"{E}/raccourcis"
 C = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "kglobalshortcutsrc")
@@ -45,6 +45,17 @@ def horloge():
     if t: open(p + ".tmp", "w", encoding="utf-8").write(t); os.replace(p + ".tmp", p)
     os.makedirs(E, exist_ok=True); open(temoin, "w").close()
 try: horloge()
+except OSError: pass
+
+# Fond d'écran introuvable (image supprimée, clé retirée) : KDE laissait un écran blanc de plusieurs secondes à chaque ouverture de session. On remet celui de TippOS.
+def fond():
+    p = f"{os.path.dirname(C)}/plasma-org.kde.plasma.desktop-appletsrc"
+    try: t = open(p, encoding="utf-8").read()
+    except OSError: return
+    def voir(m): return m[0] if not m[2].startswith("/") or os.path.lexists(urllib.parse.unquote(m[2])) else f"{m[1]}/usr/share/wallpapers/TippOS/"
+    n = re.sub(r"(?m)^(Image=(?:file://)?)(.*)$", voir, t)
+    if n != t: open(p + ".tmp", "w", encoding="utf-8").write(n); os.replace(p + ".tmp", p)
+try: fond()
 except OSError: pass
 
 # ---- 2. Explorateur de fichiers : masquer le système en lecture seule, affiché comme un disque sans nom « plein à 100 % »
