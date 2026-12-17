@@ -1,8 +1,7 @@
 #!/bin/bash
 # Moins à télécharger, moins à installer. Chaque ligne dit ce qu'on perd ; tout se remet en enlevant la ligne.
-#   alleger.sh <variante>      Poids : ce que chaque retrait enlève au téléchargement (mesuré le 2026-12-18 sur tippos-amd).
+#   Poids : ce que chaque retrait enlève au téléchargement (mesuré le 2026-12-18 sur tippos-amd).
 set -uo pipefail
-VARIANTE=${1:-tippos}
 retirer() {          # retirer <expression des paquets> : seulement si rien d'autre ne part avec eux
   local l s autres; l=$(rpm -qa --qf '%{NAME}\n' | grep -xE "$1" | sort -u); [ -z "$l" ] && return 0
   s=$(dnf5 -C --assumeno remove --no-autoremove $l 2>&1 | awk '/^Removing/{p=1;next} /^Transaction/{p=0} p&&NF>3{print $1}' | sort -u)
@@ -23,8 +22,6 @@ retirer 'buildah'                                                   # 12 Mo. « 
 retirer 'cockpit-[a-z]+'                                            # 7 Mo. Administration de serveur par le Web, jamais activée
 retirer '(tesseract|leptonica|libtiff|liblerc)-devel'               # 7 Mo. Fichiers pour compiler
 retirer 'mariadb|stress-ng|plasma-desktop-doc|git-core-doc|sos'     # 16 Mo. Client de base de données, test de charge, notices
-# Les images NVIDIA ont le pilote de NVIDIA, avec ses propres micrologiciels ; ceux-ci servent au pilote libre nouveau, qui y est désactivé
-if [ "$VARIANTE" != tippos-amd ] && find /usr/lib/firmware/nvidia -name 'gsp_*.bin*' | grep -q .; then retirer 'nvidia-gpu-firmware'; fi          # 105 Mo
 # Notices que plus aucun programme n'ouvre (le centre d'aide de KDE est retiré) ; les licences et les pages « man » restent
 rm -rf /usr/share/ublue-os/docs /usr/share/doc/* /usr/share/info/* /usr/share/gtk-doc /usr/share/help          # environ 90 Mo
 # Fond d'écran de KDE : une seule taille, pour les thèmes qui s'y réfèrent
