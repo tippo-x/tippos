@@ -14,6 +14,8 @@ if [ -n "$BASH_VERSION" ] && [ "${tippos_invite:-oui}" = oui ]; then case $- in 
   __tippos_c='❯'; [ "$TERM" = linux ] && __tippos_c='>'                # la console sans bureau n'a pas cette flèche
   __tippos_ou=; if [ -n "$SSH_CONNECTION" ]; then __tippos_ou='\[\e[35m\]\u@\h '; elif [ -n "$container" ]; then __tippos_ou='\[\e[35m\]⬢ '; fi
   [ "$EUID" = 0 ] && __tippos_ou="$__tippos_ou"'\[\e[33m\]admin '
+  # /home est un raccourci vers /var/home : sans ça, le dossier personnel s'affichait en toutes lettres au lieu de « ~ »
+  case $PWD/ in "/var$HOME/"*) cd "${PWD#/var}" 2>/dev/null ;; esac
   PROMPT_DIRTRIM=3
   PS1='\[\e[0m\]'"$__tippos_ou"'\[\e[94m\]\w\[\e[90m\]$(__tippos_e=$?; __tippos_branche; exit $__tippos_e) $(__tippos_fleche $?)'"$__tippos_c"'\[\e[0m\] '
   unset __tippos_c __tippos_ou

@@ -44,7 +44,7 @@ FocusScope {
         target: authenticator
         function onFailed(kind) {
             if (kind != 0) return;             // vient d'un moyen sans saisie (empreinte, carte)
-            const msg = i18ndc(ui.domaine, "@info:status", "Unlocking failed");
+            const msg = Commun.t("That is not it. Try again.", "Ce n'est pas ça. Réessaie.", "違うようです。もう一度入力してください。", i18ndc(ui.domaine, "@info:status", "Unlocking failed"));
             ui.handleMessage(msg);
             root.clearPassword();
             authenticator.startAuthenticating();
