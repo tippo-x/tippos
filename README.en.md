@@ -11,12 +11,13 @@ TippOS runs on its own, with no Windows alongside and no online account. It buil
 > [!NOTE]
 > The project is young, made by one person with the help of an AI, and has mostly been tested in virtual machines. See [where it stands](#where-the-project-stands) before you install it.
 
-## New in versions 1.3 and 1.4
+## New in versions 1.3 to 1.5
 
 Apps made for TippOS: they open from the menu and speak English, French and Japanese. They have mostly been tried in a virtual machine.
 
 <p align="center"><img src="site/images/recherche.webp" width="48%" alt="The TippOS menu during a search: the word “sound” brings up the Sound setting, apps and actions"> <img src="site/images/aide.webp" width="48%" alt="The Help app: five things to try, a search bar and three tabs"></p>
 
+- **Arrange windows** (Win+Z), **Backup** to an external drive with history, **Workshop** to code and use AI, **My PC** to check the machine (1.5).
 - **Menu search.** Press `Win` and type: apps, settings, files, but also a calculation, a unit conversion, the time, actions (shut down, restart, dark mode) and, failing that, a web search. Everything works from the keyboard, and actions can be found in Japanese too.
 - **Games.** The Games app brings Steam, Epic Games, GOG and Battle.net together: you click Install. It also shows in-game performance (frames per second, temperature, load) and your controllers.
 - **Comfort.** Text and pointer size, colors for color blindness, reduced animations, an easier-to-read font, a magnifier, a screen reader. Every change applies right away.
