@@ -4,11 +4,18 @@ Comment=Icônes TippOS
 Inherits=Colloid-Light,Colloid,breeze,hicolor
 Example=system-file-manager
 FollowsColorScheme=true
-Directories=apps/scalable
+Directories=apps/scalable,status/scalable
 
 [apps/scalable]
 Size=64
 MinSize=16
 MaxSize=512
 Context=Applications
+Type=Scalable
+
+[status/scalable]
+Size=22
+MinSize=16
+MaxSize=256
+Context=Status
 Type=Scalable
