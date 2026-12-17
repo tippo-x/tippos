@@ -1,23 +1,36 @@
 #!/bin/bash
-# Sonde temporaire : ce que contient vraiment l'image
-cd /captures; exec > sonde.txt 2>&1; set -x
-rpm -q bazaar konsole libadwaita gtk4 glib2 kwin konsole-part bash starship fish zsh krunner-bazaar spectacle
-rpm -ql bazaar | grep -v locale
-cat /usr/share/applications/io.github.kolunmi.Bazaar.desktop /usr/share/dbus-1/services/*azaar* /usr/lib/systemd/user/*azaar*
-grep -rl -i bazaar /etc /usr/share/ublue-os /usr/lib/systemd /usr/share/glib-2.0/schemas /usr/libexec /usr/share/xdg* /usr/bin 2>/dev/null | head -40
-ls -la /usr/bin/bazaar*
-which gresource glib-compile-resources glib-compile-schemas blueprint-compiler
-mkdir -p bz; for b in /usr/bin/bazaar /usr/bin/bazaar-daemon; do [ -f $b ] && file $b; done
-strings -n 6 /usr/bin/bazaar* | grep -iE '\.ya?ml|/etc/|/usr/' | sort -u | head -40
-for f in $(gresource list /usr/bin/bazaar-daemon || gresource list /usr/bin/bazaar); do echo $f; done | head -400 > bz/liste.txt
-for f in $(grep -vE '\.(png|jpg|webp|svg|json)$' bz/liste.txt); do mkdir -p bz/r$(dirname $f); gresource extract /usr/bin/bazaar-daemon $f > bz/r$f 2>/dev/null || gresource extract /usr/bin/bazaar $f > bz/r$f; done
-for d in /etc/bazaar /usr/share/ublue-os/bazaar /run/host/etc/bazaar /etc/ublue-os; do [ -d $d ] && cp -r $d bz/conf$(tr / _ <<< $d); done
-cp /usr/share/locale/fr/LC_MESSAGES/bazaar.mo bz/fr.mo; cp /usr/share/locale/ja/LC_MESSAGES/bazaar.mo bz/ja.mo
-ls /etc/gtk-4.0 /usr/share/gtk-4.0 /etc/dconf/db /etc/dconf/db/* /usr/share/glib-2.0/schemas/*override*
-cat /etc/gtk-4.0/settings.ini /usr/share/gtk-4.0/settings.ini
-fc-list :spacing=mono family | sort -u; fc-list | grep -iE 'mono|code' | head -40; fc-match monospace; fc-match sans-serif
-ls /etc/profile.d /etc/bashrc* /etc/skel -a; cat /etc/bashrc /etc/profile.d/*prompt* /etc/skel/.bashrc /etc/profile.d/*color*
-bash -lic 'echo "PS1=$PS1"; echo "PC=$PROMPT_COMMAND"; alias'
-ls /usr/share/konsole /usr/share/kxmlgui5/konsole /usr/share/kxmlgui6/konsole; strings /usr/lib64/libkonsoleprivate.so* | grep -iE '^(TabBar|NewTab|CloseTab|Expand|CloseTabB|ShowTerminalSize|TerminalMargin|TerminalCenter|LineSpacing|Hide|ShowWindowTitle|Remember|CursorShape|Split|SearchTab|TabWidth|Bold|Antialias|UseFont|Blink|Cursor|Highlight|Dim|Invert|Margin|Underline|Word|Icon|Line|Semantic|Error|Vertical|AlternateS|Auto)' | sort -u
-cat /usr/share/config.kcfg/konsole.kcfg | head -200
-ls /usr/bin/{cage,labwc,kwin_wayland,spectacle,grim,xdotool,wtype,weston,gdbus} 
+# Temporaire : sort les ressources de la boutique de l'image
+cd /captures; exec > sonde2.txt 2>&1
+python3 - <<'P'
+import gi, struct, os
+gi.require_version("Gio", "2.0"); from gi.repository import Gio, GLib
+def section(f):
+    d = open(f, "rb").read(); o, = struct.unpack_from("<Q", d, 40); s, n, x = struct.unpack_from("<HHH", d, 58)
+    S = [struct.unpack_from("<IIQQQQIIQQ", d, o + i*s) for i in range(n)]
+    for e in S:
+        nom = d[S[x][4] + e[0]:].split(b"\0", 1)[0]
+        if b"gresource" in nom: yield nom, d[e[4]:e[4]+e[5]]
+for f in ("/usr/bin/bazaar", "/usr/lib64/bazaar/libbazaar-login-page.so", "/usr/lib64/libbge.so.0.10.0", "/usr/lib64/libadwaita-1.so.0"):
+    if not os.path.exists(f): print("absent", f); continue
+    r = list(section(f)); print(f, [(a, len(b)) for a, b in r])
+    for nom, b in r:
+        R = Gio.Resource.new_from_data(GLib.Bytes.new(b))
+        def marche(p):
+            for c in R.enumerate_children(p, 0):
+                if c.endswith("/"): marche(p + c)
+                else:
+                    t = R.lookup_data(p + c, 0).get_data() or b""; print(p + c, len(t))
+                    if c.endswith((".ui", ".css", ".yaml", ".xml", ".json", ".wdgt")) or "symbolic" in c and "Bazaar" in p: os.makedirs("res" + p, exist_ok=True); open("res" + p + c, "wb").write(t)
+        marche("/")
+P
+rpm -qi bazaar | head -30; rpm -q --changelog bazaar | head
+gsettings list-recursively io.github.kolunmi.Bazaar; cat /usr/share/glib-2.0/schemas/io.github.kolunmi.Bazaar.gschema.xml
+for l in fr ja; do python3 - $l <<'P'
+import gettext, sys
+t = gettext.GNUTranslations(open(f"/usr/share/locale/{sys.argv[1]}/LC_MESSAGES/bazaar.mo", "rb"))
+open(f"/captures/{sys.argv[1]}.txt", "w").write("\n".join(f"{k!r} => {v!r}" for k, v in t._catalog.items()))
+P
+done
+cat /etc/profile.d/bash-color-prompt.sh /etc/skel/.bashrc /etc/skel/.bash_profile; find /etc/skel -type f
+ls /usr/bin/{cage,labwc,kwin_wayland,spectacle,grim,xdotool,wtype,weston,gdbus,ydotool}
+cat /usr/share/config.kcfg/konsole.kcfg
