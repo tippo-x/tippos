@@ -91,6 +91,8 @@ bash /ctx/panneaux.sh "$PLASMA"; [ $? = 0 ] || { rm -rf /out/panneaux; alerte "P
 # Réglages (appli de KDE, rangée et redessinée) et écran de connexion (programme de KDE, notre dessin). En cas d'échec, l'image garde ceux de KDE.
 bash /ctx/reglages.sh; [ $? = 0 ] || { rm -rf /out/reglages; alerte "Réglages non compilés (Plasma $PLASMA) : appli d'origine"; }
 bash /ctx/verrou.sh; [ $? = 0 ] || { rm -rf /out/verrou; alerte "Écran de connexion non compilé (Plasma $PLASMA) : celui de KDE"; }
+# Mot de passe administrateur, autorisations et partage d'écran, capture, « Exécuter »
+bash /ctx/dialogues.sh; [ $? = 0 ] || { rm -rf /out/dialogues; alerte "Fenêtres du système non compilées (Plasma $PLASMA) : celles de KDE"; }
 
 # Icônes Colloid (GPL-3), sans le logo Apple
 ( set -e; git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/src/colloid; cd /tmp/src/colloid; git checkout -q ceac6608
