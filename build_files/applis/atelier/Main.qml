@@ -242,6 +242,8 @@ ApplicationWindow {
                         : f.t("About 3.5 GB to download first, then each model.", "Environ 3,5 Go à télécharger d'abord, puis chaque modèle.", "最初に約3.5GBをダウンロードします。そのあと各モデルをダウンロードします。")
                     Action { principal: !f.ollama.installe || !f.ollama.actif; libre: f.prets; text: ol.actif ? f.txtAttendre : !f.ollama.installe ? f.txtInstaller : f.ollama.actif ? f.t("Switch off", "Éteindre", "停止") : f.t("Switch on", "Allumer", "起動")
                         onClicked: !f.ollama.installe ? f.op("ollama", ["ollama", "installer"]) : f.op("ollama", ["ollama", f.ollama.actif ? "arreter" : "demarrer"]) }
+                    Action { visible: f.ollama.installe && !ol.actif; libre: f.prets; text: f.confirmer === "ollama" ? f.t("Remove the AI and its models?", "Retirer l'IA et ses modèles ?", "AIとモデルを削除しますか？") : f.t("Remove", "Retirer", "削除")
+                        onClicked: { if (f.confirmer === "ollama") f.op("ollama", ["ollama", "retirer"]); else f.confirmer = "ollama"; } }
                 }
             }
             Carte { pal: f.pal; Layout.fillWidth: true; visible: f.ollama.installe; implicitHeight: mod.implicitHeight + 36

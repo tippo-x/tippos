@@ -3,7 +3,7 @@
 # Principe : moins de choses installées, mais tout ce qui est là est réglé d'avance.
 set -euxo pipefail
 
-VERSION_TIPPOS=1.5
+VERSION_TIPPOS=1.6
 export NOM=${NOM:-tippos}; NOM=${NOM##*/}
 DNF="dnf5 -y --setopt=install_weak_deps=False"
 

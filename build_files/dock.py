@@ -21,11 +21,22 @@ changer(f"{T}/qml/main.qml", ("    property alias taskList: taskList\n", '''    
 
     // TippOS : position de la souris le long du Dock (-1 : ailleurs)
     readonly property bool tipposLoupe: iconsOnly && !vertical && Plasmoid.configuration.tipposLoupe && Kirigami.Units.longDuration > 1
-    readonly property real tipposSouris: tipposLoupe && tipposSurvol.hovered && !dragSource ? tipposSurvol.point.position.x : -1
+    // La zone du Dock rate parfois l'arrivée de la souris alors que l'icône, elle, la voit (infobulle affichée, aucune loupe : mesuré 2 fois sur 25 environ) :
+    // l'icône survolée sert donc de deuxième source, et l'emporte si la position lue est loin d'elle.
+    property Item tipposTache: null
+    readonly property real tipposCentre: tipposTache ? tipposTache.x + tipposTache.width / 2 : -1
+    readonly property real tipposSouris: !tipposLoupe || dragSource ? -1
+        : tipposSurvol.hovered && (tipposCentre < 0 || Math.abs(tipposSurvol.point.position.x - tipposCentre) <= tipposTache.width) ? tipposSurvol.point.position.x : tipposCentre
     HoverHandler { id: tipposSurvol }
 '''))
 
 changer(f"{T}/qml/Task.qml",
+ ("    onHighlightedChanged: {\n", """    onHighlightedChanged: {
+        if (!inPopup) {          // TippOS : deuxième source de la loupe
+            if (highlighted) tasksRoot.tipposTache = task;
+            else if (tasksRoot.tipposTache === task) tasksRoot.tipposTache = null;
+        }
+"""),
  ("property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect", "property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect && !(task.tasksRoot.tipposLoupe && !task.inPopup)"),
  ('''            id: icon
 
