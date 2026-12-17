@@ -16,7 +16,7 @@ Etape {
             ParallelAnimation { OpacityAnimator { target: m; from: 0; to: 1; duration: 420; easing.type: Easing.OutCubic } YAnimator { target: m; from: m.place + 18; to: m.place; duration: 620; easing.type: Easing.OutCubic } } }
     }
     Item { y: -p.debut; width: parent.width; height: p.height
-        Image { x: 92; y: -44 + p.dy; width: 640; height: 480; source: "dessins/halo.svg"; sourceSize: Qt.size(640, 480) }
+        Image { x: (parent.width - width) / 2; height: 2 * (196 + p.dy); width: height * 4 / 3; source: "dessins/halo.svg"; sourceSize: Qt.size(640, 480) }      // s’éteint juste avant le haut de la fenêtre
         Image { x: 262; y: 124 + p.dy; width: 300; height: 200; source: "dessins/ombre.svg"; sourceSize: Qt.size(300, 200); opacity: p.f.sombre ? 1 : .45 }
         Monte { rang: 0; place: 132 + p.dy
             Image { x: 348; width: 128; height: 128; source: "file:///usr/share/icons/hicolor/scalable/apps/tippos.svg"; sourceSize: Qt.size(256, 256) } }

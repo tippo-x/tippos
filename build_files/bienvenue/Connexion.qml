@@ -116,20 +116,20 @@ Etape {
             Choix {
                 id: carte
                 required property var modelData
-                width: 264; height: 118; pal: c.f.pal; enabled: !c.occupe; text: modelData.n; choisie: c.choix === modelData.c; Accessible.description: modelData.d
+                width: 264; height: 142; pal: c.f.pal; enabled: !c.occupe; text: modelData.n; choisie: c.choix === modelData.c; Accessible.description: modelData.d
                 onClicked: c.choisir(modelData.c)
                 contentItem: Item {
-                    Tuile { x: 16; y: 16; nom: carte.modelData.i; teinte: carte.modelData.g }
-                    Coche { x: 264 - 20 - 14; y: 14; pal: c.f.pal; visible: c.mode === carte.modelData.c; Accessible.name: c.t("In use", "En service", "使用中") }
-                    Texte { pal: c.f.pal; x: 16; y: 65; width: 232; h: 19; text: carte.modelData.n; font.weight: 650 }
-                    Texte { pal: c.f.pal; second: true; x: 16; y: 85; width: 232; px: 13; h: 17; text: carte.modelData.d; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+                    Tuile { x: 18; y: 18; width: 48; height: 48; radius: 13; taille: 26; nom: carte.modelData.i; teinte: carte.modelData.g }
+                    Coche { x: 264 - 20 - 16; y: 16; pal: c.f.pal; visible: c.mode === carte.modelData.c; Accessible.name: c.t("In use", "En service", "使用中") }
+                    Texte { pal: c.f.pal; x: 18; y: 84; width: 228; h: 19; text: carte.modelData.n; font.weight: 650 }
+                    Texte { pal: c.f.pal; second: true; x: 18; y: 105; width: 228; px: 13; h: 17; text: carte.modelData.d; elide: Text.ElideRight; wrapMode: Text.NoWrap }
                 }
             }
         }
     }
     Item {
         id: saisie
-        y: 136; width: parent.width; height: 44; visible: c.formulaire
+        y: 160; width: parent.width; height: 44; visible: c.formulaire
         readonly property real champs: c.choix === "pin" ? (width - valider.width - 36) / 3 : width - valider.width - 12
         Champ { id: mdp; width: saisie.champs; placeholderText: c.t("Current password", "Mot de passe actuel", "現在のパスワード"); faux: c.fautif === "mdp" }
         Champ { id: pin; x: saisie.champs + 12; width: saisie.champs; visible: c.choix === "pin"; placeholderText: c.t("PIN (4 to 12 digits)", "PIN (4 à 12 chiffres)", "PIN（4〜12桁）"); inputMethodHints: Qt.ImhDigitsOnly; Keys.onPressed: ev => c.chiffre(pin, ev); faux: c.fautif === "pin" || c.souci !== "" && length < 4
@@ -139,13 +139,13 @@ Etape {
         Bouton { id: valider; anchors.right: parent.right; implicitHeight: 44; implicitWidth: Math.max(112, implicitContentWidth + 44); pal: c.f.pal; principal: true; enabled: c.complet; text: c.mode === "pin" && c.choix === "pin" ? c.t("Change", "Changer", "変更") : c.t("Turn on", "Activer", "有効にする"); onClicked: c.activer() }
     }
     // Une seule place pour l’explication, l’erreur ou la réussite : rien ne bouge quand le message change
-    Texte { pal: c.f.pal; second: true; visible: c.formulaire && c.message === ""; x: 4; y: 192; width: parent.width - 8; px: 13; h: 19
+    Texte { pal: c.f.pal; second: true; visible: c.formulaire && c.message === ""; x: 4; y: 216; width: parent.width - 8; px: 13; h: 19
         text: c.choix === "pin" ? c.t("Your password still works, and stays required to change the system.\nAfter 5 wrong PINs, only the password is accepted for 15 minutes.", "Ton mot de passe marche toujours, et reste demandé pour modifier le système.\nAprès 5 erreurs, seul le mot de passe est accepté pendant 15 minutes.", "パスワードも引き続き使えます。システムの変更にはパスワードが必要です。\n5 回間違えると、15 分間はパスワードのみ使えます。")
                                 : c.t("Best for a PC that never leaves home.\nThe screen will no longer lock by itself.", "À réserver à un PC qui ne sort pas de chez toi.\nL’écran ne se verrouillera plus tout seul.", "自宅から持ち出さない PC 向けです。\n画面は自動でロックされなくなります。") }
     Row {
         id: retour
         readonly property bool reussi: c.bon && c.avis !== ""
-        visible: c.message !== ""; x: 4; y: c.formulaire ? 192 : 138; spacing: 8
+        visible: c.message !== ""; x: 4; y: c.formulaire ? 216 : 162; spacing: 8
         Dessin { nom: retour.reussi ? "coche" : "attention"; taille: 18; y: 1; color: avisTexte.color }
         Texte { id: avisTexte; pal: c.f.pal; width: 780; px: 14; h: 20; text: c.message; font.weight: Font.DemiBold; color: retour.reussi ? (c.f.sombre ? "#57e3a6" : "#0d7a4b") : c.alerte; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
     }
@@ -153,7 +153,7 @@ Etape {
     Carte {
         visible: c.materiel.visage || c.materiel.empreinte
         pal: c.f.pal; width: parent.width; height: 68
-        y: c.formulaire ? 254 : c.message !== "" ? 182 : 136
+        y: c.formulaire ? 278 : c.message !== "" ? 204 : 158
         Row {
             id: capteurs
             readonly property bool deux: c.materiel.visage && c.materiel.empreinte

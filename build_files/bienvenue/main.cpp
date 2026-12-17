@@ -54,7 +54,7 @@ int main(int argc, char **argv) {
     if (capture > 0) {
         const bool clair = a.contains(QStringLiteral("--clair")); QPalette p; const QColor t = clair ? QColor(27, 29, 36) : QColor(255, 255, 255);
         p.setColor(QPalette::Window, clair ? QColor(246, 247, 251) : QColor(28, 30, 38)); for (auto r : {QPalette::WindowText, QPalette::Text}) p.setColor(r, t);
-        QApplication::setPalette(p); QIcon::setThemeSearchPaths({QStringLiteral("/usr/share/icons")}); QIcon::setThemeSearchPaths({QStringLiteral("/usr/share/icons")}); QIcon::setThemeName(QStringLiteral("TippOS"));
+        QApplication::setPalette(p); QIcon::setThemeSearchPaths({QStringLiteral("/usr/share/icons")}); QIcon::setThemeSearchPaths({QStringLiteral("/usr/share/icons")}); QIcon::setThemeSearchPaths({QStringLiteral("/usr/share/icons")}); QIcon::setThemeSearchPaths({QStringLiteral("/usr/share/icons")}); QIcon::setThemeName(QStringLiteral("TippOS"));
     }
     Systeme systeme;
     QQmlApplicationEngine moteur;

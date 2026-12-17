@@ -88,7 +88,7 @@ ApplicationWindow {
         Fin { f: f.moi; n: 5 }
     }
     Item {
-        width: f.width - 96; height: 40; x: 48; y: f.height - 40 - (f.serre ? 18 : 28)
+        width: 824; height: 40; x: Math.round((f.width - width) / 2); y: f.height - 40 - (f.serre ? 18 : 28)
         Bouton { pal: f.pal; text: f.t("Back", "Retour", "戻る"); enabled: f.page > 0 && !f.seule; visible: opacity > 0; opacity: enabled ? 1 : 0; onClicked: f.precedent(); Behavior on opacity { NumberAnimation { duration: f.pal.k * 160 } } }
         Row { visible: !f.seule; anchors.centerIn: parent; spacing: 8
             Accessible.role: Accessible.StaticText; Accessible.name: f.t("Step", "Étape", "ステップ") + " " + (f.page + 1) + " / 6"
