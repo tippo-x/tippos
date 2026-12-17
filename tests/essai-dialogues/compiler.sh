@@ -1,7 +1,7 @@
 #!/bin/bash
 # TEMPORAIRE (retiré avant la fusion) : dans l'image d'essai, compile les fenêtres du système, ouvre un vrai bureau et photographie.
 set -uo pipefail; cd /src
-{ echo "set -uo pipefail"; sed -n '/^mkdir -p \/out/,/^DEVEL=/p' build_files/composants.sh; } > /tmp/prep.sh
+{ echo "set -uo pipefail"; sed -n '/^mkdir -p \/out \/tmp/,/^DEVEL=/p' build_files/composants.sh; } > /tmp/prep.sh
 cp -r build_files /ctx; chmod +x tests/essai-dialogues/*.sh; . /tmp/prep.sh > /captures/prep.log 2>&1
 ESSAI_DIALOGUES=/src/tests/essai-dialogues/essai.sh; export ESSAI_DIALOGUES; . /ctx/dialogues.sh > /captures/compilation.log 2>&1
 grep -E "^== |^!!|::warning|rror:|a changé" /captures/compilation.log | head -40; cat /out/alertes.txt 2>/dev/null
