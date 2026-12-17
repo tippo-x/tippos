@@ -29,7 +29,7 @@ Item {
     Item {
         id: glisse
         width: parent.width; height: parent.height
-        Texte { visible: p.titre !== ""; pal: p.f.pal; y: p.haut; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: p.titre; px: 34; h: 40; font.weight: Font.Bold; Accessible.role: Accessible.Heading }
+        Texte { visible: p.titre !== ""; pal: p.f.pal; y: p.haut - 1; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: p.titre; px: 34; h: 40; font.weight: Font.Bold; Accessible.role: Accessible.Heading }
         Texte { visible: p.titre !== ""; pal: p.f.pal; second: true; y: p.haut + 46; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: p.phrase; px: 16; h: 22 }
         Item { id: corps; y: p.debut; width: parent.width; height: parent.height - y }
     }
