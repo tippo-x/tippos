@@ -3,11 +3,13 @@ import QtQuick.Controls.Basic
 Switch {
     id: i
     property var pal
+    padding: 0; spacing: 0; implicitWidth: 46; implicitHeight: 28
     indicator: Rectangle {
-        implicitWidth: 46; implicitHeight: 26; radius: 13; y: (i.height - height) / 2
-        color: i.checked ? i.pal.accent : Qt.alpha(i.pal.texte, .18)
-        Behavior on color { ColorAnimation { duration: 140 } }
-        Rectangle { x: i.checked ? 23 : 3; y: 3; width: 20; height: 20; radius: 10; color: "white"; Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } } }
-        Rectangle { visible: i.activeFocus; anchors { fill: parent; margins: -3 } radius: height / 2; color: "transparent"; border { width: 2; color: Qt.alpha(i.pal.accent, .8) } }
+        width: 46; height: 28; radius: 14; y: (i.height - height) / 2
+        color: Qt.alpha(i.pal.texte, .16)
+        Rectangle { anchors.fill: parent; radius: 14; opacity: i.checked ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 160 } }
+            gradient: Gradient { GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } } }
+        Rectangle { x: i.checked ? 21 : 3; y: 3; width: 22; height: 22; radius: 11; color: "white"; Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } } }
+        Rectangle { visible: i.visualFocus; anchors { fill: parent; margins: -3 } radius: height / 2; color: "transparent"; border { width: 2; color: Qt.alpha(i.pal.accent, .8) } }
     }
 }
