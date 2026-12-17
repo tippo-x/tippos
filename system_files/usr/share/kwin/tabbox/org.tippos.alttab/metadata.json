@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Description": "Window previews on a glass panel",
+        "Description[fr]": "Aperçus des fenêtres sur un panneau de verre",
+        "Description[ja]": "ガラスのパネルにウィンドウのプレビューを表示",
+        "Icon": "preferences-system-windows-switcher-thumbnail-grid",
+        "Id": "org.tippos.alttab",
+        "License": "GPL-2.0-or-later",
+        "Name": "TippOS"
+    },
+    "X-Plasma-API": "declarativeappletscript"
+}
