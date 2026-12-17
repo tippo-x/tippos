@@ -13,6 +13,7 @@ for t in TippOS TippOS-Clair; do rm -rf /usr/share/icons/$t; cp -r /src/system_f
 git clone -q https://github.com/vinceliuice/Colloid-icon-theme.git /tmp/col && (cd /tmp/col && git checkout -q ceac6608) && python3 /src/build_files/icones-lumiere.py /tmp/col/src && cp -a /tmp/col/src/apps/scalable/. /usr/share/icons/Colloid/apps/scalable/
 rm -rf $HOME/.cache; planches apres
 [ -f /src/.github/essai-icones/tailles.json ] && for c in "TippOS sombre" "TippOS-Clair clair"; do $P $c /src/.github/essai-icones/tailles.json $S/tailles-${c#* } 64,48,32,24,22,16 8; done
+ECH=1.5 $P TippOS sombre /src/.github/essai-icones/tailles.json $S/ech15 64,48,32,24,22,16 8
 ECH=2 $P TippOS sombre /src/.github/essai-icones/tailles.json $S/ech2 64,48,32,24,22,16 8
 python3 - <<'PY' || echo "pas de GTK3"
 import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk, Gdk, GdkPixbuf

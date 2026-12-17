@@ -17,7 +17,7 @@ int main(int c, char **v) {
     QFile tsv(QString(v[4]) + ".tsv"); tsv.open(QIODevice::WriteOnly); int n = 0;
     for (auto s : secs) {
         auto o = s.toObject(); auto noms = o["noms"].toArray(); if (noms.isEmpty()) continue;
-        int lig = (noms.size() + col - 1) / col; QImage im(W * col, 34 + H * lig, QImage::Format_ARGB32_Premultiplied); im.fill(fond);
+        int lig = (noms.size() + col - 1) / col; qreal ech = qEnvironmentVariable("ECH", "1").toDouble(); QImage im(QSize(W * col, 34 + H * lig) * ech, QImage::Format_ARGB32_Premultiplied); im.setDevicePixelRatio(ech); im.fill(fond);
         QPainter q(&im); q.setPen(texte); QFont g("Google Sans Flex"); g.setPixelSize(17); g.setBold(true); q.setFont(g); q.drawText(8, 23, o["titre"].toString());
         g.setPixelSize(10); g.setBold(false); q.setFont(g); int i = 0;
         for (auto e : noms) {
