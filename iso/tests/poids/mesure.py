@@ -56,27 +56,50 @@ def comparer(variantes, poser_variante, programme):
     for tour in range(o.tours):
         for v, x in variantes.items():
             if time.time() > o.fin: return m
-            try: poser_variante(x); r = releve("court", 40, "plasmashell", "kwin_wayland", delai=90); m[v].append({k: (w["Pss"] if isinstance(w, dict) else w) for k, w in r.items()} | {"cpu": r.get(programme, {}).get("cpu_total")}); print(f"── {tour + 1} {v} : {m[v][-1]}", flush=True)
-            except Echec as e: print(f"── {tour + 1} {v} : MANQUÉ, {e}", flush=True)
+            try: poser_variante(x); r = releve("court", 40, "plasmashell", "kwin_wayland", "kded6", delai=90); assert programme in r; m[v].append({k: (w["Pss"] if isinstance(w, dict) else w) for k, w in r.items()} | {"cpu": r.get(programme, {}).get("cpu_total")}); print(f"── {tour + 1} {v} : {m[v][-1]}", flush=True)
+            except (Echec, AssertionError) as e: print(f"── {tour + 1} {v} : MANQUÉ, {e!r}", flush=True); m[v].append(None)
             garder(o.mode, m)
     return m
 def kwin():
     V = {"tel quel": {}, "sans verre": {"glass": "false"}, "flou de KDE à la place": {"glass": "false", "blur": "true"}, "sans vue d'ensemble": {"tippos_vue": "false"}, "sans animations de fenêtres": {"tippos_fenetres": "false"}, "sans rangement": {"tippos_ranger": "false"},
          "sans lampe": {"magiclamp": "false"}, "Alt+Tab de KDE": {"LayoutName": "thumbnail_grid"}, "sans aucun ajout": {"glass": "false", "tippos_vue": "false", "tippos_fenetres": "false", "tippos_ranger": "false", "magiclamp": "false", "LayoutName": "thumbnail_grid"}}
     def poser_v(x):
-        vm.sh("systemctl stop plasmalogin; sleep 2; loginctl terminate-user essai; sleep 3", 60); vm.sh(f"rm -f /home/{COMPTE}/.config/kwinrc; printf '%s\\n' '[Plugins]' {' '.join(f'{k}Enabled={v}' for k, v in x.items() if k != 'LayoutName')} '[TabBox]' {'LayoutName=' + x['LayoutName'] if 'LayoutName' in x else ''} > /home/{COMPTE}/.config/kwinrc; chown {COMPTE}: /home/{COMPTE}/.config/kwinrc; rm -f /run/user/*/tippos-bureau-pret; systemctl start plasmalogin", 60); bureau_pret()
+        vm.sh(f"rm -f /home/{COMPTE}/.config/kwinrc; printf '%s\\n' '[Plugins]' {' '.join(f'{k}Enabled={v}' for k, v in x.items() if k != 'LayoutName')} '[TabBox]' {'LayoutName=' + x['LayoutName'] if 'LayoutName' in x else ''} > /home/{COMPTE}/.config/kwinrc; chown {COMPTE}: /home/{COMPTE}/.config/kwinrc; ", 60); redemarrer(); bureau_pret()
     R["kwin"] = comparer(V, poser_v, "kwin_wayland")
 def plasma():
     f = f"/home/{COMPTE}/.config/plasma-org.kde.plasma.desktop-appletsrc"; vm.sh(f"cp -p {f} /var/tmp/poids/applets")
     enlever = lambda w: f'panels().forEach(function(p){{p.widgets("{w}").forEach(function(x){{x.remove()}})}})'
     V = {"tel quel": "", "sans menu T": enlever("org.tippos.menu"), "sans menu des applis": enlever("org.tippos.launcher"), "sans centre de contrôle": enlever("org.tippos.controle"), "sans horloge": enlever("org.tippos.horloge"), "sans zone d'icônes": enlever("org.kde.plasma.systemtray"),
-         "sans icônes du Dock": enlever("org.kde.plasma.icontasks"), "fond uni": 'desktops().forEach(function(d){d.wallpaperPlugin="org.kde.color"})', "horloge de KDE": enlever("org.tippos.horloge") + ';panels()[0].addWidget("org.kde.plasma.digitalclock")'}
+         "sans icônes du Dock": enlever("org.kde.plasma.icontasks"), "fond uni": 'desktops().forEach(function(d){d.wallpaperPlugin="org.kde.color"})'}
+    if o.mode == "zone":
+        z = re.search(r"(?m)^extraItems=(.*)", vm.sh(f"cat {f}") or ""); z = z[1].split(",") if z else []; print("zone d'icônes :", z, flush=True)
+        essentiel = [x for x in z if x.split(".")[-1] in ("networkmanagement", "volume", "bluetooth", "battery", "notifications", "devicenotifier", "clipboard", "brightness")]
+        V = {"tel quel": "", **{"sans " + x.split(".")[-1]: ("zone", [y for y in z if y != x]) for x in z if x not in essentiel[:5]}, "l'essentiel": ("zone", essentiel)}
+    if o.mode == "malloc": V = {"tel quel": "", "2 réserves": ("env", "MALLOC_ARENA_MAX=2"), "1 réserve": ("env", "MALLOC_ARENA_MAX=1"), "seuil fixe": ("env", "MALLOC_MMAP_THRESHOLD_=131072"), "seuil fixe, rendu 128 Ko": ("env", "MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072"), "2 réserves, seuil fixe": ("env", "MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072"), "QML sans cache JIT": ("env", "QV4_FORCE_INTERPRETER=1")}
     def poser_v(x):
         dans_session("systemctl --user stop plasma-plasmashell"); vm.sh(f"cp -p /var/tmp/poids/applets {f}"); dans_session("systemctl --user start plasma-plasmashell"); attendre(lambda: int(re.sub(r"\D", "", script("print(panels().length)")) or 0) >= 2, 90, "barre et Dock", 1); time.sleep(4)
-        if x: script(x); time.sleep(6)
+        vm.sh("rm -rf /etc/systemd/user/plasma-plasmashell.service.d")
+        if isinstance(x, str) and x: script(x); time.sleep(6)
+        elif x and x[0] == "zone": dans_session("systemctl --user stop plasma-plasmashell"); vm.sh(f"sed -i 's/^extraItems=.*/extraItems={','.join(x[1])}/' {f}")
+        elif x: vm.sh(f"mkdir -p /etc/systemd/user/plasma-plasmashell.service.d; printf '[Service]\\nEnvironment={x[1]}\\n' > /etc/systemd/user/plasma-plasmashell.service.d/90-poids.conf")
+        dans_session("systemctl --user daemon-reload")
         dans_session("systemctl --user restart plasma-plasmashell"); attendre(lambda: int(re.sub(r"\D", "", script("print(panels().length)")) or 0) >= 2, 90, "barre et Dock", 1)
     R["plasma"] = comparer(V, poser_v, "plasmashell")
-modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma}
+def attente():
+    """L'écran d'attente part-il trop tôt ou trop tard ? Filme la fin : quand s'en va-t-il, et quelque chose bouge-t-il encore après ?"""
+    import numpy as np
+    vm.sh(f"rm -f {AUTO}"); R["attente"] = []
+    def image(): l, a, b = vm.pixels(); return np.frombuffer(b, np.uint8).reshape(a, l, 3)[::4, ::4].astype(np.int16)
+    for tour in range(o.tours):
+        for calme in (8, 4, 2):
+            if time.time() > o.fin: return
+            vm.sh(f"mkdir -p /etc/systemd/user/plasma-ksplash.service.d; printf '[Service]\\nEnvironment=TIPPOS_CALME={calme}\\n' > /etc/systemd/user/plasma-ksplash.service.d/90-poids.conf"); redemarrer(); connexion(f"{calme}-{tour}"); t0 = time.monotonic(); film = []
+            while time.monotonic() - t0 < 32: film.append((time.monotonic() - t0, image())); time.sleep(.06)
+            fin = film[-1][1]; e = [(t, float((np.abs(i - fin).max(2) > 12).mean())) for t, i in film]; bouge = lambda m: max([t for t, v in e if v > m], default=0)
+            # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
+            vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
+            R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
+modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente}
 
 def bilan():
     L = []; med = statistics.median
@@ -85,12 +108,12 @@ def bilan():
         def ligne(n, f):
             try: L.append(f"| {n} | " + " | ".join(str(f(d)) for d in rs) + " |")
             except (KeyError, IndexError, ValueError, TypeError) as e: L.append(f"| {n} | {e!r} |")
-        u = lambda d, n: next(x for x in d["unites_session"] if x["Id"] == n); s = lambda v: int(v) / 1e6
+        u = lambda d, n: {x["Id"]: x for x in d["unites_session"]}[n]; s = lambda v: int(v) / 1e6
         ligne("Mémoire utilisée (Mo)", lambda d: d["systeme"]["utilise"] // 1024); ligne("Somme des programmes, PSS (Mo)", lambda d: d["pss_total"] // 1024); ligne("Programmes", lambda d: len(d["processus"]))
         ligne("Processeur (%)", lambda d: d["cpu_pct"]); ligne("Réveils par seconde", lambda d: d["contextes_s"]); ligne("Disque lu depuis l'allumage (Mo)", lambda d: d["systeme"]["lus_Mo"])
         ligne("Entrée → KWin lancé (s)", lambda d: round(s(u(d, "plasma-kwin_wayland.service")["ExecMainStartTimestampMonotonic"]) - d["entree"], 2)); ligne("→ KWin prêt", lambda d: round(s(u(d, "plasma-kwin_wayland.service")["ActiveEnterTimestampMonotonic"]) - d["entree"], 2))
         ligne("→ plasmashell lancé", lambda d: round(s(u(d, "plasma-plasmashell.service")["ExecMainStartTimestampMonotonic"]) - d["entree"], 2)); ligne("→ plasmashell actif", lambda d: round(s(u(d, "plasma-plasmashell.service")["ActiveEnterTimestampMonotonic"]) - d["entree"], 2))
-        ligne("→ écran d'attente parti", lambda d: round(s(u(d, "plasma-ksplash.service")["ExecMainExitTimestampMonotonic"]) - d["entree"], 2))
+        ligne("→ écran d'attente parti", lambda d: round(float(re.search(r"\[ *([\d.]+)\][^\n]*bureau prêt", d["dehors"]["journal"])[1]) - d["entree"], 2))
         g = {}
         for d in rs:
             t = {}
@@ -100,8 +123,8 @@ def bilan():
     if "scripts" in R: L += ["", "| Script | À froid (ms) | À chaud (ms) | Calcul (ms) | Mémoire (Mo) |", "|---|---|---|---|---|"] + [f"| {n} | {v['froid_ms']} | {v['chaud_ms']} | {v['calcul_ms']} | {(v['memoire_Ko'] or 0) // 1024} |" for n, v in R["scripts"].items()]
     for k in ("kwin", "plasma"):
         if k in R:
-            q = "kwin_wayland" if k == "kwin" else "plasmashell"; v = {n: [x[q] / 1024 for x in l if q in x] for n, l in R[k].items()}; ref = med(v["tel quel"])
-            L += ["", f"| Variante | {q} (Mo) | Écart | Calcul à l'ouverture (s) | Mesures |", "|---|---|---|---|---|"] + [f"| {n} | {med(l):.1f} | {med(l) - ref:+.1f} | {med([x['cpu'] for x in R[k][n]]):.1f} | {' '.join(f'{x:.0f}' for x in l)} |" for n, l in v.items() if l]
+            q = "kwin_wayland" if k == "kwin" else "plasmashell"; T = R[k]["tel quel"]; v = {n: [x[q] / 1024 for x in l if x] for n, l in R[k].items()}; e = {n: med([(x[q] - y[q]) / 1024 for x, y in zip(l, T) if x and y] or [0]) for n, l in R[k].items()}
+            L += ["", f"| Variante | {q} (Mo) | Écart | Calcul à l'ouverture (s) | Mesures |", "|---|---|---|---|---|"] + [f"| {n} | {med(l):.1f} | {e[n]:+.1f} | {med([x['cpu'] for x in R[k][n] if x]):.1f} | {' '.join(f'{x:.0f}' for x in l)} |" for n, l in v.items() if l]
     t = "\n".join(L) + "\n"; open(f"{o.sortie}/bilan-{o.mode}.md", "w").write(t); print(t)
     if (f := os.environ.get("GITHUB_STEP_SUMMARY")): open(f, "a").write(t)
 code = 0

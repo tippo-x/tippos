@@ -69,7 +69,7 @@ def etat(attente=120):
               "minuteries": sh("systemctl list-timers --all --no-pager --no-legend"), "minuteries-session": sh("systemctl --user list-timers --all --no-pager --no-legend", True),
               "effets": sh("busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects", True), "kded": sh("busctl --user call org.kde.kded6 /kded org.kde.kded6 loadedModules", True),
               "rendu": sh("qdbus-qt6 org.kde.KWin /KWin org.kde.KWin.supportInformation | grep -iE 'renderer|compositing|platform|geometry|scale'", True),
-              "journal": sh(f"journalctl -b --no-pager -o short-monotonic | grep -E 'TippOS|New session|plasmalogin|startplasma|ksplash|Started plasma|pam_unix' | tail -150"),
+              "journal": sh(f"journalctl -b --no-pager -o short-monotonic | grep -E 'TippOS|New session|ksplash|Started plasma' | grep -v audit | tail -400"),
               "autostart": sh("grep -H '^Exec=' /etc/xdg/autostart/*.desktop ~/.config/autostart/*.desktop; systemctl --user list-unit-files --state=enabled --no-pager --no-legend", True), "actives": sh("systemctl list-unit-files --state=enabled --no-pager --no-legend"),
               "sessions": sh("loginctl list-sessions --no-legend"), "free": sh("free -m"), "zram": sh("zramctl --noheadings --raw; cat /proc/pressure/memory"), "modules": sh("lsmod | sort -k2 -n -r | head -50"),
               "demande": sh("busctl --user list --no-pager --no-legend | awk '$2 ~ /^[0-9]+$/ {print $1, $3, $8}' | grep -v '^:'", True)}
