@@ -670,7 +670,13 @@ Item {
 # ---- Ne compiler que ces deux morceaux ----
 m = re.search(r"ecm_add_qml_module\(plasmashell_osd\n.*?\n\)\n.*?target_link_libraries\(plasmashell_osd PRIVATE\n.*?\n\)\n", lire(f"{S}/shell/CMakeLists.txt"), re.S)
 if not m: sys.exit("shell/CMakeLists.txt a changé : module plasmashell_osd introuvable")
-ecrire(f"{S}/shell/CMakeLists.txt", m[0])
+ecrire(f"{S}/shell/CMakeLists.txt", m[0] + """qt6_generate_wayland_protocol_client_sources(plasmashell_osd
+    PRIVATE_CODE
+    FILES
+        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml
+        ${Wayland_DATADIR}/wayland.xml
+)
+""")
 ecrire(f"{S}/CMakeLists.txt", f'''cmake_minimum_required(VERSION 3.16)
 project(tippos-bulles)
 set(PROJECT_VERSION "{V}")

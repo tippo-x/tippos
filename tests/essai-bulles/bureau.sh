@@ -2,7 +2,7 @@
 # TEMPORAIRE : une session Plasma sans écran, puis les captures.
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 DESKTOP_SESSION=plasma XDG_CONFIG_DIRS=/etc/xdg XDG_DATA_DIRS=/usr/local/share:/usr/share
 export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGGING=1
-mkdir -p ~/.config; C=/captures; M=$MODE
+mkdir -p ~/.config/fcitx5/conf; printf '[HiddenNotifications]\n0=wayland-diagnose-kde\n1=wayland-diagnose-other\n' > ~/.config/fcitx5/conf/notifications.conf; kwriteconfig6 --file kwalletrc --group Wallet --key Enabled false; C=/captures; M=$MODE
 if [ "$M" = clair ]; then
   kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage org.tippos.light; kwriteconfig6 --file kdeglobals --group Icons --key Theme TippOS-Clair; kwriteconfig6 --file plasmarc --group Theme --key name tippos-clair
 fi
@@ -18,18 +18,20 @@ osd() { busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdSe
 gdbus call --session -d org.kde.KWin -o /Effects -m org.freedesktop.DBus.Properties.Get org.kde.kwin.Effects loadedEffects
 gdbus call --session -d org.kde.KWin -o /KWin -m org.kde.KWin.supportInformation | sed 's/\\n/\n/g' | grep -iE "compositing|opengl|renderer|Scale:" | head
 photo bureau
+fermer() { for i in $(seq 30); do gdbus call --session -d org.freedesktop.Notifications -o /org/freedesktop/Notifications -m org.freedesktop.Notifications.CloseNotification $i >/dev/null 2>&1; done; sleep 1; }
+fermer
 N="notify-send -t 0"
 $N -a TippOS -i tippos "Mise à jour prête" "La nouvelle version démarrera au prochain redémarrage." & sleep 3; photo notif-simple
 souris 1700 80; sleep 1; photo notif-survol -p
 souris 900 500
 $N -a Discover -i system-software-install -A ouvrir="Redémarrer maintenant" -A tard="Plus tard" "Installation terminée" "Douze applications ont été mises à jour : Blender, Krita, LibreOffice, Firefox, OBS Studio, Steam, VLC, GIMP et d'autres. Redémarre quand tu veux pour profiter de la nouvelle version du système ; rien n'est perdu entre-temps et tes fenêtres se rouvriront." & sleep 3; photo notif-longue
 $N -u critical -a "田中さん" -i dolphin "新しいメッセージ" "明日の打ち合わせは午後六時十五分からです。よろしくお願いします。" & sleep 3; photo notif-trois
-kill $(jobs -p %?notify-send) 2>/dev/null; pkill notify-send; sleep 1
+pkill notify-send; fermer
 python3 /src/tests/essai-bulles/travail.py & T=$!; sleep 4; photo travail; souris 1700 120; sleep 1; photo travail-survol -p; souris 900 500; kill $T; sleep 1
-for i in 1 2 3 4 5; do gdbus call --session -d org.freedesktop.Notifications -o /org/freedesktop/Notifications -m org.freedesktop.Notifications.CloseNotification $i >/dev/null; done
+fermer
 gdbus call --session -d org.freedesktop.Notifications -o /org/freedesktop/Notifications -m org.freedesktop.Notifications.Notify "Messages" 0 "dolphin" "Camille" "Tu viens ce soir ?" "['inline-reply','Répondre','lu','Marquer comme lu']" "{'x-kde-reply-placeholder-text':<'Répondre à Camille…'>}" 0; sleep 2; photo reponse
 souris 1620 135 clic; sleep 1; photo reponse-champ; souris 900 500
-for i in 5 6 7 8 9; do gdbus call --session -d org.freedesktop.Notifications -o /org/freedesktop/Notifications -m org.freedesktop.Notifications.CloseNotification $i >/dev/null; done
+fermer
 spectacle_osd() { ( timeout 25 spectacle -b -n -f -d 700 -o "$C/$M-$1.png" >/dev/null 2>&1 ) & P=$!; shift; for k in 1 2 3 4 5 6; do osd "$@"; sleep 1; done; wait $P; }
 spectacle_osd volume volumeChanged i 64
 spectacle_osd volume-fort volumeChanged ii 124 150
