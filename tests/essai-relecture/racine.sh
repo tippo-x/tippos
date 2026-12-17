@@ -26,3 +26,4 @@ runuser -u essai -- env HOME=/maison XDG_RUNTIME_DIR=/run/user/1500 LANG=fr_FR.U
 import importlib.machinery as m, importlib.util as u
 l = m.SourceFileLoader("v", "/usr/libexec/tippos/versions"); v = u.module_from_spec(u.spec_from_loader("v", l)); l.exec_module(v); v.comptes()' && grep -n "clock\|horloge" /maison/.config/plasma-org*appletsrc && ls /maison/.local/state/tippos
 cp /maison/.config/plasma-org.kde.plasma.desktop-appletsrc /captures/$E-applets.txt; cp /maison/.config/plasmashellrc /captures/$E-plasmashellrc.txt; chmod -R a+rwX /captures
+# 2

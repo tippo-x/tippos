@@ -1,5 +1,5 @@
 name: Essai relecture (temporaire)
-on: { push: { branches: [ui-relecture] } }
+on: { push: { branches: [ui-relecture], paths: [tests/essai-relecture/**, system_files/**] } }
 permissions: { contents: read }
 concurrency: { group: essai-relecture, cancel-in-progress: true }
 jobs:
