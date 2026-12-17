@@ -1,0 +1,92 @@
+"""TEMPORAIRE : la vue d'ensemble dans une vraie session, puis avec un QML cassé exprès."""
+import base64, os, re, sys, time, traceback
+R = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, f"{R}/../../essais"); os.environ["PATH"] = f"{R}/machine:{os.environ['PATH']}"
+import numpy as np
+from PIL import Image, ImageDraw
+from vm import VM, Echec, attendre, LARGEUR, HAUTEUR
+S = "captures"; vm = VM("/tmp/vue", S); faites, bilan = [], []; C = "essai"; SO = "/usr/lib64/qt6/plugins/kwin/effects/plugins/tippos_vue.so"
+def dire(t): bilan.append(t); print(t, flush=True)
+def ses(c, d=30): return vm.sh(f"u=$(id -u {C}); runuser -u {C} -- env HOME=/home/{C} XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus WAYLAND_DISPLAY=wayland-0 {c}", d)
+def lancer(c): return ses(f"systemd-run --user --collect --quiet {c}")
+def ecran(): l, a, b = vm.pixels(); return np.frombuffer(b, np.uint8).reshape(a, l, 3)
+def ecart(a, b): return 1.0 if a.shape != b.shape else float((np.abs(a.astype(np.int16) - b).max(2) > 10).mean())
+def calme(d=12):
+    fin, n, a = time.monotonic() + d, 0, ecran()
+    while n < 4 and time.monotonic() < fin: time.sleep(.25); b = ecran(); n = n + 1 if ecart(a, b) < .0004 else 0; a = b
+    return a
+def photo(nom, attente=True): i = calme() if attente else ecran(); f = f"{S}/{len(faites)+1:02d}-{nom}.png"; Image.fromarray(i).save(f); faites.append(f); print("  photo", nom, flush=True); return i
+def pid(): return (vm.sh("pgrep -x kwin_wayland", 8) or "").split()
+def bouton(bas): vm.qmp("input-send-event", events=[{"type": "btn", "data": {"down": bas, "button": "left"}}]); time.sleep(.12)
+def alt(bas): vm.qmp("input-send-event", events=[{"type": "key", "data": {"down": bas, "key": {"type": "qcode", "data": "alt"}}}]); time.sleep(.1)
+def W(): vm.touche("meta_l", "z")          # clavier AZERTY : la touche W est à la place du Z américain
+def session():
+    vm.sh("systemctl restart plasmalogin", 60); time.sleep(8)
+    attendre(lambda: int(re.sub(r"\D", "", ses("timeout 5 qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panels().length)'", 10) or "") or 0) >= 2, 240, "barre et Dock")
+    attendre(lambda: not vm.sh("pgrep -x ksplashqml", 10), 120, "fin de l'attente", 1); time.sleep(4); vm.sh("pkill -f tippos-bienvenue; sleep 1"); vm.souris(330, 620); calme()
+def etape(nom, f):
+    try: f()
+    except Echec as e: dire(f"!! {nom} : {e}")
+def fenetres():
+    for c, n in (("konsole --workdir /home/essai/Documents", "konsole"), ("dolphin /home/essai", "dolphin"), ("systemsettings", "systemsettings"), ("tippos-jeux", "tippos-jeux")): lancer(c); attendre(lambda: vm.sh(f"pgrep -f {n}"), 20, n); time.sleep(5)
+def memes(avant, quoi):
+    a = pid(); dire(f"{'==' if a == avant and len(a) == 1 else '!!'} KWin, {quoi} : processus {avant} puis {a}")
+
+def boutique():
+    cpu = "ps -eo comm,cputimes | awk '/bazaar|flatpak-sys/{s+=$2} END{print s+0}'"; recu = "cat /sys/class/net/e*/statistics/rx_bytes | paste -sd+ | bc"; cache = f"/home/{C}/.cache/io.github.kolunmi.Bazaar"
+    dire("boutique, avant : " + str(vm.sh(f"du -sm {cache} 2>&1; du -sm /var/lib/flatpak/appstream 2>&1; systemctl is-active tippos-applis; cat /var/lib/tippos/applis")))
+    b0, c0, t0 = int(vm.sh(recu) or 0), int(vm.sh(cpu) or 0), time.monotonic(); lancer("gio launch /usr/share/applications/io.github.kolunmi.Bazaar.desktop"); time.sleep(3); photo("boutique-3s", False); time.sleep(6); photo("boutique-9s", False)
+    avant, calmes, pic = -1, 0, 0
+    while time.monotonic() - t0 < 270 and calmes < 4:
+        time.sleep(3); c = int(vm.sh(cpu) or 0); pic = max(pic, int(vm.sh("ps -eo comm,rss | awk '/bazaar/{s+=$2} END{print int(s/1024)}'") or 0)); calmes = calmes + 1 if c - avant <= 1 else 0; avant = c
+        if 30 < time.monotonic() - t0 < 36: photo("boutique-30s", False)
+    dire(f"boutique, premier lancement : calme après {time.monotonic() - t0 - 12:.0f} s, {(int(vm.sh(recu) or 0) - b0) / 1e6:.0f} Mo reçus, {avant - c0} s de processeur, {pic} Mo de mémoire au plus ; " + str(vm.sh(f"du -sm {cache} /var/lib/flatpak/appstream 2>&1"))); photo("boutique-prete", False)
+    vm.sh("pkill -f bazaar; sleep 3"); t = time.monotonic(); lancer("gio launch /usr/share/applications/io.github.kolunmi.Bazaar.desktop"); time.sleep(3); photo("boutique-2e-fois-3s", False); time.sleep(4); photo("boutique-2e-fois-7s", False)
+
+def sain():
+    p = pid(); fenetres(); vm.souris(330, 620); photo("bureau"); W(); time.sleep(1.5); photo("vue"); memes(p, "vue ouverte")
+    vm.souris(1000, 420); time.sleep(.5); photo("survol"); vm.souris(40, 1000); vm.touche("down"); vm.touche("right"); photo("clavier")
+    vm.clic(1050, 65); time.sleep(1); vm.souris(40, 1000); i = photo("bureau-ajoute")
+    def glisser():
+        vm.souris(960, 420); time.sleep(.4); bouton(True)
+        for k in range(1, 26): vm.souris(960, 420 - k * 14); time.sleep(.03)
+        time.sleep(.4); photo("glisse", False); bouton(False); time.sleep(1); vm.souris(40, 1000); photo("glisse-fini"); memes(p, "fenêtre glissée vers l'autre bureau")
+        dire("bureaux des fenêtres : " + str(ses("bash -c 'for i in $(qdbus-qt6 org.kde.KWin /VirtualDesktopManager org.freedesktop.DBus.Properties.Get org.kde.KWin.VirtualDesktopManager count); do echo $i; done'")))
+    etape("glisser", glisser)
+    vm.touche("b"); vm.touche("o"); vm.touche("u"); time.sleep(2.5); photo("recherche", False); vm.touche("esc"); vm.touche("esc"); time.sleep(1); photo("fermee")
+    vm.touche("meta_l", "g"); time.sleep(1.5); photo("grille"); vm.touche("esc"); time.sleep(1)
+    def at(): alt(True); vm.touche("tab"); time.sleep(1.5); photo("alttab", False); vm.touche("esc"); alt(False)
+    etape("alttab", at); memes(p, "après Alt+Tab")
+    ses("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence clair", 60); time.sleep(5); W(); time.sleep(1.5); vm.souris(1000, 420); photo("clair-vue"); vm.touche("esc"); time.sleep(1); etape("alttab", at)
+    ses("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence sombre", 60); time.sleep(4); memes(p, "fin de la visite")
+def deux_ecrans():
+    p = pid(); vm.qmp("device_add", driver="virtio-gpu-pci", id="ecran2", bus="port2", xres=1920, yres=1080); time.sleep(8)
+    dire("écrans : " + re.sub(r"\x1b\[[0-9;]*m", "", str(ses("kscreen-doctor -o"))).replace("\n", " ")[:500]); W(); time.sleep(3); photo("ecran1")
+    f = f"{S}/{len(faites)+1:02d}-ecran2.png"; vm.qmp("screendump", filename=os.path.abspath(f), format="png", device="ecran2", head=0); faites.append(f); vm.touche("esc"); memes(p, "deux écrans")
+def panne(n, quoi):
+    dire(f"--- {quoi}"); vm.sh(f"umount {SO} 2>/dev/null; chcon --reference={SO} /usr/share/essai-vue/{n}.so 2>/dev/null; mount --bind /usr/share/essai-vue/{n}.so {SO}"); dire("fichier en place : " + str(vm.sh(f"sha256sum {SO} | cut -c1-12"))); depuis = vm.sh("date +%s"); session(); p = pid(); fenetres(); vm.souris(40, 1000)
+    dire("effet chargé : " + str(ses("busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s tippos_vue")))
+    b = calme()
+    for k in (1, 2, 3):
+        W(); time.sleep(1.5); i = photo(f"{n}-ouverture{k}"); time.sleep(4); e = ecart(b, ecran()); dire(f"{n}, Win+W n° {k} : {ecart(b, i):.0%} de l'écran changé, {e:.0%} cinq secondes après"); memes(p, f"{n}, ouverture {k}")
+        if e > .05: vm.touche("esc"); time.sleep(1.5); dire(f"{n}, après Échap : {ecart(b, ecran()):.1%} de l'écran encore différent")
+    vm.touche("meta_l"); time.sleep(2); dire(f"{n}, le clavier répond (menu par la touche Win) : {ecart(b, ecran()):.0%} changé"); vm.touche("esc"); memes(p, f"{n}, fin")
+    dire("journal : " + str(vm.sh(f"journalctl --since @{depuis} --no-pager -o cat | grep -aE 'Vue TippOS|valeurJamais|Could not create a view' | sort | uniq -c | cut -c1-260"))); dire("plantages : " + str(vm.sh("coredumpctl --no-pager --no-legend list 2>&1 | tail -4")))
+try:
+    vm.demarrer([("/tmp/disque/tippos.raw", "Disque")], ram="10G"); attendre(lambda: vm.sh("echo oui", 5) == "oui", 240, "démarrage"); attendre(lambda: vm.sh("systemctl is-active plasmalogin", 5) == "active", 240, "écran de connexion")
+    vm.sh(f"""systemctl stop uupd.timer tippos-maj-notif.timer; mkdir -p /etc/plasmalogin.conf.d /etc/tippos; useradd -m -G wheel -c 'Compte essai' {C}; echo fr:oss > /etc/tippos/clavier; localectl set-locale LANG=fr_FR.UTF-8
+printf '[Autologin]\\nUser={C}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.conf.d/60-essai.conf; restorecon -R /etc/plasmalogin.conf.d /etc/tippos""", 60)
+    session(); etape("applis de base", lambda: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), 420, "applis de base", 3))
+    etape("boutique", boutique); etape("effet sain", sain)
+    etape("panne 1", lambda: panne("panne1", "QML illisible")); etape("panne 2", lambda: panne("panne2", "QML qui se charge mais ne peut pas s'ouvrir"))
+    vm.sh(f"umount {SO}"); session(); fenetres(); etape("deux écrans", deux_ecrans)
+    dire("erreurs QML : " + str(vm.sh("journalctl -b --no-pager -o cat | grep -aE 'tippos/vue|alttab|titres.js' | sort | uniq -c | sort -rn | head -12 | cut -c1-260")))
+except Echec as e: dire(f"!! interrompue : {e}")
+except Exception: traceback.print_exc(); dire("!! erreur du pilote")
+finally:
+    open(f"{S}/bilan.txt", "w").write("\n".join(bilan))
+    if not vm.eteinte(): vm.p.kill()
+    f = Image.new("RGB", (1920, 380 * ((len(faites) + 2) // 3)), "#333"); d = ImageDraw.Draw(f)
+    for i, n in enumerate(faites):
+        try: im = Image.open(n).convert("RGB"); im.thumbnail((632, 356)); f.paste(im, (i % 3 * 640, i // 3 * 380)); d.text((i % 3 * 640 + 4, i // 3 * 380 + 360), os.path.basename(n), "white")
+        except OSError: pass
+    f.save(f"{S}/planche.png")

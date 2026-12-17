@@ -75,6 +75,8 @@ m = changer("Main.qml", m,
      "    // À garder, même vide : sans personne à l'écoute, Qt arrête KWin, donc toute la session, quand la carte graphique redémarre\n"
      "    Connections {\n        target: container.Window.window\n        ignoreUnknownSignals: true\n        function onSceneGraphError(error, message) {}\n    }\n\n"
      "    property bool animationEnabled: false\n    property bool organized: false\n"),
+    # Un seul bureau : la grille compte deux colonnes, la deuxième case est vide
+    ("        let newIndex = y * container.columns + x;\n", "        let newIndex = y * container.columns + x;\n        if (newIndex >= allDesktopHeaps.count) {\n            return false;\n        }\n"),
     ("        opacity: 0.7\n        color: Kirigami.Theme.backgroundColor\n", '        opacity: container.lightBackground ? .60 : .62\n        color: container.lightBackground ? "#f4f5fd" : "#121226"\n'),
     ("height: bar.implicitHeight + 2 * Kirigami.Units.smallSpacing", "height: bar.implicitHeight"),
     ("width: bar.implicitWidth + 2 * Kirigami.Units.smallSpacing", "width: bar.implicitWidth"),

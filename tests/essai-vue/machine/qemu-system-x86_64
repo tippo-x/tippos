@@ -1,0 +1,2 @@
+#!/usr/bin/bash
+exec /usr/bin/qemu-system-x86_64 "$@" -device pcie-root-port,id=port2,chassis=9,slot=9
