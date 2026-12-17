@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Vue d'ensemble TippOS (Win+W) : l'effet « overview » de KWin, à la même version, avec notre dessin.   vue.py <sources de KWin> <dossier à compiler> <version>
 Le QML d'origine est enfermé dans la bibliothèque de KWin : on fabrique donc un effet à part, « tippos_vue ». Gestes, raccourcis et recherche restent ceux de KDE.
-Si nos écrans ne se chargent pas, l'effet reprend ceux de KWin, toujours présents dans la bibliothèque. S'arrête en erreur si la source a changé."""
+Si notre vue échoue, la coquille (vue.Main.qml) ouvre celle de KWin, toujours présente dans la bibliothèque ; si la coquille elle-même est illisible, l'effet charge celle de KWin. S'arrête en erreur si la source a changé."""
 import json, os, re, shutil, sys
 ICI = os.path.dirname(os.path.abspath(__file__)); SRC, O, V = sys.argv[1:4]
 VUE, TAS = f"{SRC}/src/plugins/overview", f"{SRC}/src/plugins/private/qml"
@@ -71,10 +71,6 @@ m = changer("Main.qml", m,
         }'''),
     ("import QtQuick.Layouts\n", "import QtQuick.Layouts\nimport QtQuick.Templates as T\n"),
     ("import org.kde.kcmutils as KCM\n", 'import org.kde.kcmutils as KCM\nimport "titres.js" as Titres\n'),
-    ("    property bool animationEnabled: false\n    property bool organized: false\n",
-     "    // À garder, même vide : sans personne à l'écoute, Qt arrête KWin, donc toute la session, quand la carte graphique redémarre\n"
-     "    Connections {\n        target: container.Window.window\n        ignoreUnknownSignals: true\n        function onSceneGraphError(error, message) {}\n    }\n\n"
-     "    property bool animationEnabled: false\n    property bool organized: false\n"),
     # Un seul bureau : la grille compte deux colonnes, la deuxième case est vide
     ("        let newIndex = y * container.columns + x;\n", "        let newIndex = y * container.columns + x;\n        if (newIndex >= allDesktopHeaps.count) {\n            return false;\n        }\n"),
     ("        opacity: 0.7\n        color: Kirigami.Theme.backgroundColor\n", '        opacity: container.lightBackground ? .60 : .62\n        color: container.lightBackground ? "#f4f5fd" : "#121226"\n'),
@@ -104,7 +100,7 @@ m = changer("Main.qml", m,
      "                anchors.bottom: parent.bottom\n                anchors.bottomMargin: 36\n                anchors.horizontalCenter: parent.horizontalCenter\n                width: Math.min(720, parent.width - 72)\n"),
     ("placeholderMessage.height - Kirigami.Units.largeSpacing", "placeholderMessage.height - 72"),
     (": parent.height - Kirigami.Units.largeSpacing", ": parent.height - 60"))
-ecrire("Main.qml", renommer(m)); ecrire("DesktopView.qml", lire(f"{VUE}/DesktopView.qml"))
+ecrire("Vue.qml", renommer(m)); ecrire("DesktopView.qml", lire(f"{VUE}/DesktopView.qml"))
 
 # ---- 2. Les fenêtres : rien sur la vignette, le nom dessous dans une pastille de verre
 d = lire(f"{TAS}/WindowHeapDelegate.qml")
@@ -163,32 +159,16 @@ d = changer("WindowHeapDelegate.qml", d,
     ("bottomMargin: icon.height / 4 + (caption.visible ? caption.height + Kirigami.Units.smallSpacing : 0) + Kirigami.Units.largeSpacing", "bottomMargin: 12 + 34 + 10"),
     ("import org.kde.ksvg as KSvg\n", 'import "titres.js" as Titres\n'))
 ecrire("Vignette.qml", renommer(d)); ecrire("Tas.qml", renommer(lire(f"{TAS}/WindowHeap.qml")))
-for f in ("Barre.qml", "Rond.qml", "titres.js"): shutil.copyfile(f"{ICI}/vue.{f}", f"{O}/{f}")
+for f in ("Main.qml", "Secours.qml", "Barre.qml", "Rond.qml", "titres.js"): shutil.copyfile(f"{ICI}/vue.{f}", f"{O}/{f}")
 
 # ---- 3. Le programme : notre écran d'abord, celui de KWin si le nôtre ne s'ouvre pas
 def classe(t): return t.replace("OverviewEffect", "VueTippos").replace("OverviewConfig", "ReglagesVue")
 h = changer("overvieweffect.h", lire(f"{VUE}/overvieweffect.h"), ("    void deactivateNow();\n", "    void deactivateNow();\n    void revenir();\n"),
-            ("    QTimer *m_shutdownTimer;\n", "    QTimer *m_shutdownTimer;\n    QTimer *m_garde;\n    bool m_origine = false;\n"))
+            ("    QTimer *m_shutdownTimer;\n", "    QTimer *m_shutdownTimer;\n    bool m_origine = false;\n"))
 c = lire(f"{VUE}/overvieweffect.cpp")
 charge = bloc("overvieweffect.cpp", c, "    auto delegate = new QQmlComponent(effects->qmlEngine(), this);\n", "}\n\nOverviewEffect::~OverviewEffect()")
 c = changer("overvieweffect.cpp", c,
-    (charge, '''    // Clavier pris, mais aucun écran affiché au bout de trois secondes : rendre la main, avec la vue de KWin pour la suite
-    m_garde->setSingleShot(true);
-    m_garde->setInterval(3s);
-    connect(m_garde, &QTimer::timeout, this, [this]() {
-        if (!isRunning()) {
-            return;
-        }
-        const auto screens = effects->screens();
-        for (LogicalOutput *screen : screens) {
-            if (viewForScreen(screen)) {
-                return;
-            }
-        }
-        revenir();
-    });
-
-    auto delegate = new QQmlComponent(effects->qmlEngine(), this);
+    (charge, '''    auto delegate = new QQmlComponent(effects->qmlEngine(), this);
     connect(delegate, &QQmlComponent::statusChanged, this, [this, delegate]() {
         if (delegate->isError()) {
             qWarning() << "Vue TippOS :" << delegate->errorString();
@@ -199,9 +179,11 @@ c = changer("overvieweffect.cpp", c,
     if (!m_origine) {
         setDelegate(delegate);
     }
+
+    // Main.qml n'est qu'une coquille : préparer la vraie vue en arrière-plan, pour que le premier Win+W n'attende pas sa lecture
+    auto avance = new QQmlComponent(effects->qmlEngine(), this);
+    avance->loadFromModule(QStringLiteral("org.tippos.vue"), QStringLiteral("Vue"), QQmlComponent::Asynchronous);
 '''),
-    ("    , m_shutdownTimer(new QTimer(this))\n", "    , m_shutdownTimer(new QTimer(this))\n    , m_garde(new QTimer(this))\n"),
-    ("            setRunning(true);\n", "            setRunning(true);\n            m_garde->start();\n", 2),
     ("void OverviewEffect::cycle()\n", '''void OverviewEffect::revenir()
 {
     if (m_origine) {
@@ -223,7 +205,7 @@ ecrire("main.cpp", classe(changer("main.cpp", lire(f"{VUE}/main.cpp"), ('"metada
 ecrire("overviewconfig.kcfg", lire(f"{VUE}/overviewconfig.kcfg")); ecrire("overviewconfig.kcfgc", classe(lire(f"{VUE}/overviewconfig.kcfgc")))
 ecrire("metadata.json", json.dumps({"KPlugin": {"Category": "Window Management", "EnabledByDefault": False, "License": "GPL", "Name": "Overview (TippOS)", "Name[fr]": "Vue d'ensemble (TippOS)", "Name[ja]": "オーバービュー (TippOS)",
     "Description": "All your windows and desktops at a glance", "Description[fr]": "Toutes tes fenêtres et tes bureaux d'un coup d'œil", "Description[ja]": "すべてのウィンドウとデスクトップを一目で"}}, ensure_ascii=False, indent=1))
-ecrire("qmldir", "module org.tippos.vue\n" + "".join(f"{n} 1.0 {n}.qml\n" for n in ("Main", "Barre", "DesktopView", "Rond", "Tas", "Vignette")))
+ecrire("qmldir", "module org.tippos.vue\n" + "".join(f"{n} 1.0 {n}.qml\n" for n in ("Main", "Vue", "Secours", "Barre", "DesktopView", "Rond", "Tas", "Vignette")))
 ecrire("CMakeLists.txt", '''cmake_minimum_required(VERSION 3.22)
 project(tippos_vue VERSION @V@)
 set(CMAKE_CXX_STANDARD 23)
@@ -239,7 +221,7 @@ find_package(KWin REQUIRED)
 kcoreaddons_add_plugin(tippos_vue SOURCES main.cpp overvieweffect.cpp INSTALL_NAMESPACE "kwin/effects/plugins")
 target_compile_definitions(tippos_vue PRIVATE -DTRANSLATION_DOMAIN="kwin")
 kconfig_add_kcfg_files(tippos_vue overviewconfig.kcfgc)
-qt_add_resources(tippos_vue "vue" PREFIX "/qt/qml/org/tippos/vue" FILES qmldir Main.qml Barre.qml DesktopView.qml Rond.qml Tas.qml Vignette.qml titres.js)
+qt_add_resources(tippos_vue "vue" PREFIX "/qt/qml/org/tippos/vue" FILES qmldir Main.qml Vue.qml Secours.qml Barre.qml DesktopView.qml Rond.qml Tas.qml Vignette.qml titres.js)
 target_link_libraries(tippos_vue PRIVATE KWin::kwin KF6::ConfigGui KF6::GlobalAccel KF6::I18n KF6::Runner Qt6::Quick)
 '''.replace("@V@", V))
 print("Vue TippOS prête à compiler")

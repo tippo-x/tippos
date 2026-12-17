@@ -73,7 +73,7 @@ def rallumer(panne="", ecran2=False):
     attendre(lambda: vm.sh(f"pgrep -x -u {C} plasmashell", 8), 120, "ouverture de la session"); attendre(lambda: (ses("timeout 5 qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panels().length)'", 10) or "").strip() in ("2", "3", "4"), 180, "barre et Dock")
     attendre(lambda: not vm.sh("pgrep -x ksplashqml", 10), 120, "fin de l'attente", 1); time.sleep(5); vm.sh("pkill -f tippos-bienvenue; sleep 1")
 def deux_ecrans():
-    rallumer(ecran2=True); p = pid(); fenetres(); dire("écrans : " + re.sub(r"\x1b\[[0-9;]*m", "", str(ses("kscreen-doctor -o"))).replace("\n", " ")[:700]); W(); time.sleep(3); photo("ecran1")
+    rallumer(ecran2=True); p = pid(); fenetres(); dire("écrans : " + re.sub(r"\x1b\[[0-9;]*m", "", str(ses("env QT_QPA_PLATFORM=wayland kscreen-doctor -o"))).replace("\n", " ")[:700]); W(); time.sleep(3); photo("ecran1")
     f = f"{S}/{len(faites)+1:02d}-ecran2.png"; vm.qmp("screendump", filename=os.path.abspath(f), format="png", device="ecran2", head=0); faites.append(f); vm.touche("esc"); time.sleep(1); photo("ecran1-ferme"); memes(p, "deux écrans")
 def panne(n, quoi):
     dire(f"--- {n} : {quoi}"); rallumer(n); p = pid(); voulu = vm.sh(f"sha256sum < /usr/share/essai-vue/{n}.so | cut -c1-12"); charge = vm.sh(f"sha256sum < /proc/{p[0]}/root{SO} | cut -c1-12"); lie = vm.sh(f"grep -c tippos_vue.so /proc/{p[0]}/maps")
@@ -83,9 +83,9 @@ def panne(n, quoi):
         if e > .05: vm.touche("esc"); time.sleep(2)
         f = ecart(b, ecran()); fermees.append(f < .05); stables.append(pid() == p and len(p) == 1); dire(f"{n}, Win+W n° {k} : {e:.0%} de l'écran changé après 6 s, {f:.1%} une fois refermée, KWin {pid()}")
     vm.touche("meta_l"); time.sleep(2.5); clavier = ecart(b, ecran()); photo(f"{n}-menu", False); vm.touche("esc"); stables.append(pid() == p)
-    j = str(vm.sh("journalctl -b --no-pager -o cat | grep -aE 'Vue TippOS|valeurJamais|Could not create a view|QML illisible|Main.qml' | sort | uniq -c | cut -c1-260")); plantes = str(vm.sh("coredumpctl --no-pager --no-legend list -b kwin_wayland 2>&1 | tail -3 || true"))
+    j = str(vm.sh("journalctl -b --no-pager -o cat | grep -aE 'Vue TippOS|valeurJamais|Could not create a view|QML illisible|Main.qml' | sort | uniq -c | cut -c1-260")); plantes = str(vm.sh("coredumpctl --no-pager --no-legend list --since \"$(uptime -s)\" 2>&1 | grep -c kwin_wayland"))
     dire(f"{n}, journal : {j}\n{n}, plantages de KWin : {plantes}")
-    conditions = {"effet cassé chargé": voulu == charge and lie not in (None, "0"), "reprise annoncée": "reprise de la vue" in j, "vue de KWin ouverte": all(ouvertes[0 if n == "panne1" else 1:]), "bureau rendu": all(fermees), "clavier vivant": clavier > .02, "même processus": all(stables)}
+    conditions = {"effet cassé chargé": voulu == charge and lie not in (None, "0"), "reprise annoncée": "reprise de la vue" in j, "vue de KWin ouverte": all(ouvertes), "bureau rendu": all(fermees), "clavier vivant": clavier > .02, "même processus": all(stables), "aucun plantage": plantes.strip() == "0"}
     dire(f"VERDICT {n} : {'PROUVÉ' if all(conditions.values()) else 'PAS PROUVÉ'} ; " + ", ".join(f"{c} : {'oui' if v else 'NON'}" for c, v in conditions.items()))
 try:
     demarrer()
@@ -102,6 +102,7 @@ restorecon -R /etc/plasmalogin.conf.d /etc/tippos /etc/systemd/system /var/usrlo
     session(); etape("applis de base", lambda: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), 420, "applis de base", 3))
     etape("boutique", boutique); etape("effet sain", sain)
     etape("panne 1", lambda: panne("panne1", "QML illisible")); etape("panne 2", lambda: panne("panne2", "QML qui se charge mais ne peut pas s'ouvrir"))
+    etape("panne 3", lambda: panne("panne3", "coquille illisible"))
     etape("deux écrans", deux_ecrans)
     dire("erreurs QML : " + str(vm.sh("journalctl -b --no-pager -o cat | grep -aE 'tippos/vue|alttab|titres.js' | sort | uniq -c | sort -rn | head -12 | cut -c1-260")))
 except Echec as e: dire(f"!! interrompue : {e}")
