@@ -16,7 +16,7 @@ Button {
         color: Qt.alpha(b.pal.texte, b.hovered ? .16 : .10)
         border { width: 1; color: b.principal ? Qt.alpha("white", .20) : Qt.alpha(b.pal.texte, .07) }
         opacity: b.enabled ? (b.down ? .78 : b.principal && b.hovered ? .92 : 1) : .45
-        Gradient { id: plein; GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } }
+        Gradient { id: plein; GradientStop { position: 0; color: "#5676fb" } GradientStop { position: 1; color: "#3c59ee" } }
         Rectangle { visible: b.visualFocus; anchors { fill: parent; margins: -4 } radius: height / 2; color: "transparent"; border { width: 2; color: Qt.alpha(b.pal.texte, .7) } }
     }
     scale: down ? .97 : 1

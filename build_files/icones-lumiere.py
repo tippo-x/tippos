@@ -6,7 +6,7 @@ def arete(e):                 # le croissant clair entre la tuile et la même tu
     a = f"a{R} {R} 0 0"; h = L - 2 * R
     return f"M{X} {X+R:.2f}{a} 1 {R} {-R}h{h:.2f}{a} 1 {R} {R}v{e}{a} 0 {-R} {-R}h{-h:.2f}{a} 0 {-R} {R}z"
 OMBRE = "".join(f'<rect x="{X-d:.1f}" y="{X-d+1.7:.1f}" width="{L+2*d:.1f}" height="{L+2*d:.1f}" rx="{R+d:.2f}" fill-opacity="{o}"/>' for d, o in ((1.8, .05), (1, .06), (.2, .09)))
-faits = 0
+prets = []      # d'abord tout calculer, n'écrire qu'à la fin : jamais un thème à moitié refait
 for f in glob.glob(f"{sys.argv[1]}/apps/scalable/*.svg"):
     if os.path.islink(f): continue
     s = open(f, encoding="utf-8", errors="replace").read()
@@ -19,7 +19,9 @@ for f in glob.glob(f"{sys.argv[1]}/apps/scalable/*.svg"):
     if i: corps = corps[i.end():]                                                                # l'ombre en image de Colloid : remplacée par la nôtre
     t = f' transform="scale({k:.6f})"' if abs(k - 1) > 1e-6 else ""
     e = 57.4 / 56; c = 32 * k
-    open(f, "w", encoding="utf-8").write(f'''{tete}<g fill="#000014"{t}>{OMBRE}</g><defs><mask id="tipposm" maskUnits="userSpaceOnUse" x="0" y="0" width="{64*k:.3f}" height="{64*k:.3f}"><rect x="{X}" y="{X}" width="{L}" height="{L}" rx="{R}" fill="#fff"{t}/></mask></defs>
+    prets.append((f, f'''{tete}<g fill="#000014"{t}>{OMBRE}</g><defs><mask id="tipposm" maskUnits="userSpaceOnUse" x="0" y="0" width="{64*k:.3f}" height="{64*k:.3f}"><rect x="{X}" y="{X}" width="{L}" height="{L}" rx="{R}" fill="#fff"{t}/></mask></defs>
 <g mask="url(#tipposm)"><g transform="translate({c:.4f} {c:.4f}) scale({e:.5f}) translate({-c:.4f} {-c:.4f})">{corps}</g></g><path d="{arete(1.2)}" fill="#fff" fill-opacity=".35"{t}/></svg>
-'''); faits += 1
-print(f"{faits} icônes mises à la lumière de TippOS"); sys.exit(faits < 500)
+'''))
+if len(prets) < 500: sys.exit(f"seulement {len(prets)} icônes reconnues, thème laissé tel quel")
+for f, s in prets: open(f, "w", encoding="utf-8").write(s)
+print(f"{len(prets)} icônes mises à la lumière de TippOS")

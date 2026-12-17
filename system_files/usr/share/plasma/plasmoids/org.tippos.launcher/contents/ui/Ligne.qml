@@ -35,7 +35,7 @@ Item {
         anchors.fill: parent
         radius: ligne.grand ? 18 : 14
         visible: ligne.courant
-        gradient: Gradient { GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } }
+        gradient: Gradient { GradientStop { position: 0; color: "#5676fb" } GradientStop { position: 1; color: "#3c59ee" } }
     }
     Item {
         id: image
