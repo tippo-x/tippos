@@ -19,15 +19,7 @@ barre.addWidget("org.kde.plasma.panelspacer");
 barre.addWidget("org.kde.plasma.systemtray");
 var controle = barre.addWidget("org.tippos.controle");
 controle.globalShortcut = "Meta+A";
-var heure = barre.addWidget("org.kde.plasma.digitalclock");
-heure.currentConfigGroup = ["Appearance"];
-heure.writeConfig("dateDisplayFormat", "BesideTime");
-heure.writeConfig("dateFormat", "custom");
-heure.writeConfig("customDateFormat", "ddd d MMM");
-heure.writeConfig("autoFontAndSize", false);
-heure.writeConfig("fontFamily", "Google Sans Flex");
-heure.writeConfig("fontWeight", 500);
-heure.writeConfig("fontSize", 10);
+var heure = barre.addWidget("org.tippos.horloge");
 
 // ---- Dock : bouton Démarrer, applis, corbeille ----
 var dock = new Panel;

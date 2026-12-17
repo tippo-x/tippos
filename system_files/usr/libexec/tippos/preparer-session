@@ -34,6 +34,19 @@ def migrer():
 try: migrer()
 except OSError: pass                                                 # ne jamais empêcher l'ouverture de la session
 
+# L'horloge de KDE laisse sa place à celle de TippOS, une seule fois (1.6) : remise à la main ensuite, celle de KDE reste
+def horloge():
+    temoin = f"{E}/horloge"; p = f"{os.path.dirname(C)}/plasma-org.kde.plasma.desktop-appletsrc"
+    if os.path.exists(temoin): return
+    try: t = open(p, encoding="utf-8").read()
+    except OSError: t = ""
+    for n in re.findall(r"(?m)^\[Containments\]\[(\d+)\]\n(?:(?!\[).*\n)*?plugin=org\.kde\.panel$", t):
+        t = re.sub(rf"(?m)^(\[Containments\]\[{n}\]\[Applets\]\[\d+\]\n(?:(?!\[).*\n)*?plugin=)org\.kde\.plasma\.digitalclock$", r"\1org.tippos.horloge", t)
+    if t: open(p + ".tmp", "w", encoding="utf-8").write(t); os.replace(p + ".tmp", p)
+    os.makedirs(E, exist_ok=True); open(temoin, "w").close()
+try: horloge()
+except OSError: pass
+
 # ---- 2. Explorateur de fichiers : masquer le système en lecture seule, affiché comme un disque sans nom « plein à 100 % »
 def masquer_systeme():
     p = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "user-places.xbel")

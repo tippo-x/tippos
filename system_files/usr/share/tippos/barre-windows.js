@@ -23,7 +23,5 @@ barre.addWidget("org.kde.plasma.panelspacer");
 barre.addWidget("org.kde.plasma.systemtray");
 var controle = barre.addWidget("org.tippos.controle");
 controle.globalShortcut = "Meta+A";
-var heure = barre.addWidget("org.kde.plasma.digitalclock");
-heure.currentConfigGroup = ["Appearance"];
-heure.writeConfig("dateDisplayFormat", "BelowTime");
+var heure = barre.addWidget("org.tippos.horloge");
 barre.addWidget("org.kde.plasma.showdesktop");
