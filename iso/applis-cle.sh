@@ -10,7 +10,9 @@ mapfile -t A < <(grep -vE '^\s*(#|$)' "$1")
 for k in 1 2 3 4 5; do flatpak install --system -y --noninteractive flathub "${A[@]}" && break; [ $k = 5 ] && exit 1; sleep 10; done
 # create-usb exige l'identifiant de collection de Flathub (le même que Flathub annonce dans son sommaire)
 flatpak remote-modify --system --collection-id=org.flathub.Stable flathub
-mapfile -t R < <(flatpak list --system --columns=application | sort -u)
+# Les applis qui téléchargent leur contenu ailleurs (Chrome : .deb de Google) ne peuvent pas être distribuées hors ligne : elles restent sur Internet
+L=(); for a in $(flatpak list --system --app --columns=application); do flatpak info --system --show-metadata "$a" | grep -q '^\[Extra Data\]' && echo "hors ligne impossible : $a" || L+=("$a"); done
+mapfile -t R < <(printf '%s\n' "${L[@]}")
 mkdir -p "$2"; flatpak create-usb --allow-partial "$2" "${R[@]}"
 R=$2/.ostree/repo; ostree fsck --repo="$R" --quiet
-echo "refs dans la clé :"; ostree refs --repo="$R"; du -sm "$R"
+printf '%s\n' "${L[@]}" > "$2/tippos-liste.txt"; echo "refs dans la clé :"; ostree refs --repo="$R"; du -sm "$R"
