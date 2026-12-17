@@ -19,9 +19,9 @@ case "$N" in
   lubuntu|xubuntu|kubuntu) ubuntu "$N" ;;
   fedora-kde)
     for r in $(get https://dl.fedoraproject.org/pub/fedora/linux/releases/ | grep -oE 'href="[0-9]+/"' | grep -oE '[0-9]+' | sort -rn); do
-      u=https://dl.fedoraproject.org/pub/fedora/linux/releases/$r/Spins/x86_64/iso; idx=$(get "$u/" 2>/dev/null) || continue
-      FICHIER=$(grep -oE 'Fedora-KDE[A-Za-z-]*Live-[0-9.-]+\.x86_64\.iso' <<<"$idx" | sort -u | head -1); [ -n "$FICHIER" ] || continue
-      ck=$(grep -oE 'Fedora-Spins-[^"]*CHECKSUM' <<<"$idx" | head -1); get "$u/$ck" -o CHECKSUM
+      for sub in KDE Spins; do u=https://dl.fedoraproject.org/pub/fedora/linux/releases/$r/$sub/x86_64/iso; idx=$(get "$u/" 2>/dev/null) || continue; FICHIER=$(grep -oE 'Fedora-KDE-Desktop-Live-[0-9.-]+\.x86_64\.iso' <<<"$idx" | sort -u | head -1); [ -n "$FICHIER" ] && break; done
+      [ -n "$FICHIER" ] || continue
+      ck=$(grep -oE 'Fedora-[A-Za-z]+-[^"]*CHECKSUM' <<<"$idx" | head -1); get "$u/$ck" -o CHECKSUM
       WANT=$(grep -E "^SHA256 \($FICHIER\)" CHECKSUM | sed 's/.*= //'); VERSION=$r; MIROIRS=("$u/$FICHIER")
       if get https://fedoraproject.org/fedora.gpg | gpg --import >/dev/null 2>&1 && gpg --verify CHECKSUM >/dev/null 2>&1; then SIG="signature GPG Fedora valide"; else SIG="signature GPG non vérifiée (échec)"; fi
       break
@@ -31,9 +31,9 @@ case "$N" in
     for m in https://iso.cachyos.org/desktop https://cdn77.cachyos.org/ISO/desktop; do MIROIRS+=("$m/$VERSION/$FICHIER"); done
     WANT=$(get "https://iso.cachyos.org/desktop/$VERSION/$FICHIER.sha256" | awk '{print $1}') ;;
   antix)
-    VERSION=$(get https://sourceforge.net/projects/antix-linux/files/Final/ | grep -oE 'antiX-[0-9]+(\.[0-9]+)*' | sort -uV | tail -1); FICHIER=${VERSION}_x64-full.iso
-    MIROIRS=("https://sourceforge.net/projects/antix-linux/files/Final/$VERSION/$FICHIER/download")
-    WANT=$(get "https://sourceforge.net/projects/antix-linux/files/Final/$VERSION/$FICHIER.sha256/download" | grep -oE '[0-9a-f]{64}' | head -1) ;;
+    VERSION=$(get https://antixlinux.com/download/ | grep -oE 'antiX-[0-9]+(\.[0-9]+)*/' | tr -d / | sort -uV | tail -1); FICHIER=${VERSION}_x64-full.iso
+    A=https://ftp.acc.umu.se/mirror/mxlinux.org/isos/ANTIX/Final/$VERSION; B=https://ftp.halifax.rwth-aachen.de/mxlinux/isos/ANTIX/Final/$VERSION; MIROIRS=("$B/$FICHIER" "$A/$FICHIER")
+    WANT=$(get "$A/$FICHIER.sha256" | grep -oE '[0-9a-f]{64}' | head -1); W2=$(get "$B/$FICHIER.sha256" | grep -oE '[0-9a-f]{64}' | head -1); [ "$WANT" = "$W2" ] && SIG="empreinte identique sur deux miroirs listés par antixlinux.com/download" || SIG="deux miroirs en désaccord" ;;
   *) echo "inconnu : $N"; exit 2 ;;
 esac
 [ -n "${FICHIER:-}" ] && [ -n "${WANT:-}" ] || { echo "ÉCHEC : version ou empreinte introuvable pour $N"; exit 1; }
