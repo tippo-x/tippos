@@ -153,9 +153,9 @@ var RACCOURCIS = [
   "touches": "Meta+Z",
   "aussi": [],
   "titre": {
-   "en": "Design your own window layout",
-   "fr": "Dessiner ta propre disposition de fenêtres",
-   "ja": "自分好みのウィンドウ配置をつくる"
+   "en": "Arrange your windows",
+   "fr": "Ranger tes fenêtres",
+   "ja": "ウィンドウを整える"
   },
   "mots": {
    "en": "tiles zones layout custom grid",
@@ -165,7 +165,7 @@ var RACCOURCIS = [
   "source": {
    "t": "ini",
    "g": "[kwin]",
-   "k": "Edit Tiles"
+   "k": "TipposRanger"
   }
  },
  {

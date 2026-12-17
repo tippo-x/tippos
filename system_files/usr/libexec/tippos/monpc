@@ -1,0 +1,579 @@
+#!/usr/bin/python3 -I
+"""Mon PC de TippOS, en simple utilisateur (aucun mot de passe). Commandes fixes, réponses en JSON :
+  monpc resume                machine : processeur, mémoire, cartes graphiques (et pilote réellement utilisé), disques, place, écrans, versions
+  monpc controles             liste de contrôles {id, etat, code, valeur, action} ; etat = ok | regarder | probleme | inconnu | absent
+                              (« absent » : le matériel n'existe pas, ce n'est jamais une erreur ; « inconnu » : je ne sais pas)
+  monpc son                   joue un petit son, à gauche puis à droite
+  monpc micro                 écoute le micro une demi-seconde : {"niveau": 0-100}
+  monpc ouvrir <cible>        ouvre le bon réglage : son, wifi, bluetooth, ecran, versions, fichiers, webcam
+  monpc corriger <quoi>       wifi | bluetooth | son | micro : remet en marche (sans mot de passe)
+  monpc rapport               lit sur l'entrée le texte du rapport, y ajoute des détails techniques, retire tout ce qui est personnel : {"texte"}
+  monpc enregistrer           pareil, puis l'écrit dans Documents : {"ok", "nom"}
+Rien n'est envoyé nulle part. Tout ce qui est personnel (compte, nom de machine, adresses, numéros de série, identifiants, réseau Wi-Fi,
+chemins du dossier personnel) est retiré par `filtrer`, testé par iso/tests/test_monpc.py."""
+import concurrent.futures, glob, json, math, os, re, shutil, socket, struct, subprocess, sys, tempfile, time, unicodedata, wave
+try: import pwd
+except ImportError: pwd = None            # (seulement pour les essais hors Linux)
+
+# ---------- outils ----------
+def lancer(cmd, delai=15, entree=None):
+    """Exécute une commande fixe ; renvoie (code, sortie). Jamais d'exception : une commande absente ou trop lente donne (-1, "")."""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=delai, input=entree, env={**os.environ, "LC_ALL": "C", "LANG": "C"})
+        return r.returncode, r.stdout
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return -1, ""
+
+def lire(chemin, defaut=""):
+    try:
+        with open(chemin, errors="replace") as f: return f.read()
+    except OSError: return defaut
+
+def ctl(id, etat, code, valeur=None, action=None): return {"id": id, "etat": etat, "code": code, "valeur": valeur, "action": action}
+PIRE = {"probleme": 4, "regarder": 3, "inconnu": 2, "ok": 1, "absent": 0}
+
+# ---------- machine : analyse (testée avec de vraies sorties) ----------
+def analyser_cpu(cpuinfo):
+    """Contenu de /proc/cpuinfo -> {nom, coeurs, threads, virtuel}."""
+    noms = re.findall(r"^model name\s*:\s*(.+)$", cpuinfo, re.M) or re.findall(r"^(?:Hardware|Model|cpu model)\s*:\s*(.+)$", cpuinfo, re.M)
+    nom = re.sub(r"\((?:R|TM|tm|r)\)|\bCPU\b|@\s*[\d.]+\s*GHz|\s+(?:with|w/)\s+Radeon.*$|\s+\d+-Core Processor", " ", noms[0] if noms else "")
+    nom = re.sub(r"\s+", " ", nom).strip()
+    blocs = [b for b in cpuinfo.split("\n\n") if re.search(r"^processor\s*:", b, re.M)]
+    paires = set()
+    for b in blocs:
+        p = re.search(r"^physical id\s*:\s*(\d+)", b, re.M); c = re.search(r"^core id\s*:\s*(\d+)", b, re.M)
+        if p and c: paires.add((p.group(1), c.group(1)))
+    return {"nom": nom, "threads": len(blocs), "coeurs": len(paires) or len(blocs), "virtuel": bool(re.search(r"^flags\s*:.*\bhypervisor\b", cpuinfo, re.M))}
+
+def analyser_memoire(meminfo):
+    """Contenu de /proc/meminfo -> Go (arrondi : un PC « 16 Go » en annonce environ 15,3 de moins)."""
+    m = re.search(r"^MemTotal:\s*(\d+)\s*kB", meminfo, re.M)
+    return max(1, round(int(m.group(1)) / 1048576)) if m else 0
+
+VENDEURS = {"10de": "NVIDIA", "1002": "AMD", "1022": "AMD", "8086": "Intel", "1af4": "Virtio", "1b36": "QEMU", "1234": "QEMU", "15ad": "VMware", "80ee": "VirtualBox", "1414": "Microsoft"}
+FAMILLES = {"nvidia": "nvidia", "nouveau": "nouveau", "nova_core": "nouveau", "amdgpu": "amd", "radeon": "amd", "i915": "intel", "xe": "intel"}
+def analyser_lspci(texte):
+    """Sortie de `lspci -nnk` -> cartes graphiques [{nom, pilote, famille, id, virtuel}], pilote = « Kernel driver in use »."""
+    res = []
+    for bloc in re.split(r"\n(?=\S)", texte):
+        t = bloc.splitlines()
+        if not t: continue
+        h = re.match(r"^\S+\s+(?:VGA compatible controller|3D controller|Display controller)\s*\[0[0-9a-f]{3}\]:\s*(.+)$", t[0])
+        if not h: continue
+        reste = re.sub(r"\s*\(rev [0-9a-f]+\)\s*$", "", h.group(1))
+        ident = re.search(r"\[([0-9a-f]{4}):([0-9a-f]{4})\]\s*$", reste)
+        reste = re.sub(r"\s*\[[0-9a-f]{4}:[0-9a-f]{4}\]\s*$", "", reste)
+        vid = ident.group(1) if ident else ""
+        marque = [g for g in re.findall(r"\[([^\]]+)\]", reste) if g not in ("AMD/ATI",)]
+        propre = re.sub(r"\s*\[[^\]]*\]", "", reste)
+        propre = re.sub(r",?\s*\b(?:Inc|Corporation|Corp|Ltd)\b\.?", "", propre).replace("Advanced Micro Devices", "AMD").strip(" ,")
+        v = VENDEURS.get(vid, "")
+        if v and v not in ("Virtio", "QEMU", "VMware", "VirtualBox", "Microsoft"):
+            nom = f"{v} {marque[-1]}" if marque else (propre if propre.lower().startswith(v.lower()) else f"{v} {propre}")
+        else:
+            nom = propre or (marque[-1] if marque else "")
+        nom = re.sub(r"\s+", " ", nom).strip()
+        pm = re.search(r"Kernel driver in use:\s*(\S+)", bloc)
+        pilote = pm.group(1) if pm else None
+        virtuel = vid in ("1af4", "1b36", "1234", "15ad", "80ee", "1414") or bool(re.search(r"virtio|qxl|vmware|virtualbox|bochs|hyper-v|cirrus", reste, re.I))
+        res.append({"nom": nom, "pilote": pilote, "famille": "virtuel" if virtuel else FAMILLES.get(pilote or "", "autre"), "id": f"{vid}:{ident.group(2)}" if ident else "", "virtuel": virtuel})
+    return res
+
+def analyser_vulkan(texte):
+    """Sortie de `vulkaninfo --summary` -> [{nom, genre, pilote, info}] ; genre = discrete | integrated | virtual | logiciel | autre."""
+    res = []
+    for b in re.split(r"(?m)^GPU\d+:\s*$", texte)[1:]:
+        def ch(k):
+            m = re.search(r"^\s*" + k + r"\s*=\s*(.+?)\s*$", b, re.M); return m.group(1) if m else ""
+        g = ch("deviceType").replace("PHYSICAL_DEVICE_TYPE_", "").lower()
+        pilote = ch("driverName"); nom = ch("deviceName")
+        genre = "logiciel" if g == "cpu" or pilote in ("llvmpipe", "lavapipe") or "llvmpipe" in nom.lower() else {"discrete_gpu": "discrete", "integrated_gpu": "integrated", "virtual_gpu": "virtual"}.get(g, "autre")
+        res.append({"nom": nom, "genre": genre, "pilote": pilote, "info": ch("driverInfo")})
+    return res
+
+def analyser_ecrans(texte):
+    """Sortie JSON de `kscreen-doctor -j` -> [{resolution, hz}] des écrans allumés (sans leur nom ni leur numéro de série)."""
+    try: sorties = json.loads(texte[texte.index("{"):])["outputs"]
+    except (ValueError, KeyError, TypeError): return []
+    res = []
+    for e in sorties:
+        if not e.get("enabled") or not e.get("connected", True): continue
+        m = next((m for m in e.get("modes", []) if m.get("id") == e.get("currentModeId")), None)
+        if m: res.append({"resolution": f'{m["size"]["width"]}×{m["size"]["height"]}', "hz": round(m["refreshRate"])})
+    return res
+
+def analyser_lsblk(texte):
+    """Sortie JSON de `lsblk -dJ -b -o NAME,SIZE,MODEL,ROTA,TRAN,TYPE,RM` -> disques [{nom, go, genre}]."""
+    try: l = json.loads(texte)["blockdevices"]
+    except (ValueError, KeyError, TypeError): return []
+    res = []
+    for d in l:
+        if d.get("type") != "disk" or re.match(r"(zram|loop|ram|sr|fd)", d.get("name", "")): continue
+        tran = (d.get("tran") or "").lower(); nom = d.get("name", "")
+        genre = "usb" if tran == "usb" or str(d.get("rm")) in ("1", "True", "true") else "nvme" if nom.startswith("nvme") or tran == "nvme" else "hdd" if str(d.get("rota")) in ("1", "True", "true") else "ssd"
+        res.append({"nom": re.sub(r"\s+", " ", d.get("model") or "").strip() or "?", "go": round(int(d.get("size") or 0) / 1e9), "genre": genre})
+    return [d for d in res if d["go"] > 0]
+
+# ---------- santé des disques : udisks2 par D-Bus (lecture seule) ----------
+def _v(x):
+    """Valeur d'une variante de `busctl --json=short`."""
+    return x.get("data") if isinstance(x, dict) and "data" in x else x
+
+def analyser_udisks(texte):
+    """JSON de `busctl --json=short call … GetManagedObjects` -> [{chemin, nom, type, etat, raison, temp_c, heures, maj}] pour les disques qui parlent SMART/NVMe."""
+    try: objets = _v(json.loads(texte))[0]
+    except (ValueError, KeyError, TypeError, IndexError): return []
+    res = []
+    for chemin, ifaces in objets.items():
+        ata = ifaces.get("org.freedesktop.UDisks2.Drive.Ata"); nvme = ifaces.get("org.freedesktop.UDisks2.NVMe.Controller")
+        drive = ifaces.get("org.freedesktop.UDisks2.Drive") or {}
+        if not (ata or nvme): continue
+        p = {k: _v(v) for k, v in (ata or nvme).items()}
+        nom = (_v(drive.get("Model", "")) or "").strip() or "?"
+        r = {"chemin": chemin, "nom": nom, "type": "nvme" if nvme else "ata", "temp_c": None, "heures": None, "maj": bool(p.get("SmartUpdated"))}
+        if p.get("SmartTemperature"):
+            t = round(float(p["SmartTemperature"]) - 273.15); r["temp_c"] = t if -20 < t < 130 else None
+        if p.get("SmartPowerOnSeconds"): r["heures"] = int(p["SmartPowerOnSeconds"]) // 3600
+        if p.get("SmartPowerOnHours"): r["heures"] = int(p["SmartPowerOnHours"])
+        if ata and not p.get("SmartSupported"): r.update(etat="inconnu", raison="non_supporte")
+        elif ata and not p.get("SmartEnabled"): r.update(etat="inconnu", raison="desactive")
+        elif not p.get("SmartUpdated"): r.update(etat="inconnu", raison="jamais_lu")
+        elif ata:
+            if p.get("SmartFailing") or p.get("SmartNumAttributesFailing"): r.update(etat="probleme", raison="echec")
+            elif p.get("SmartNumBadSectors") or p.get("SmartNumAttributesFailedInThePast"): r.update(etat="regarder", raison="secteurs")
+            else: r.update(etat="ok", raison="")
+        else:
+            w = [str(x) for x in (p.get("SmartCriticalWarning") or [])]
+            if [x for x in w if x != "temperature"]: r.update(etat="probleme", raison="alerte:" + ",".join(w))
+            elif w: r.update(etat="regarder", raison="temperature")
+            else: r.update(etat="ok", raison="")
+        res.append(r)
+    return res
+
+def analyser_nvme_attributs(texte):
+    """Réponse de SmartGetAttributes (JSON busctl) -> (etat, raison) selon l'usure et les réserves."""
+    try: a = {k: _v(v) for k, v in _v(json.loads(texte))[0].items()}
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError): return None
+    try:
+        if "avail_spare" in a and "spare_thresh" in a and int(a["avail_spare"]) < int(a["spare_thresh"]): return ("probleme", "reserve")
+        if int(a.get("percent_used", 0)) >= 100: return ("regarder", "usure")
+    except (TypeError, ValueError): return None
+    return ("ok", "")
+
+def lire_udisks():
+    code, sortie = lancer(["busctl", "--system", "--json=short", "call", "org.freedesktop.UDisks2", "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"], 10)
+    if code: return None
+    d = analyser_udisks(sortie)
+    vieux = [x for x in d if not x["maj"] and x["etat"] == "inconnu" and x["raison"] == "jamais_lu"]
+    for x in vieux:                              # on essaie de rafraîchir sans réveiller le disque ; si ça demande un mot de passe, on laisse tomber
+        iface = "org.freedesktop.UDisks2.NVMe.Controller" if x["type"] == "nvme" else "org.freedesktop.UDisks2.Drive.Ata"
+        lancer(["busctl", "--system", "--allow-interactive-authorization=false", "call", "org.freedesktop.UDisks2", x["chemin"], iface, "SmartUpdate", "a{sv}", "1", "nowakeup", "b", "true"], 15)
+    if vieux:
+        code, sortie = lancer(["busctl", "--system", "--json=short", "call", "org.freedesktop.UDisks2", "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"], 10)
+        if not code: d = analyser_udisks(sortie)
+    for x in d:
+        if x["type"] == "nvme" and x["etat"] == "ok":
+            c, s = lancer(["busctl", "--system", "--json=short", "call", "org.freedesktop.UDisks2", x["chemin"], "org.freedesktop.UDisks2.NVMe.Controller", "SmartGetAttributes", "a{sv}", "0"], 10)
+            e = None if c else analyser_nvme_attributs(s)
+            if e: x["etat"], x["raison"] = e
+    return d
+
+def juger_disques(d):
+    """Résultats udisks -> un seul contrôle."""
+    if d is None: return ctl("disques", "inconnu", "indisponible")
+    if not d: return ctl("disques", "absent", "aucun")      # pas de SMART sur ce matériel (machine virtuelle, clé USB…)
+    pire = max(d, key=lambda x: PIRE[x["etat"]])
+    if pire["etat"] in ("probleme", "regarder"): return ctl("disques", pire["etat"], pire["raison"].split(":")[0], pire["nom"], "sauvegarde")
+    if pire["etat"] == "inconnu": return ctl("disques", "inconnu", pire["raison"])
+    return ctl("disques", "ok", "bon", len(d))
+
+# ---------- températures ----------
+GENRES_HWMON = {"k10temp": "cpu", "coretemp": "cpu", "zenpower": "cpu", "amdgpu": "gpu", "nouveau": "gpu", "nvme": "disque"}
+SEUILS = {"cpu": (85, 95), "gpu": (90, 100), "disque": (70, 80)}
+def analyser_temperatures(lectures):
+    """[(genre, °C)] -> contrôle. « regarder » = chaude, « probleme » = au bord de la surchauffe. Aucune lecture : je ne sais pas."""
+    lectures = [(g, t) for g, t in lectures if -20 < t < 150]
+    if not lectures: return ctl("temperatures", "inconnu", "aucun_capteur")
+    pire, etat = None, "ok"
+    for g, t in lectures:
+        a, b = SEUILS[g]; e = "probleme" if t >= b else "regarder" if t >= a else "ok"
+        if PIRE[e] > PIRE[etat] or pire is None and e == etat: etat, pire = e, (g, t)
+    maxi = {}
+    for g, t in lectures: maxi[g] = max(maxi.get(g, -99), round(t))
+    return ctl("temperatures", etat, "chaud" if etat != "ok" else "bon", {"max": maxi, "chaud": pire[0] if etat != "ok" else None})
+
+def lire_temperatures(disques=None):
+    l = []
+    for d in glob.glob("/sys/class/hwmon/hwmon*"):
+        g = GENRES_HWMON.get(lire(d + "/name").strip())
+        if not g: continue
+        for f in glob.glob(d + "/temp*_input"):
+            try: l.append((g, int(lire(f).strip()) / 1000))
+            except ValueError: pass
+    if not any(g == "gpu" for g, _ in l) and shutil.which("nvidia-smi"):
+        c, s = lancer(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"], 8)
+        if not c: l += [("gpu", float(x)) for x in s.split() if re.fullmatch(r"\d+", x)]
+    if not any(g == "disque" for g, _ in l): l += [("disque", d["temp_c"]) for d in (disques or []) if d.get("temp_c") is not None]
+    return l
+
+# ---------- batterie ----------
+def analyser_batterie(valeurs, portable):
+    """Valeurs de /sys/class/power_supply/BAT* ({energy_full, energy_full_design, capacity, status} ou charge_*) -> contrôle."""
+    if not valeurs: return ctl("batterie", "inconnu" if portable else "absent", "invisible" if portable else "aucune")
+    pleine = valeurs.get("energy_full") or valeurs.get("charge_full"); neuve = valeurs.get("energy_full_design") or valeurs.get("charge_full_design")
+    try: pleine, neuve = float(pleine), float(neuve)
+    except (TypeError, ValueError): return ctl("batterie", "inconnu", "sans_mesure")
+    if neuve <= 0 or pleine <= 0 or pleine > neuve * 1.3: return ctl("batterie", "inconnu", "sans_mesure")
+    usure = max(0, round(100 - pleine * 100 / neuve))
+    return ctl("batterie", "probleme" if usure >= 60 else "regarder" if usure >= 40 else "ok", "usee" if usure >= 40 else "bonne", {"usure": usure, "niveau": valeurs.get("capacity"), "etat": valeurs.get("status")})
+
+def lire_batterie():
+    for d in sorted(glob.glob("/sys/class/power_supply/BAT*")):
+        if lire(d + "/type").strip() != "Battery": continue
+        v = {k: lire(f"{d}/{k}").strip() for k in ("energy_full", "energy_full_design", "charge_full", "charge_full_design", "capacity", "status")}
+        v = {k: x for k, x in v.items() if x}
+        if "capacity" in v and v["capacity"].isdigit(): v["capacity"] = int(v["capacity"])
+        return v
+    return None
+
+def est_portable(): return lire("/sys/class/dmi/id/chassis_type").strip() in ("8", "9", "10", "11", "14", "30", "31", "32")
+
+# ---------- son, micro, webcam, réseau ----------
+def analyser_pwdump(texte):
+    """Sortie JSON de `pw-dump` -> {sorties, micros, cameras} : nombre de vrais périphériques (pas la sortie « factice » sans carte son)."""
+    try: l = json.loads(texte)
+    except ValueError: return None
+    n = {"sorties": 0, "micros": 0, "cameras": 0}
+    for o in l:
+        p = (o.get("info") or {}).get("props") or {}
+        c = p.get("media.class", ""); nom = p.get("node.name", "")
+        if o.get("type") != "PipeWire:Interface:Node" or nom in ("auto_null", "Dummy-Driver") or "dummy" in nom.lower(): continue
+        if c == "Audio/Sink": n["sorties"] += 1
+        elif c == "Audio/Source": n["micros"] += 1
+        elif c == "Video/Source": n["cameras"] += 1
+    return n
+
+def coupe(texte):
+    """Sortie de `wpctl get-volume` -> True si coupé, None si la ligne n'a pas de sens."""
+    return "[MUTED]" in texte if re.search(r"Volume:\s*[\d.]+", texte) else None
+
+def peripheriques():
+    c, s = lancer(["pw-dump"], 10)
+    n = analyser_pwdump(s) if not c else None
+    if n is None:                                  # sans pw-dump : pactl
+        c1, sn = lancer(["pactl", "list", "short", "sinks"], 8); c2, sr = lancer(["pactl", "list", "short", "sources"], 8)
+        if c1 or c2: return None
+        n = {"sorties": len([x for x in sn.splitlines() if "auto_null" not in x]), "micros": len([x for x in sr.splitlines() if ".monitor" not in x and "auto_null" not in x]), "cameras": 0}
+    return n
+
+def controle_son(n):
+    if n is None: return ctl("son", "inconnu", "service")
+    if not n["sorties"]: return ctl("son", "regarder", "aucune", None, "son")
+    m = coupe(lancer(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], 8)[1])
+    return ctl("son", "regarder", "coupe", None, "corriger:son") if m else ctl("son", "ok", "bon", n["sorties"])
+
+def controle_micro(n):
+    if n is None: return ctl("micro", "inconnu", "service")
+    if not n["micros"]: return ctl("micro", "absent", "aucun")
+    m = coupe(lancer(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"], 8)[1])
+    return ctl("micro", "regarder", "coupe", None, "corriger:micro") if m else ctl("micro", "ok", "bon", n["micros"])
+
+def controle_webcam(n):
+    vid = []
+    for d in sorted(glob.glob("/sys/class/video4linux/video*")):
+        if lire(d + "/index").strip() in ("", "0") and "metadata" not in lire(d + "/name").lower(): vid.append("/dev/" + os.path.basename(d))
+    if not vid and not (n and n["cameras"]): return ctl("webcam", "absent", "aucune")
+    if vid and not any(os.access(v, os.R_OK | os.W_OK) for v in vid): return ctl("webcam", "regarder", "acces")
+    return ctl("webcam", "ok", "bonne", max(len(vid), (n or {}).get("cameras", 0)), "essayer:webcam")
+
+def analyser_nmcli_appareils(texte):
+    """Sortie de `nmcli -t -f TYPE,STATE device` -> {wifi: None | "connected" | …, filaire: bool}. On ne lit ni noms de réseau ni adresses."""
+    r = {"wifi": None, "filaire": False}
+    for l in texte.splitlines():
+        t, _, e = l.partition(":"); e = e.split(" ")[0]
+        if t == "wifi" and (r["wifi"] is None or e == "connected"): r["wifi"] = e
+        elif t == "ethernet" and e == "connected": r["filaire"] = True
+    return r
+
+def controle_wifi():
+    c, s = lancer(["nmcli", "-t", "-f", "TYPE,STATE", "device"], 8)
+    if c: return ctl("wifi", "inconnu", "service")
+    a = analyser_nmcli_appareils(s)
+    if a["wifi"] is None: return ctl("wifi", "absent", "aucun")
+    if a["wifi"] == "connected": return ctl("wifi", "ok", "connecte")
+    radio = lancer(["nmcli", "radio", "wifi"], 8)[1].strip()
+    if radio == "disabled": return ctl("wifi", "regarder", "coupe", None, "corriger:wifi")
+    if a["wifi"] == "unavailable": return ctl("wifi", "regarder", "indisponible", None, "ouvrir:wifi")
+    return ctl("wifi", "ok", "libre" if a["filaire"] else "deconnecte", None, None if a["filaire"] else "ouvrir:wifi")
+
+def analyser_bluetoothctl(texte):
+    """Sortie de `bluetoothctl show` -> "allume" | "eteint" | None. (L'adresse du contrôleur n'est jamais lue.)"""
+    m = re.search(r"^\s*Powered:\s*(yes|no)\s*$", texte, re.M)
+    return None if not m else "allume" if m.group(1) == "yes" else "eteint"
+
+def controle_bluetooth():
+    if not glob.glob("/sys/class/bluetooth/hci*"): return ctl("bluetooth", "absent", "aucun")
+    c, s = lancer(["bluetoothctl", "show"], 8)
+    e = None if c else analyser_bluetoothctl(s)
+    if e == "allume": return ctl("bluetooth", "ok", "allume")
+    if e == "eteint": return ctl("bluetooth", "regarder", "eteint", None, "corriger:bluetooth")
+    return ctl("bluetooth", "inconnu", "service")
+
+# ---------- stockage, mises à jour, démarrage ----------
+def juger_espace(libre, total):
+    """Octets libres / totaux du dossier personnel -> contrôle. Un seuil en Go, et un en pourcentage pour les petits disques presque pleins."""
+    if not total: return ctl("espace", "inconnu", "sans_mesure")
+    go, pct = libre / 1e9, libre * 100 / total
+    etat = "probleme" if go < 2 or (pct < 3 and go < 5) else "regarder" if go < 10 or (pct < 5 and go < 30) else "ok"
+    return ctl("espace", etat, "plein" if etat != "ok" else "bon", {"libre_go": round(go, 1), "total_go": round(total / 1e9), "pct": round(pct)}, "fichiers" if etat != "ok" else None)
+
+def analyser_bootc(texte):
+    """Sortie JSON de `bootc status --json` -> {version, en_attente} ou None."""
+    try:
+        d = json.loads(texte)
+        if "en_cours" in d: return {"version": d["en_cours"]["version"], "en_attente": bool(d.get("attente"))}      # bootc demande l'administrateur : on passe par « versions etat », permis sans mot de passe
+        s = d["status"]; b = s["booted"]
+    except (ValueError, KeyError, TypeError): return None
+    if not isinstance(b, dict): return None
+    return {"version": ((b.get("image") or {}).get("version") or ""), "en_attente": bool(s.get("staged"))}
+
+def secure_boot(efi, octets):
+    """efi : le PC démarre en UEFI ? octets : contenu du fichier SecureBoot-… d'efivars (4 octets d'attributs puis 1 octet) ou None."""
+    if not efi: return ctl("secureboot", "absent", "bios")
+    if not octets or len(octets) < 5: return ctl("secureboot", "inconnu", "illisible")
+    return ctl("secureboot", "ok", "actif" if octets[4] == 1 else "inactif")
+
+def lire_secureboot():
+    if not os.path.isdir("/sys/firmware/efi"): return secure_boot(False, None)
+    f = glob.glob("/sys/firmware/efi/efivars/SecureBoot-*")
+    try: return secure_boot(True, open(f[0], "rb").read() if f else None)
+    except OSError: return secure_boot(True, None)
+
+def analyser_manettes(proc):
+    """Contenu de /proc/bus/input/devices -> nombre de manettes (périphériques avec un « jsN »)."""
+    n = 0
+    for bloc in proc.split("\n\n"):
+        h = re.search(r"^H: Handlers=(.*)$", bloc, re.M)
+        if h and re.search(r"\bjs\d+\b", h.group(1)): n += 1
+    return n
+
+# ---------- assemblage ----------
+def gpu_sysfs():
+    """Secours sans lspci : cartes graphiques d'après /sys (pilote seulement)."""
+    res = []
+    for d in sorted(glob.glob("/sys/class/drm/card[0-9]")):
+        v = lire(d + "/device/vendor").strip()[2:]
+        try: p = os.path.basename(os.readlink(d + "/device/driver"))
+        except OSError: p = None
+        res.append({"nom": {"1414": "Microsoft Hyper-V", "1af4": "Virtio GPU", "1b36": "QXL", "1234": "QEMU VGA", "15ad": "VMware SVGA", "80ee": "VirtualBox"}.get(v) or VENDEURS.get(v, ""), "pilote": p, "famille": FAMILLES.get(p or "", "autre"), "id": v, "virtuel": v in ("1af4", "1b36", "1234", "15ad", "80ee", "1414")})
+    return res
+
+def cartes():
+    c, s = lancer(["lspci", "-nnk"], 10)
+    return (analyser_lspci(s) if not c else []) or gpu_sysfs()
+
+def juger_pilote(cartes_):
+    if not cartes_: return ctl("gpu", "inconnu", "aucune_carte")
+    pire = None
+    for g in cartes_:
+        if g["virtuel"]: e = ctl("gpu", "ok", "virtuel", g["pilote"])
+        elif g["pilote"] is None: e = ctl("gpu", "regarder", "sans_pilote", None, "versions")
+        elif g["pilote"] in ("vfio-pci", "pci-stub"): e = ctl("gpu", "inconnu", "reserve", g["pilote"])
+        elif g["famille"] == "nouveau": e = ctl("gpu", "regarder", "libre", g["pilote"])
+        elif g["famille"] in ("nvidia", "amd", "intel"): e = ctl("gpu", "ok", "bon", g["pilote"])
+        else: e = ctl("gpu", "inconnu", "autre", g["pilote"])
+        if pire is None or PIRE[e["etat"]] > PIRE[pire["etat"]]: pire = e
+    return pire
+
+def juger_3d(cartes_, vulkan, vulkan_present):
+    reel = any(not g["virtuel"] for g in cartes_)
+    if not vulkan_present: return ctl("3d", "inconnu", "sans_outil")
+    if not vulkan: return ctl("3d", "regarder" if reel else "ok", "aucun_vulkan" if reel else "vm", None, None)
+    bon = [v for v in vulkan if v["genre"] != "logiciel"]
+    if bon: return ctl("3d", "ok", "bonne", bon[0]["pilote"])
+    return ctl("3d", "regarder" if reel else "ok", "logiciel" if reel else "vm")
+
+def controles():
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        f_cartes = ex.submit(cartes); f_vk = ex.submit(lambda: lancer(["vulkaninfo", "--summary"], 20)); f_pw = ex.submit(peripheriques)
+        f_ud = ex.submit(lire_udisks); f_wifi = ex.submit(controle_wifi); f_bt = ex.submit(controle_bluetooth); f_bootc = ex.submit(lambda: lancer(["pkexec", "/usr/libexec/tippos/versions", "etat"], 20))
+        cs = f_cartes.result(); code, vk = f_vk.result(); n = f_pw.result(); ud = f_ud.result(); b = f_bootc.result()
+        u = shutil.disk_usage(os.path.expanduser("~"))
+        maj = analyser_bootc(b[1]) if not b[0] else None
+        res = [juger_pilote(cs), juger_3d(cs, analyser_vulkan(vk) if not code else [], shutil.which("vulkaninfo") is not None),
+               controle_son(n), controle_micro(n), controle_webcam(n), f_wifi.result(), f_bt.result(), juger_espace(u.free, u.total), juger_disques(ud),
+               analyser_temperatures(lire_temperatures(ud or [])), analyser_batterie(lire_batterie(), est_portable()),
+               ctl("maj", "inconnu", "illisible") if maj is None else ctl("maj", "regarder", "attente", None, "versions") if maj["en_attente"] else ctl("maj", "ok", "rien"),
+               lire_secureboot(), ctl("manette", "ok" if analyser_manettes(lire("/proc/bus/input/devices")) else "absent", "presente" if analyser_manettes(lire("/proc/bus/input/devices")) else "aucune")]
+    return res
+
+def resume():
+    cpu = analyser_cpu(lire("/proc/cpuinfo")); cs = cartes()
+    c, s = lancer(["lsblk", "-dJ", "-b", "-o", "NAME,SIZE,MODEL,ROTA,TRAN,TYPE,RM"], 10); disques = analyser_lsblk(s) if not c else []
+    c, s = lancer(["kscreen-doctor", "-j"], 15); ecrans = analyser_ecrans(s) if not c else []
+    u = shutil.disk_usage(os.path.expanduser("~"))
+    version = (re.search(r'^PRETTY_NAME="?TippOS ([\d.]+)', lire("/etc/os-release"), re.M) or re.search(r'^VERSION_ID="?([^"\n]+)', lire("/etc/os-release"), re.M) or [0, ""])[1]
+    return {"cpu": cpu, "memoire_go": analyser_memoire(lire("/proc/meminfo")), "gpus": cs, "disques": disques, "espace": {"libre_go": round(u.free / 1e9), "total_go": round(u.total / 1e9)},
+            "ecrans": ecrans, "tippos": version, "noyau": re.sub(r"\s.*", "", lire("/proc/sys/kernel/osrelease").strip()), "virtuel": cpu["virtuel"], "portable": est_portable()}
+
+# ---------- essais ----------
+def fabriquer_son(chemin, taux=22050):
+    """Écrit un WAV stéréo : un la à gauche (0,5 s), un silence, un mi à droite (0,5 s). Le côté qui sonne est le seul non nul."""
+    def ton(f, n): return [int(9000 * math.sin(2 * math.pi * f * i / taux) * min(1, i / 400, (n - i) / 400)) for i in range(n)]
+    n = taux // 2; g = ton(440, n); d = ton(660, n); silence = [0] * (taux // 5)
+    trames = [(x, 0) for x in g] + [(0, 0)] * len(silence) + [(0, x) for x in d]
+    with wave.open(chemin, "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(taux)
+        w.writeframes(b"".join(struct.pack("<hh", a, b) for a, b in trames))
+
+def dossier_temp():
+    d = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "tippos-monpc"); os.makedirs(d, mode=0o700, exist_ok=True); return d
+
+def jouer():
+    f = os.path.join(dossier_temp(), "son.wav"); fabriquer_son(f)
+    for cmd in (["pw-play", f], ["paplay", f], ["aplay", "-q", f]):
+        if shutil.which(cmd[0]): return {"ok": lancer(cmd, 10)[0] == 0}
+    return {"ok": False}
+
+def niveau_wav(octets):
+    """Contenu d'un fichier WAV (en-tête éventuellement incomplet) 16 bits mono -> niveau 0-100 (échelle des décibels : -60 dB = 0, -6 dB = 100)."""
+    i = octets.find(b"data"); brut = octets[i + 8:] if i >= 0 else octets[44:]
+    n = len(brut) // 2
+    if n < 200: return 0
+    ech = struct.unpack("<%dh" % n, brut[:n * 2])
+    rms = math.sqrt(sum(x * x for x in ech) / n) / 32768
+    if rms <= 0: return 0
+    return max(0, min(100, round((20 * math.log10(rms) + 60) * 100 / 54)))
+
+def ecouter():
+    f = os.path.join(dossier_temp(), "micro.wav")
+    try: os.remove(f)
+    except OSError: pass
+    for cmd in (["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16", f], ["parecord", "--rate=16000", "--channels=1", "--format=s16le", "--file-format=wav", f]):
+        if not shutil.which(cmd[0]): continue
+        try:
+            p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(.5); p.terminate()
+            try: p.wait(3)
+            except subprocess.TimeoutExpired: p.kill()
+        except OSError: continue
+        try: return {"niveau": niveau_wav(open(f, "rb").read())}
+        except OSError: continue
+    return {"niveau": None}
+
+OUVRIR = {"son": ["kcmshell6", "kcm_pulseaudio"], "wifi": ["kcmshell6", "kcm_networkmanagement"], "bluetooth": ["kcmshell6", "kcm_bluetooth"], "ecran": ["kcmshell6", "kcm_kscreen"],
+          "versions": ["tippos-versions"], "fichiers": ["xdg-open", os.path.expanduser("~")]}
+CORRIGER = {"wifi": ["nmcli", "radio", "wifi", "on"], "bluetooth": ["bluetoothctl", "power", "on"], "son": ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"], "micro": ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "0"]}
+def ouvrir(cible):
+    cmd = OUVRIR.get(cible)
+    if cible == "webcam": cmd = next(([x] for x in ("kamoso", "snapshot", "cheese") if shutil.which(x)), None)
+    if not cmd or not shutil.which(cmd[0]): return 3
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); return 0
+
+# ---------- le rapport : retirer tout ce qui est personnel ----------
+GENERIQUES = {"localhost", "localdomain", "fedora", "bazzite", "tippos", "linux", "user", "root", "liveuser", "default", "guest", "admin", "nobody", "pc", "desktop", "laptop", "none", "unknown"}
+FIN_CHEMIN = r"[^\n:;,()\[\]\"'<>|]*"           # un chemin va jusqu'à un séparateur : un nom de fichier avec espaces est retiré en entier
+R_CHEMINS = [(re.compile(r"(?:/var)?/home/[^/\s]+" + FIN_CHEMIN), "[chemin personnel]"), (re.compile(r"(?<![\w.])~/" + FIN_CHEMIN), "[chemin personnel]"),
+             (re.compile(r"/(?:run/media|media|mnt)/[^/\s]+/" + FIN_CHEMIN), "[disque externe]"), (re.compile(r"/Users/[^/\s]+" + FIN_CHEMIN), "[chemin personnel]"),
+             (re.compile(r"[A-Za-z]:\\+Users\\+" + FIN_CHEMIN), "[chemin personnel]"), (re.compile(r"\\\\[\w.$-]+\\" + FIN_CHEMIN), "[partage réseau]"),
+             (re.compile(r"/dev/disk/by-(id|uuid|partuuid|label|partlabel|path)/\S+"), r"/dev/disk/by-\1/[retiré]"), (re.compile(r"/run/user/\d+"), "/run/user/[uid]")]
+R_ADRESSES = [(re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])"), "[identifiant]"),
+              (re.compile(r"(?<![0-9A-Fa-f:.-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:-])"), "[adresse MAC]"),
+              (re.compile(r"(?<![0-9A-Fa-f.])(?:[0-9A-Fa-f]{4}\.){2}[0-9A-Fa-f]{4}(?![0-9A-Fa-f.])"), "[adresse MAC]"),
+              (re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])"), "[identifiant]"),
+              (re.compile(r"(?<![0-9A-Fa-f-])[0-9A-Fa-f]{12}(?![0-9A-Fa-f-])"), "[identifiant]"),
+              (re.compile(r"(?<![\w:.])[0-9A-Fa-f:]*(?:::|(?:[0-9A-Fa-f]{1,4}:){5,})[0-9A-Fa-f:.]*(?:%[\w.-]+)?(?![\w:])"), "[adresse IP]"),
+              (re.compile(r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\d|\.\d)"), "[adresse IP]"),
+              (re.compile(r"[\w.+%-]*[^\W\d_][\w.+%-]*@[^\W\d_][\w-]*(?:\.[\w-]+)*"), "[adresse]")]
+CLES_SERIE = r"serial(?:[ _-]?(?:number|no\.?|num))?|numéro de série|n° de série|s/n|sn|service[ _-]?tag|asset[ _-]?tag|(?:product|board|chassis)[ _-]?serial|machine[ _-]?id|boot[ _-]?id|hardware[ _-]?id|device[ _-]?id|uuid|guid|partuuid|imei|serial_short"
+R_SERIE = [(re.compile(r"(?i)\b(" + CLES_SERIE + r")\b(\s*[:=#]\s*)(\"[^\"\n]*\"|[^\n,;()]+)"), r"\1\2[retiré]"),
+           (re.compile(r"(?i)\b(numéro de série|n° de série|serial number|serial no\.?)(\s+)(?=[A-Za-z0-9]*\d)(\S+)"), r"\1\2[retiré]"),
+           (re.compile(r"(?i)\b(s/?n)(\s+)(?=[A-Z0-9-]*\d)([A-Z0-9-]{6,})"), r"\1\2[retiré]"),
+           (re.compile(r"(?i)\b(wwn|eui|naa|ata|nvme|usb|scsi)([-.])(?:0x)?(?=[\w.-]*[0-9a-f]{8})[\w.-]+"), r"\1\2[retiré]"),
+           (re.compile(r"(?<![\w.-])(?=[A-Z0-9]*\d[A-Z0-9]*\d[A-Z0-9]*\d[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{12,}(?![\w.-])"), "[identifiant]")]      # longue suite de capitales et de chiffres : un numéro de série, même sans étiquette
+R_RESEAU = re.compile(r"(?im)^(.*?\b(?:b?ssid|essid|nom du réseau|réseau wi-?fi|network name|wi-?fi network|wifi network|wi-?fi name)\b\s*[:=]\s*).*$")
+
+COLLE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+def _noms(noms):
+    """Noms à masquer -> motifs, du plus long au plus court. Les noms très courts ne sont masqués que là où ils sont sûrement un nom (chemin, guillemets, @)."""
+    vus, res = set(), []
+    for n in sorted({x.strip() for x in noms if x and x.strip()}, key=lambda x: -len(x)):
+        if n.lower() in vus or n.lower() in GENERIQUES: continue
+        vus.add(n.lower()); e = re.escape(n)
+        if COLLE.search(n): res.append(re.compile(e, re.I)); continue        # 田中さん : pas d'espace autour des mots en japonais, chinois, coréen
+        res.append(re.compile(r"(?<![^\W_])" + e + r"(?![^\W_])", re.I) if len(n) >= 3 else re.compile(r"(?:(?<=[\"'@/=])" + e + r"(?=[\"'@/:\s]|$)|(?<=\s@)" + e + r")", re.I))
+    return res
+
+def filtrer(texte, utilisateurs=(), machines=(), reseaux=()):
+    """Retire d'un texte tout ce qui est personnel. utilisateurs : noms de comptes et noms complets ; machines : noms de machine ; reseaux : noms de réseaux Wi-Fi.
+    Dans le doute, on retire : mieux vaut un rapport un peu moins joli qu'une fuite."""
+    t = unicodedata.normalize("NFKC", texte)
+    for motif, par in R_CHEMINS: t = motif.sub(par, t)
+    t = R_RESEAU.sub(lambda m: m.group(1) + "[réseau retiré]", t)
+    for motif, par in R_SERIE: t = motif.sub(par, t)
+    for motif, par in R_ADRESSES: t = motif.sub(par, t)
+    mach = []
+    for m in machines:
+        mach += [m, m.split(".")[0]]
+    for motif in _noms(reseaux): t = motif.sub("[réseau retiré]", t)
+    for motif in _noms(mach): t = motif.sub("[machine]", t)
+    uti = []
+    for u in utilisateurs: uti += [u] + [m for m in re.split(r"[\s,]+", u) if len(m) >= 3]
+    for motif in _noms(uti): t = motif.sub("[utilisateur]", t)
+    return t
+
+def secrets_locaux():
+    """Tout ce qui identifie cette personne et cette machine ici : comptes (le sien et ceux des autres), noms complets, noms de machine, réseaux Wi-Fi connus."""
+    uti, mach, wifi = set(), set(), set()
+    for k in ("USER", "LOGNAME", "USERNAME"):
+        if os.environ.get(k): uti.add(os.environ[k])
+    try: uti.add(os.path.basename(os.path.expanduser("~")))
+    except Exception: pass
+    for p in (pwd.getpwall() if pwd else []):
+        if p.pw_uid == os.geteuid() or 1000 <= p.pw_uid < 60000:
+            uti.add(p.pw_name); nom = p.pw_gecos.split(",")[0].strip()
+            if nom: uti.add(nom)
+    for h in (socket.gethostname(), lire("/etc/hostname").strip(), lire("/proc/sys/kernel/hostname").strip()):
+        if h: mach.add(h)
+    m = re.search(r'^PRETTY_HOSTNAME="?([^"\n]+)', lire("/etc/machine-info"), re.M)
+    if m: mach.add(m.group(1))
+    c, s = lancer(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"], 8)
+    for l in s.splitlines() if not c else []:
+        n, _, t = re.split(r"(?<!\\):", l, maxsplit=1)[0], None, l.rsplit(":", 1)[-1]
+        if t in ("802-11-wireless", "wifi"): wifi.add(n.replace("\\:", ":"))
+    return sorted(uti), sorted(mach), sorted(wifi)
+
+def annexe():
+    """Détails utiles à celui qui aide, sans rien de personnel."""
+    cs = cartes(); l = ["", "---", "Détails techniques / Technical details"]
+    for g in cs: l.append(f"GPU: {g['nom']} [{g['id']}] driver={g['pilote']}")
+    c, s = lancer(["vulkaninfo", "--summary"], 20)
+    for v in analyser_vulkan(s) if not c else []: l.append(f"Vulkan: {v['nom']} ({v['genre']}, {v['pilote']} {v['info']})".rstrip())
+    l.append("Boot: " + ("UEFI" if os.path.isdir("/sys/firmware/efi") else "BIOS"))
+    return "\n".join(l)
+
+def rapport(texte):
+    u, m, w = secrets_locaux()
+    return filtrer(texte + "\n" + annexe(), u, m, w)
+
+def enregistrer(texte):
+    c, d = lancer(["xdg-user-dir", "DOCUMENTS"], 5); d = d.strip() if not c and d.strip() else os.path.expanduser("~")
+    if not os.path.isdir(d): d = os.path.expanduser("~")
+    nom = "TippOS-rapport-" + time.strftime("%Y-%m-%d-%H%M") + ".txt"
+    try:
+        with open(os.path.join(d, nom), "w", encoding="utf-8") as f: f.write(texte)
+        return {"ok": True, "nom": nom}
+    except OSError: return {"ok": False, "nom": nom}
+
+def main(argv):
+    c = argv[1] if len(argv) >= 2 else ""
+    if c == "resume": print(json.dumps(resume(), ensure_ascii=False))
+    elif c == "controles": print(json.dumps(controles(), ensure_ascii=False))
+    elif c == "son": print(json.dumps(jouer()))
+    elif c == "micro": print(json.dumps(ecouter()))
+    elif c == "ouvrir" and len(argv) == 3: sys.exit(ouvrir(argv[2]))
+    elif c == "corriger" and len(argv) == 3 and argv[2] in CORRIGER: sys.exit(0 if lancer(CORRIGER[argv[2]], 15)[0] == 0 else 1)
+    elif c == "rapport": print(json.dumps({"texte": rapport(sys.stdin.read())}, ensure_ascii=False))
+    elif c == "enregistrer": print(json.dumps(enregistrer(rapport(sys.stdin.read()))))
+    else: sys.exit(__doc__)
+if __name__ == "__main__": main(sys.argv)

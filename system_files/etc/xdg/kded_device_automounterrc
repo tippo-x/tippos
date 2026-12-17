@@ -1,0 +1,6 @@
+# Un disque ou une clé USB qu on branche est utilisable tout de suite. Rien n est ouvert au démarrage de la session : les disques internes restent tranquilles.
+[General]
+AutomountEnabled=true
+AutomountOnLogin=false
+AutomountOnPlugin=true
+AutomountUnknownDevices=true

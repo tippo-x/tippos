@@ -3,7 +3,7 @@
 # Principe : moins de choses installées, mais tout ce qui est là est réglé d'avance.
 set -euxo pipefail
 
-VERSION_TIPPOS=1.4
+VERSION_TIPPOS=1.5
 export NOM=${NOM:-tippos}; NOM=${NOM##*/}
 DNF="dnf5 -y --setopt=install_weak_deps=False"
 
@@ -185,7 +185,9 @@ echo "$NOM" > /usr/share/tippos/variante
 if [ -e /usr/lib64/security/pam_tippos_pin.so ] && semodule -n -i /ctx/connexion/tippos_pin.cil && bash /usr/libexec/tippos/connexion-pam / non; then systemctl enable tippos-pin.socket; grep -H pam_tippos_pin /etc/pam.d/*
 else echo "::error::Connexion : le PIN n'a pas pu être branché"; exit 1; fi
 systemctl enable tippos-applis.service tippos-variante.service fwupd-refresh.timer
-systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer tippos-firmware.timer
+systemctl --global enable tippos-affichage.service tippos-affichage.path tippos-maj-notif.timer tippos-firmware.timer tippos-sauvegarde.path tippos-sauvegarde.timer
+# Message « Système de fichiers non pris en charge » à chaque clé USB : inquiétant et inutile
+systemctl --global disable ntfs-nag.service 2>/dev/null || true; rm -f /usr/lib/systemd/user/ntfs-nag.service
 
 ### 6. CACHES ET DÉMARRAGE ##################################################
 gtk-update-icon-cache -qf /usr/share/icons/hicolor || true

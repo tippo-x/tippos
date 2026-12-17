@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Backup
+Name[fr]=Sauvegarde
+Name[ja]=バックアップ
+Comment=Plug in an external disk, click once, and find any file as it was
+Comment[fr]=Branche un disque externe, clique une fois, et retrouve n'importe quel fichier d'avant
+Comment[ja]=外付けディスクを接続して1回クリックするだけで、以前のファイルをいつでも取り戻せます
+Exec=tippos-sauvegarde
+Icon=tippos-sauvegarde
+Categories=Qt;KDE;System;Utility;
+Keywords=backup;restore;disk;history;sauvegarde;restaurer;disque;copie;バックアップ;復元;
+StartupNotify=false

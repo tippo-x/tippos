@@ -1,0 +1,10 @@
+[Unit]
+Description=TippOS : un disque vient d'être branché (sauvegarde)
+
+[Path]
+# /run/media/<utilisateur> change quand un disque est monté ou retiré ; le service ne fait rien si ce n'est pas notre disque
+PathChanged=/run/media/%u
+Unit=tippos-sauvegarde.service
+
+[Install]
+WantedBy=paths.target
