@@ -1,0 +1,17 @@
+[General]
+RememberOpenedTabs=false
+ShowStatusBar=Disabled
+ShowFullPathInTitlebar=false
+
+[IconsMode]
+PreviewSize=64
+IconSize=64
+UseSystemFont=false
+ViewFont=Google Sans Flex,10.5,-1,5,500,0,0,0,0,0,0,0,0,0,0,1
+
+[DetailsMode]
+UseSystemFont=false
+ViewFont=Google Sans Flex,10.5,-1,5,500,0,0,0,0,0,0,0,0,0,0,1
+
+[MainWindow]
+MenuBar=Disabled
