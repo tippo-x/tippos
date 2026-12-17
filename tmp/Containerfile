@@ -1,0 +1,6 @@
+ARG BASE
+FROM ${BASE}
+ARG NOM
+COPY build_files/alleger.sh build_files/image-demarrage.sh /ctx/
+RUN rpm -qa | sort > /avant; bash /ctx/alleger.sh "$NOM" && bash /ctx/image-demarrage.sh && rm -rf /ctx /avant /tmp/* /var/cache/* /var/log/* /var/lib/dnf; sha256sum /usr/lib/modules/*/initramfs.img
+RUN bootc container lint
