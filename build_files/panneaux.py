@@ -582,12 +582,12 @@ def zone(S):
 """),
         ("abstractItem.inVisibleLayout ? root.itemSize : Kirigami.Units.iconSizes.medium\n", "abstractItem.inVisibleLayout ? root.itemSize : 22\n            Layout.topMargin: abstractItem.inHiddenLayout ? 13 : 0\n            Layout.bottomMargin: abstractItem.inHiddenLayout ? 20 : 0\n"),
         ("property alias text: label.text\n", "property string text\n"),
-        ("        PlasmaComponents3.Label {\n            id: label\n", NOMS_COURTS + "        TipTexte {\n            id: label\n            text: abstractItem.inHiddenLayout ? abstractItem.nomCourt(abstractItem.text, abstractItem.itemId, abstractItem.width - 12) : abstractItem.text\n            px: 12.5; font.weight: 600; lineHeight: .95\n            horizontalAlignment: Text.AlignHCenter\n            Layout.fillHeight: true\n            Layout.leftMargin: 4; Layout.rightMargin: 4\n"),
+        ("        PlasmaComponents3.Label {\n            id: label\n", NOMS_COURTS + "        TipTexte {\n            id: label\n            text: abstractItem.inHiddenLayout ? mesure.nomCourt(abstractItem.text, abstractItem.itemId, abstractItem.width - 12) : abstractItem.text\n            px: 12.5; font.weight: 600; lineHeight: .95\n            horizontalAlignment: Text.AlignHCenter\n            Layout.fillHeight: true\n            Layout.leftMargin: 4; Layout.rightMargin: 4\n"),
         ("            verticalAlignment: Text.AlignVCenter\n", "            verticalAlignment: Text.AlignTop\n"),
         ("            textFormat: Text.PlainText\n            wrapMode: Text.Wrap\n", "            wrapMode: Text.NoWrap\n            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 10\n"))
 
 # Noms de la grille « Icônes masquées » : un nom court TippOS pour les outils du système ; les autres passent à la ligne entre les mots (jamais au milieu), deux lignes au plus.
-NOMS_COURTS = '''        TextMetrics { id: mesure; font: label.font }
+NOMS_COURTS = '''        TextMetrics { id: mesure; font: label.font
         function nomCourt(nom, id, largeur) {
             const l = Qt.locale().name.slice(0, 2), i = l === "fr" ? 0 : l === "ja" ? 1 : 2, cle = id + " " + nom;
             const connus = [
@@ -604,6 +604,7 @@ NOMS_COURTS = '''        TextMetrics { id: mesure; font: label.font }
                 else { coupe = true; break; }
             }
             return lignes.join("\\n") + (coupe ? "…" : "");
+        }
         }
 '''
 
