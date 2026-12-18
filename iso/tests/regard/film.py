@@ -227,7 +227,10 @@ def tout_filmer():
     def theme():
         for a in ("clair", "sombre"): filmer(f"theme-{a}", f"Passage en {a}", lambda: lancer(f"/usr/libexec/tippos/apparence {a}"), duree=6, maxi=25, repos=2.5)
     def retour():
-        filmer("session", "Écran d'attente vers bureau", lambda: vm.sh("systemctl restart plasmalogin", 60), duree=40, maxi=75, repos=6)
+        def relancer():
+            print("   session avant :", vm.sh("loginctl list-sessions --no-legend | tr '\\n' ';'; systemctl is-active plasmalogin", 10), flush=True); r = vm.sh("systemctl restart plasmalogin; echo code=$?", 60); print("   restart :", r, flush=True)
+            print("   session après :", vm.sh("loginctl list-sessions --no-legend | tr '\\n' ';'; systemctl is-active plasmalogin", 10), flush=True)
+        filmer("session", "Écran d'attente vers bureau", relancer, duree=40, maxi=75, repos=6)
     for f in (menus, enchaine, presse, bulles, notifs, groupe, libre, agrandie, bureaux, droit, dock_survol, fenetre, plusieurs, applis, bienvenue, seance, verrou, theme, retour):
         if not BLOCS or f.__name__ in BLOCS: bloc(f)
 
