@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        etat: [avant, apres]
+        etat: [apres]
         outil: [film, poids]
     env: { BASE: "ghcr.io/tippo-x/tippos-amd:essai" }
     steps:

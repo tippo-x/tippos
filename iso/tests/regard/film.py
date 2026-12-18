@@ -214,6 +214,7 @@ def tout_filmer():
         coin(); calme(); filmer("alttab-ouvre", "Alt+Tab", R.alt_tab, duree=1.5); filmer("alttab-ferme", "Alt+Tab : choix", lambda: R.appuyer("alt", False), duree=1)
         filmer("vue-ouvre", "Vue d'ensemble", lambda: vm.touche("meta_l", "z"), duree=1.5); filmer("vue-ferme", "Vue d'ensemble : retour", lambda: vm.touche("esc"), duree=1)
         filmer("vue-ouvre-2", "Vue d'ensemble : deuxième ouverture", lambda: vm.touche("meta_l", "z"), duree=1.5); filmer("vue-ferme-2", "Vue d'ensemble : deuxième retour", lambda: vm.touche("esc"), duree=1)
+        for k in (3, 4, 5): filmer(f"vue-ouvre-{k}", f"Vue d'ensemble : ouverture {k}", lambda: vm.touche("meta_l", "z"), duree=1.5); filmer(f"vue-ferme-{k}", f"Vue d'ensemble : retour {k}", lambda: vm.touche("esc"), duree=1)
         filmer("bureau-montre", "Montrer le bureau", lambda: rac("MinimizeAll"), duree=1); filmer("bureau-remet", "Remettre les fenêtres", lambda: rac("MinimizeAll"), duree=1)
     def applis():
         lancer("--unit=regard-aide tippos-aide"); attendre(lambda: any("aide" in w[0].lower() for w in fenetres().values()), 45, "l'Aide ne s'ouvre pas", .5); calme()
