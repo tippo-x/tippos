@@ -4,8 +4,19 @@
 #   boutique-prechauffe          (au démarrage de la session) programme le travail dans 200 s, sans rien laisser tourner d'ici là (une minuterie de systemd, pas un processus)
 #   boutique-prechauffe travail  le travail : priorité la plus basse, un seul passage, s'arrête dès que le catalogue est rangé
 C="${XDG_CACHE_HOME:-$HOME/.cache}/io.github.kolunmi.Bazaar"
+#   boutique-prechauffe veille   (toutes les 60 s, seulement tant que le catalogue n'est pas rangé) si la Boutique a été fermée en plein premier chargement, son ouvrier « bazaar --run-refresh-worker » reste seul à 100 % d'un cœur : on le met en priorité la plus basse (il finit quand même, sans gêner ce que tu fais)
+if [ "$1" = veille ]; then
+    N="${XDG_RUNTIME_DIR:-/tmp}/tippos-boutique-veille"; n=$(( $(cat "$N" 2>/dev/null || echo 0) + 1 )); echo $n > "$N"
+    if [ -e "$C/entry-cache" ] || [ $n -gt 60 ]; then rm -f "$N"; exec systemctl --user stop tippos-boutique-veille.timer; fi         # fini (ou une heure passée) : plus rien ne tourne
+    for p in $(pgrep -u "$(id -u)" -f -- '--run-refresh-worker'); do
+        [ "$(ps -o comm= -p "$(ps -o ppid= -p "$p" | tr -d ' ')" 2>/dev/null)" = systemd ] || continue      # son père (la Boutique) est parti : il est orphelin
+        renice -n 19 -p "$p" >/dev/null; chrt -i -p 0 "$p"; ionice -c 3 -p "$p"
+    done 2>/dev/null
+    exit 0
+fi
 [ -e "$C/entry-cache" ] && exit 0                                   # déjà rangé : Bazaar le relit du disque, et se met à jour tout seul
 if [ "$1" != travail ]; then
+    systemd-run --user --quiet --collect --on-active=60 --on-unit-active=60 --unit=tippos-boutique-veille -p Nice=19 -p CPUSchedulingPolicy=idle -p TimeoutStopSec=5 "$0" veille >/dev/null 2>&1
     exec systemd-run --user --quiet --collect --on-active="${TIPPOS_PRECHAUFFE_ATTENTE:-200}" --unit=tippos-boutique-prechauffe \
         -p Nice=19 -p CPUSchedulingPolicy=idle -p IOSchedulingClass=idle -p MemoryMax=1200M -p TimeoutStopSec=5 "$0" travail
 fi
