@@ -10,7 +10,7 @@ from PIL import Image
 from vm import VM, Echec, attendre
 from planche import planche
 
-p = argparse.ArgumentParser(); p.add_argument("--disque", required=True); p.add_argument("--sortie", required=True); p.add_argument("--image", default="TippOS"); p.add_argument("--fin", type=float, default=time.time() + 1800); p.add_argument("--xwayland", default=""); o = p.parse_args()
+p = argparse.ArgumentParser(); p.add_argument("--disque", required=True); p.add_argument("--sortie", required=True); p.add_argument("--image", default="TippOS"); p.add_argument("--fin", type=float, default=time.time() + 1800); p.add_argument("--xwayland", default=""); p.add_argument("--xwayland-demarrage", default=""); o = p.parse_args()
 COMPTE = "essai"
 MODES = {"A": (2560, 1440, 1.5), "B": (1920, 1080, 1.0)}          # écran A = principal (à gauche), écran B à sa droite
 vm = VM("/tmp/ecrans", o.sortie); vues, constats, debut = [], [], time.monotonic(); GEO = {}          # GEO[lettre] = (nom KWin, x, y, largeur logique, hauteur logique, échelle)
@@ -28,6 +28,8 @@ mkdir -p /var/tmp/regard /etc/plasmalogin.conf.d /etc/tippos; chmod 755 /var/tmp
 hostnamectl hostname tippos; useradd -m -G wheel -c 'Compte essai' {COMPTE} && head -c 24 /dev/urandom | base64 | sed 's/^/{COMPTE}:/' | chpasswd
 echo fr:oss > /etc/tippos/clavier; ln -sf ../usr/share/zoneinfo/Europe/Paris /etc/localtime; localectl set-locale LANG=fr_FR.UTF-8
 printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.conf.d/60-regard.conf; restorecon -R /etc/plasmalogin.conf.d /etc/tippos /etc/localtime; id {COMPTE}"""
+if o.xwayland_demarrage:          # réglage de kwinrc posé AVANT l'ouverture de session : KWin démarre avec lui (pas de redémarrage à chaud d'Xwayland)
+    g_, c_ = o.xwayland_demarrage.split("=")[0].split("/"); PREPARER += f"\nmkdir -p /home/{COMPTE}/.config; printf '[{g_}]\\n{c_}={o.xwayland_demarrage.split('=', 1)[1]}\\n' >> /home/{COMPTE}/.config/kwinrc; chown -R {COMPTE}: /home/{COMPTE}/.config; restorecon -R /home/{COMPTE}/.config"
 # La deuxième sortie du GPU virtuel n'est « branchée » que si une fenêtre d'affichage la demande ; sans écran (-display none) on la force dans le noyau, avant l'ouverture de session.
 FORCER = "for c in /sys/class/drm/card*-Virtual-[2-9]; do echo on > $c/status && echo \"forcé : $c\"; done; for c in /sys/class/drm/card*-Virtual-*; do echo \"$c $(cat $c/status) $(cat $c/enabled)\"; done"
 
@@ -82,6 +84,23 @@ def regler_ecrans():
 def global_(k, px, py):
     """Pixel (px, py) de l'image de l'écran k -> coordonnées logiques du bureau."""
     n, x, y, l, h, s = GEO[k]; return round(x + px / s), round(y + py / s)
+def plasma_js(js, delai=30):
+    """Exécute un script dans plasmashell (comme barres-ecrans) et rend ce que D-Bus répond."""
+    poser("/var/tmp/regard/plasma.js", js); return dans_session("busctl --user --timeout=20 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s \"$(cat /var/tmp/regard/plasma.js)\"", delai)
+DUMP_JS = """var o = [];
+panels().forEach(function (p) { var l = []; p.widgetIds.forEach(function (i) { var w = p.widgetById(i), e = {t: w.type, id: i, k: w.globalShortcut};
+  if (w.type == "org.kde.plasma.systemtray") { w.currentConfigGroup = ["General"]; e.c = {}; w.configKeys.forEach(function (k) { e.c[k] = w.readConfig(k) }) } l.push(e) });
+  o.push({e: p.screen, l: p.location, w: l}) });
+var tr = {}; panels().forEach(function (p) { p.widgetIds.forEach(function (i) { var w = p.widgetById(i); if (w.type == "org.kde.plasma.systemtray") { w.currentConfigGroup = ["General"]; var c = {}; w.configKeys.forEach(function (k) { c[k] = w.readConfig(k) }); tr[p.screen] = JSON.stringify(c) } }) });
+print(JSON.stringify({meme_zone_d_icones: tr[0] !== undefined && tr[0] === tr[1], ecrans_avec_zone: Object.keys(tr).length, panneaux: o})); "fin" """
+def nettete(nom, w, k):
+    """Netteté du texte d'une fenêtre : plus grand saut de luminosité d'une lettre à l'autre (un contour net saute d'un pixel à l'autre, un contour étiré par l'agrandissement s'étale)."""
+    n, gx, gy, gl, gh, s = GEO[k]; im = tete(0 if k == "A" else 1).astype(np.float32).mean(2)
+    x0, y0 = max(0, round((w[2] - gx) * s)), max(0, round((w[3] - gy) * s)); c = im[y0 + round(w[5] * s * .3): y0 + round(w[5] * s * .8), x0 + round(w[4] * s * .1): x0 + round(w[4] * s * .9)]
+    if c.size == 0: return
+    d = np.abs(np.diff(c, axis=1)); etendue = float(c.max() - c.min()) or 1.0; m = float(np.percentile(d, 99.7)) / etendue; flou = float((d > .2 * etendue).sum() / max(1, (d > .05 * etendue).sum()))
+    Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).save(f"{o.sortie}/ecrans/nettete-{nom}-{k}.png")
+    constats.append(f"netteté {nom} sur {k} (échelle {s}) : saut max {m:.3f}, part des vrais contours {flou:.3f}"); print(f"   {constats[-1]}", flush=True)
 def souris(x, y):
     W, H = max(g[1] + g[3] for g in GEO.values()), max(g[2] + g[4] for g in GEO.values()); ax = lambda n, v, m: {"type": "abs", "data": {"axis": n, "value": int(v * 32767 / (m - 1))}}
     vm.qmp("input-send-event", events=[ax("x", x, W), ax("y", y, H)])
@@ -158,48 +177,59 @@ class Duo:
 
 def visite():
     dans_session("wpctl set-volume @DEFAULT_AUDIO_SINK@ 40%"); s = Duo(); s.bureau()
+    for i in range(3):
+        d_ = plasma_js(DUMP_JS); constats.append(f"plasmashell (essai {i}) : {(d_ or '?')[:1800]}"); print(f"   plasmashell : {(d_ or '?')[:1800]}", flush=True)
+        if d_ and "systemtray" in d_ and len(d_) > 200: break
+        time.sleep(4)
+    constats.append("script KWin tippos_ecran_actif : " + (dans_session("busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting isScriptLoaded s tippos_ecran_actif; ls ~/.local/state/tippos/") or "?").replace("\n", " "))
     sur("B"); time.sleep(.3)
     s.voir("menu-B", "Menu (souris sur B)", lambda: (sur("B"), vm.touche("meta_l")), fenetre=(300, 300), retour="B")
     s.voir("menu-A", "Menu (souris sur A)", lambda: (sur("A"), vm.touche("meta_l")), fenetre=(300, 300))
     s.voir("controle-B", "Centre de contrôle (Win+A, souris sur B)", lambda: (sur("B"), vm.touche("meta_l", "q")), fenetre=(250, 250), retour="B")
+    s.voir("controle-A", "Centre de contrôle (Win+A, souris sur A)", lambda: (sur("A"), vm.touche("meta_l", "q")), fenetre=(250, 250))
+    s.voir("menu-t-A", "Menu du T (Win+X, souris sur A)", lambda: (sur("A"), vm.touche("meta_l", "x")), fenetre=(150, 100))
     s.voir("calendrier-B", "Calendrier (clic sur l'heure de B)", lambda: (sur("B"), clic("B", GEO["B"][3] - 45, 17)), fenetre=(250, 250), retour="B")
     print(f"   icônes de la barre B : {icones('B', s.base['B'])} ; barre A : {icones('A', s.base['A'])}", flush=True)
-    for n, t, r in (("controle-icone", "Centre de contrôle (icône de B)", 1), ("reseau", "Panneau Réseau (B)", 4), ("son", "Panneau Son (B)", 3), ("batterie", "Panneau Batterie (B)", 5), ("masquees", "Icônes sous la flèche (B)", 2)): s.panneau("B", f"{n}-B", t, r)
+    for n, t, r in (("controle-icone", "Centre de contrôle (icône de B)", 1), ("reseau", "Panneau Réseau (B)", 4), ("son", "Panneau Son (B)", 3), ("masquees", "Icônes sous la flèche (B)", 2)): s.panneau("B", f"{n}-B", t, r)
     s.panneau("A", "reseau-A", "Panneau Réseau (A)", 4)
+    ia, ib = icones("A", s.base["A"]), icones("B", s.base["B"]); constats.append(f"icônes de la barre : {len(ia)} sur A, {len(ib)} sur B" + ("" if len(ia) == len(ib) else " : DIFFÉRENTES"))
+    if len(ia) >= 6: s.panneau("B", "batterie-B", "Panneau Batterie (B)", 5)          # la machine virtuelle n'a pas de batterie : la scène n'existe alors ni sur A ni sur B ; la zone d'icônes de B est celle de A (voir « meme_zone_d_icones »)
     s.voir("menu-t-B", "Menu du T (Win+X, souris sur B)", lambda: (sur("B"), vm.touche("meta_l", "x")), fenetre=(150, 100), retour="B")
     s.voir("clic-droit-B", "Clic droit du bureau B", lambda: (sur("B", 700, 420), time.sleep(.3), [(evenement({"type": "btn", "data": {"down": b, "button": "right"}}), time.sleep(.08)) for b in (True, False)]), fenetre=(120, 100), retour="B")
     s.voir("notification", "Notification (souris sur B)", lambda: (sur("B"), lancer("notify-send -a TippOS -i tippos -t 9000 -h boolean:transient:true 'Tout est prêt' 'Ton bureau est à jour. Rien à faire de ton côté.'")), fenetre=(200, 50),
            fermer=lambda: attendre(lambda: not set(fenetres()) - set(s.vide), 20, "la notification reste", 1), retour="B")
-    s.voir("volume-B", "Volume (souris sur B)", lambda: (sur("B"), vm.touche("volumeup")), change=.0005, retour="B")
+    s.voir("volume-B", "Volume (souris sur B)", lambda: (sur("B"), lancer("--unit=regard-volume sh -c 'for i in $(seq 60); do busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService volumeChanged i 55; sleep .5; done'")), change=.0005, retour="B")
     # Fenêtres : ouvertes sur A, prises par la barre de titre, déposées sur B, puis ramenées
     def fenetre_deplacee(nom, titre, commande, classe, env=""):
         def ouvrir(): sur("A"); time.sleep(.3); lancer(f"--unit=regard-{nom} {env} {commande}")
         def trouver(): return next((w for i, w in fenetres().items() if i not in s.vide and classe in w[0].lower() and w[4] >= 300), None)
         s.voir(f"{nom}-A", f"{titre} : ouverte sur A", ouvrir, fenetre=(400, 300, classe), delai=45, reposer=False)
         w = trouver()
+        if w and nom.startswith("xmessage"): nettete(f"{nom}-ouverte", w, "A")
         if not w: s.reposer("A"); return
         for cible, k in (("B", "B"), ("A", "A")):
             def deposer(cible=cible, k=k):
                 w = trouver(); n, gx, gy, gl, gh, gs = GEO[cible]; glisser(w[2] + w[4] // 2, w[3] + 14, gx + gl // 2, gy + 300)
             s.voir(f"{nom}-vers-{cible}", f"{titre} : déposée sur {cible}", deposer, base=False, reposer=False)
             w2 = trouver(); print(f"   {nom} après dépôt : {w2}", flush=True)
+            if w2 and nom.startswith("xmessage"): nettete(f"{nom}-{cible}", w2, k)
         s.reposer("A")
     fenetre_deplacee("fichiers", "Fichiers (Wayland)", "dolphin", "dolphin"); fenetre_deplacee("jeux", "Jeux (appli TippOS)", "tippos-jeux", "jeux")
     # Applis X11 : Qt forcé sur xcb, plus ce que l'image offre (xterm, xeyes…) ; passe 1 avec le réglage de l'image, passe 2 avec --xwayland
-    d = dans_session("ls /tmp/.X11-unix | head -1 | sed 's/X/:/'") or ":0"; print(f"   DISPLAY X11 : {d}", flush=True)
+    d = dans_session("ls /tmp/.X11-unix | head -1 | sed 's/X/:/'") or ":0"; xa = (vm.sh("pgrep -a Xwayland | grep -o -e '-auth [^ ]*' | head -1 | cut -d' ' -f2") or "").strip(); print(f"   DISPLAY X11 : {d}, autorisation : {xa}", flush=True)          # Xwayland refuse les clients sans son fichier d'autorisation
     outils = vm.sh("for c in xterm xeyes xclock xmessage xdpyinfo xrandr xprop steam; do command -v $c || echo \"absent : $c\"; done; flatpak list --app --columns=application 2>/dev/null | head -20") or ""; constats.append("outils X11 : " + outils.replace("\n", " ; "))
     for passe in (1, 2):
         if passe == 2:
             if not o.xwayland: break
             g, c = o.xwayland.split("=")[0].split("/"); v = o.xwayland.split("=", 1)[1]
             print("   réglage X11 :", dans_session(f"kwriteconfig6 --file kwinrc --group {g} --key {c} {v}; qdbus-qt6 org.kde.KWin /KWin reconfigure; sleep 3; pkill Xwayland; sleep 3"), flush=True); time.sleep(5)
-        env = f"--setenv=DISPLAY={d} --setenv=QT_QPA_PLATFORM=xcb --setenv=GDK_BACKEND=x11"
-        constats.append(f"X11 passe {passe} : " + (dans_session(f"DISPLAY={d} xdpyinfo | grep -E 'dimensions|resolution' | tr -s ' ' | tr '\\n' ';'; DISPLAY={d} xrdb -query | grep -i dpi | tr '\\n' ';'; kreadconfig6 --file kwinrc --group Xwayland --key Scale; kreadconfig6 --file kwinrc --group Xwayland --key XwaylandClientsScale", 30) or "?").replace("\n", " ; "))
+        env = f"--setenv=DISPLAY={d} --setenv=XAUTHORITY={xa} --setenv=QT_QPA_PLATFORM=xcb --setenv=GDK_BACKEND=x11"
+        constats.append(f"X11 passe {passe} : " + (dans_session(f"DISPLAY={d} XAUTHORITY={xa} xdpyinfo | grep -E 'dimensions|resolution' | tr -s ' ' | tr '\\n' ';'; DISPLAY={d} XAUTHORITY={xa} xrdb -query | grep -i dpi | tr '\\n' ';'; kreadconfig6 --file kwinrc --group Xwayland --key Scale; kreadconfig6 --file kwinrc --group Xwayland --key XwaylandClientsScale", 30) or "?").replace("\n", " ; "))
         # xmessage : un client X11 qui ne sait rien de l'échelle (comme Steam ou un vieux jeu) ; c'est lui qui montre si le système l'agrandit net, flou, ou pas du tout
-        fenetre_deplacee(f"xmessage-p{passe}", f"xmessage, client X11 sans échelle (passe {passe})", "xmessage -geometry 800x400 -center 'Netteté : Hello World 0123456789. Le vif renard brun saute par-dessus le chien paresseux.'", "xmessage", f"--setenv=DISPLAY={d}")
+        fenetre_deplacee(f"xmessage-p{passe}", f"xmessage, client X11 sans échelle (passe {passe})", "xmessage -geometry 800x400 -center 'Netteté : Hello World 0123456789. Le vif renard brun saute par-dessus le chien paresseux.'", "xmessage", f"--setenv=DISPLAY={d} --setenv=XAUTHORITY={xa}")
         fenetre_deplacee(f"x11-fichiers-p{passe}", f"Fichiers en X11 (passe {passe})", "dolphin", "dolphin", env); fenetre_deplacee(f"x11-jeux-p{passe}", f"Jeux en X11 (passe {passe})", "tippos-jeux", "jeux", env)
-        if "xterm" in outils and "absent : xterm" not in outils: fenetre_deplacee(f"xterm-p{passe}", f"xterm (passe {passe})", f"xterm -fa Monospace -fs 14 -geometry 70x20 -e 'echo Netteté Hello World 0123456789; sleep 600'", "xterm", f"--setenv=DISPLAY={d}")
-        if passe == 1 and "absent : xeyes" not in outils and "xeyes" in outils: fenetre_deplacee("xeyes", "xeyes", "xeyes", "xeyes", f"--setenv=DISPLAY={d}")
+        if "xterm" in outils and "absent : xterm" not in outils: fenetre_deplacee(f"xterm-p{passe}", f"xterm (passe {passe})", f"xterm -fa Monospace -fs 14 -geometry 70x20 -e 'echo Netteté Hello World 0123456789; sleep 600'", "xterm", f"--setenv=DISPLAY={d} --setenv=XAUTHORITY={xa}")
+        if passe == 1 and "absent : xeyes" not in outils and "xeyes" in outils: fenetre_deplacee("xeyes", "xeyes", "xeyes", "xeyes", f"--setenv=DISPLAY={d} --setenv=XAUTHORITY={xa}")
 
 def bureau_pret(delai=240):
     attendre(etat_session, delai, "ouverture de la session", 2)

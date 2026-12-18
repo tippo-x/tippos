@@ -4,27 +4,74 @@
 # Un seul écran branché (le cas le plus courant) : rien à faire, et surtout ne pas retarder l'ouverture de session
 # (ce script fait partie de tippos-affichage, que graphical-session.target attend). Mesuré le 18/12 : bureau 6 → 8 s sans ce test.
 n=0; for f in /sys/class/drm/card*-*/status; do [ "$(cat "$f" 2>/dev/null)" = connected ] && n=$((n + 1)); done
-[ "$n" -ge 2 ] || exit 0
+# Win+A et Win+X : un seul écran = les raccourcis habituels des éléments (comme dans les dispositions) ; deux écrans ou plus = le script
+# de KWin « tippos_ecran_actif » les prend et ouvre l'élément de l'écran de la souris, les éléments gardent des touches muettes.
+# Le témoin ACTIF dit que le routage est en place : un seul écran et pas de témoin = rien à faire (cas courant, aucun retard).
+E="${XDG_STATE_HOME:-$HOME/.local/state}/tippos"; ACTIF="$E/routage-ecrans"; REFAIRE="$E/ecrans-refaire"
+DEUX=true; [ "$n" -ge 2 ] || DEUX=false
+$DEUX || [ -e "$ACTIF" ] || exit 0
+SCRIPT=tippos_ecran_actif; kw() { busctl --user --timeout=10 call org.kde.KWin /Scripting org.kde.kwin.Scripting "$@"; }
+if ! $DEUX; then          # retour à un écran : on lâche Meta+A / Meta+X avant de les rendre aux éléments
+    kw unloadScript s $SCRIPT >/dev/null 2>&1
+    for a in TipposControleEcran TipposMenuEcran; do busctl --user --timeout=5 call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel unregister ss kwin $a >/dev/null 2>&1; done
+fi
+REF=false; [ -e "$REFAIRE" ] && $DEUX && REF=true
 for i in 1 2 3 4 5 6 7 8 9 10; do busctl --user --timeout=5 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "print(panels().length)" >/dev/null 2>&1 && break; sleep 2; done
 sleep 1
-exec busctl --user --timeout=20 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s '
-var pris = {};
-panels().forEach(function (p) { if (p.location == "top") pris[p.screen] = true; });
-for (var s = 0; s < screenCount; s++) {
+busctl --user --timeout=20 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "var DEUX = $DEUX, REFAIRE = $REF;"'
+// Migration (migrer-ecrans) : les barres des écrans suivants posées par une version plus ancienne sont refaites une fois (lanceur de Win, zone d icônes)
+var pris = {}, vieilles = [];
+panels().forEach(function (p) { if (p.location != "top") return; if (REFAIRE && p.screen > 0) vieilles.push(p); else pris[p.screen] = true; });
+vieilles.forEach(function (p) { p.remove(); });
+// La zone d icônes de la vraie barre (écran 0) : tous ses réglages sont recopiés, pour que les deux barres montrent les mêmes icônes
+var modele = null;
+panels().forEach(function (p) { if (p.screen == 0 && p.location == "top") p.widgetIds.forEach(function (i) { var w = p.widgetById(i); if (w.type == "org.kde.plasma.systemtray") modele = w; }); });
+for (var s = 0; DEUX && s < screenCount; s++) {
     if (pris[s] || s == 0) continue;          // l écran 0 a la barre du modèle (look-and-feel) ; elle est recréée avec les panneaux si besoin
     var barre = new Panel;
-    barre.screen = s;
     barre.location = "top";
+    barre.screen = s;
     barre.height = 2 * Math.round(gridUnit * 2.125 / 2);
     barre.floating = false;
     barre.opacity = "translucent";
     barre.addWidget("org.tippos.menu");
+    barre.addWidget("org.tippos.launcher");          // invisible dans cette barre : il sert à la touche Win, qui ouvre le menu sur l écran de la souris
     barre.addWidget("org.kde.plasma.panelspacer");
     var zone = barre.addWidget("org.kde.plasma.systemtray");
     zone.currentConfigGroup = ["General"];
-    zone.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth", "org.kde.plasma.mediacontroller", "org.kde.plasma.keyboardlayout", "org.kde.plasma.keyboardindicator", "org.kde.plasma.manage-inputmethod", "org.kde.kscreen", "org.kde.plasma.weather"]);
-    zone.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume"]);
-    zone.writeConfig("iconSpacing", 3);
+    var copie = 0;
+    if (modele) {
+        modele.currentConfigGroup = ["General"];
+        modele.configKeys.forEach(function (k) { zone.writeConfig(k, modele.readConfig(k)); copie++; });
+    }
+    if (!copie) {
+        zone.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth", "org.kde.plasma.mediacontroller", "org.kde.plasma.keyboardlayout", "org.kde.plasma.keyboardindicator", "org.kde.plasma.manage-inputmethod", "org.kde.kscreen", "org.kde.plasma.weather"]);
+        zone.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume"]);
+        zone.writeConfig("iconSpacing", 3);
+    }
     barre.addWidget("org.tippos.controle");
     barre.addWidget("org.tippos.horloge");
-}'
+}
+// Touches : chaque centre de contrôle / menu de barre du haut a une touche muette à lui (appelée par le script de KWin) ; sans routage, seuls
+// ceux de l écran 0 reprennent Meta+A / Meta+X, comme dans les dispositions.
+var muet = 0, donne = {};
+function touche(w, type, haut, ecran) {
+    var cle = type == "org.tippos.controle" ? "A" : "X";
+    if (!DEUX && ecran == 0 && !donne[cle]) { donne[cle] = true; w.globalShortcut = "Meta+" + cle; }
+    else w.globalShortcut = "Meta+Ctrl+Alt+F" + (9 + muet++);
+}
+panels().forEach(function (p) {
+    if (p.location != "top") return;
+    p.widgetIds.forEach(function (i) { var w = p.widgetById(i); if (w.type == "org.tippos.controle" || w.type == "org.tippos.menu") touche(w, w.type, 0, p.screen); });
+});
+"fin"'
+rc=$?
+[ $rc -eq 0 ] || exit $rc
+mkdir -p "$E"
+if $DEUX; then
+    kw isScriptLoaded s $SCRIPT 2>/dev/null | grep -q true || { kw loadScript ss /usr/share/kwin/scripts/$SCRIPT/contents/code/main.js $SCRIPT >/dev/null && kw start >/dev/null; }
+    : > "$ACTIF"; rm -f "$REFAIRE"
+else
+    rm -f "$ACTIF"
+fi
+exit 0

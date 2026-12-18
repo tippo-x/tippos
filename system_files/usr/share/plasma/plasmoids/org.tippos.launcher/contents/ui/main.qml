@@ -103,8 +103,10 @@ PlasmoidItem {
         readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
         // Même pas que les autres icônes du Dock (68 px pour un Dock de 62) et même marge à gauche qu'à droite : mesuré à l'écran
         readonly property real pas: Math.round(height * 1.203)
-        Layout.minimumWidth: vertical ? -1 : pas
-        Layout.maximumWidth: vertical ? -1 : pas
+        readonly property bool discret: Plasmoid.location === PlasmaCore.Types.TopEdge          // dans la barre du haut (2e écran) : seulement une ancre pour la touche Win
+        Layout.minimumWidth: vertical ? -1 : discret ? 1 : pas
+        Layout.maximumWidth: vertical ? -1 : discret ? 1 : pas
+        opacity: discret ? 0 : 1
         Layout.minimumHeight: vertical ? width : -1
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton

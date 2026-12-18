@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{ "Name": "TippOS" }],
+        "Category": "Window Management",
+        "Description": "Win+A and Win+X open on the screen where the pointer is",
+        "Description[fr]": "Win+A et Win+X s'ouvrent sur l'écran où se trouve la souris",
+        "Description[ja]": "Win+A と Win+X をポインターのある画面で開く",
+        "EnabledByDefault": true,
+        "Icon": "video-display",
+        "Id": "tippos_ecran_actif",
+        "License": "GPL",
+        "Name": "Active screen shortcuts",
+        "Name[fr]": "Raccourcis sur l'écran actif",
+        "Name[ja]": "アクティブな画面のショートカット"
+    },
+    "X-KDE-ServiceTypes": ["KWin/Script"],
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}
