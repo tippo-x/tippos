@@ -12,7 +12,7 @@ fi
 pgrep -u "$(id -u)" -x bazaar >/dev/null && exit 0                  # la Boutique est ouverte : elle fait déjà ce travail
 for a in /sys/class/power_supply/A*/online; do [ "$(cat "$a" 2>/dev/null)" = 0 ] && exit 0; done      # sur batterie : pas maintenant
 nm-online -q -t 5 || exit 0                                         # pas de réseau : la Boutique le fera à son premier lancement
-bazaar --gapplication-service & P=$!
+G_RESOURCE_OVERLAYS=/io/github/kolunmi/Bazaar=/usr/share/tippos/boutique /usr/bin/bazaar-daemon & P=$!         # le service que D-Bus lance pour la Boutique : sans fenêtre
 i=0; r=0
 while [ $i -lt 60 ] && kill -0 $P 2>/dev/null; do                  # 5 minutes au plus ; fini quand le fichier ne grossit plus pendant 10 s
     sleep 5; i=$((i + 1)); n=$(stat -c %s "$C/entry-cache" 2>/dev/null || echo 0)

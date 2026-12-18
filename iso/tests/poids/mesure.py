@@ -105,21 +105,22 @@ def boutique_mode():
     print("aide :", dans_session("bazaar --help-all 2>&1 | head -40; ls /etc/xdg/autostart | grep -i baz; grep -l -i bazaar /usr/share/dbus-1/services/* /usr/share/applications/*.desktop 2>/dev/null; flatpak remotes --system -d | cut -c1-120", 30), flush=True)
     def couleurs(): l, h, b = vm.pixels(); return len(np.unique(np.frombuffer(b, np.uint8).reshape(h, l, 3)[190:880:3, 400:1520:3].reshape(-1, 3), axis=0)) if (l, h) == (1920, 1080) else 0
     def lancement(k):
-        t0 = time.monotonic(); dans_session(f"systemd-run --user --collect --quiet --unit=diag-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20); suite = []; fen = plein = None
+        t0 = time.monotonic(); dans_session(f"systemd-run --user --collect --quiet --unit=diag-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20); suite = []; fen = plein = c0 = None
         while time.monotonic() - t0 < 200:
-            c = couleurs(); t = round(time.monotonic() - t0, 1); suite.append((t, c))
-            if fen is None and t > 0.3 and c != 14357: fen = t
-            if fen and plein is None and c > 3500: plein = t
+            c = couleurs(); t = round(time.monotonic() - t0, 1); suite.append((t, c)); c0 = c0 or c
+            if fen is None and abs(c - c0) > 200: fen = t
+            if fen and plein is None and c > 3500 and abs(c - c0) > 200: plein = t
             if plein and t > plein + 3: break
         print(f"── lancement {k} : fenêtre à {fen} s, catalogue à {plein} s ; couleurs : {suite[::8]}", flush=True)
         print((dans_session(f"journalctl --user -u diag-{k} --no-pager -o short-monotonic | cut -d']' -f2- | grep -aiv 'portal setting\\|watch_\\|_g_io_module\\|dconf\\|argv\\|gvfs\\|Vulkan\\|MESA\\|radv\\|using fuse\\|px_\\|config-\\|Active config' | cut -c30-210 | head -60", 60) or "")[:7000], flush=True)
         print("cache :", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar/* /var/lib/flatpak/appstream 2>&1 | head", 20), flush=True); vm.capture(f"boutique-{k}"); dans_session(f"systemctl --user stop diag-{k}", 20); time.sleep(4)
-    poser("/var/tmp/poids/prechauffe", open(f"{ICI}/../../system_files/usr/libexec/tippos/boutique-prechauffe", encoding="utf-8").read()) if os.path.exists(f"{ICI}/../../system_files/usr/libexec/tippos/boutique-prechauffe") else None
+    poser("/var/tmp/poids/prechauffe", open(f"{ICI}/../../../system_files/usr/libexec/tippos/boutique-prechauffe", encoding="utf-8").read()) if os.path.exists(f"{ICI}/../../../system_files/usr/libexec/tippos/boutique-prechauffe") else None
     print("service dbus :", vm.sh("cat /usr/share/dbus-1/services/io.github.kolunmi.Bazaar.service; pgrep -ax bazaar"), flush=True)
-    t0 = time.monotonic(); print("préchauffe :", dans_session("TIPPOS_PRECHAUFFE_ATTENTE=1 /var/tmp/poids/prechauffe; sleep 3; systemctl --user list-timers --all --no-legend | grep -a prechauffe; systemctl --user is-active tippos-boutique-prechauffe", 30), flush=True)
+    t0 = time.monotonic(); print("préchauffe :", dans_session("env TIPPOS_PRECHAUFFE_ATTENTE=1 /var/tmp/poids/prechauffe", 30), flush=True)
     for _ in range(40):
-        time.sleep(5); n = dans_session("stat -c %s ~/.cache/io.github.kolunmi.Bazaar/entry-cache 2>&1; systemctl --user is-active tippos-boutique-prechauffe 2>&1", 15); print(f"   {time.monotonic() - t0:.0f} s :", (n or "").replace("\n", " | "), flush=True)
+        time.sleep(5); n = dans_session("bash -c 'stat -c %s ~/.cache/io.github.kolunmi.Bazaar/entry-cache 2>&1; systemctl --user is-active tippos-boutique-prechauffe 2>&1'", 15); print(f"   {time.monotonic() - t0:.0f} s :", (n or "").replace("\n", " | "), flush=True)
         if "inactive" in (n or "") and time.monotonic() - t0 > 25: break
+        if time.monotonic() - t0 > 240: break
     print("préchauffe finie en", f"{time.monotonic() - t0:.0f} s ;", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar/*; pgrep -ax bazaar; journalctl _SYSTEMD_USER_UNIT=tippos-boutique-prechauffe --no-pager | tail -5 | cut -c1-200"), flush=True)
     lancement(1); lancement(2)
 def ouvertures_mode():
