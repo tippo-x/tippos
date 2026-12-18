@@ -3,6 +3,7 @@ name: Ouvertures (temporaire)
 # La pèse aussi (mémoire, programmes, ouverture de session) et prévient si elle est plus lourde ou plus lente que iso/tests/poids/reference.json.
 #   gh workflow run regard.yml --ref <branche> -f image=ghcr.io/tippo-x/tippos-amd:essai
 on:
+  push: { branches: [ouvertures], paths: [.github/workflows/ouvertures-temp.yml] }
   workflow_dispatch:
     inputs:
       image: { description: Image à photographier, default: "ghcr.io/tippo-x/tippos-amd:essai" }
