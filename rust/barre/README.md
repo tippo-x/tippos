@@ -122,3 +122,7 @@ La « part en plus » de plasmashell n'a pas été remesurée par rapport à « 
 - `StatusNotifierWatcher` maison dans `zone.rs` : pris avec `DoNotQueue` quand le nom est libre, repris quand son propriétaire part. **Non prouvé** : au banc, `kded6` n'a pas de module `statusnotifierwatcher` chargé (module « smart » seulement dans la liste vue) : le nom reste à Plasma, donc le code d'observateur n'a pas été exercé. Il compile.
 - Sous-menus dbusmenu (survol d'une ligne `›`, fenêtre `xdg_popup` fille) et infobulles (500 ms de survol, texte de l'appli ou état du réseau, du son, de la batterie) : écrits et compilés ; les captures `sous-menu-rust.png` et `bulle-rust.png` du banc n'ont pas été regardées par l'auteur de la branche.
 - Volume par le protocole natif de PulseAudio (`son.rs`) : le banc montre une connexion qui aboutit mais dont la réponse « informations de sortie » n'est pas comprise (journal : `son : None`). Le code rend alors la main à `pactl` (correctif ajouté après ce banc, non rejoué).
+
+## Branche rust-zone3
+
+(en cours : mesures du banc complet)
