@@ -17,6 +17,8 @@ Popup {
     property bool repondu: false
     readonly property bool sombre: pal.texte.hslLightness > .5
     parent: Overlay.overlay; anchors.centerIn: parent
+    // Lecteur d'écran : la question est annoncée à l'ouverture, avec son explication
+    Accessible.role: Accessible.AlertMessage; Accessible.name: titre; Accessible.description: texte
     width: Math.min(380, parent ? parent.width - 48 : 380); padding: 24
     modal: true; focus: true; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOuvertChanged: ouvert ? open() : close()

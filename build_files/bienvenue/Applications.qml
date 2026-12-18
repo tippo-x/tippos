@@ -8,7 +8,7 @@ Etape {
     Grid { columns: 4; spacing: 12
         Repeater { model: p.f.catalogue
             Choix { id: a; required property var modelData; width: 197; height: 84; rayon: 16; pal: p.f.pal; text: modelData.n; choisie: p.f.applis.includes(modelData.id)
-                Accessible.role: Accessible.CheckBox; Accessible.description: modelData.d
+                Accessible.role: Accessible.CheckBox; Accessible.name: text; Accessible.checkable: true; Accessible.checked: choisie; Accessible.description: modelData.d
                 onClicked: p.f.applis = choisie ? p.f.applis.filter(x => x !== modelData.id) : p.f.applis.concat([modelData.id])
                 contentItem: Item {
                     IconImage { x: 14; y: 20; width: 44; height: 44; name: a.modelData.i ?? a.modelData.id; source: a.modelData.s ?? ""; sourceSize: Qt.size(88, 88) }

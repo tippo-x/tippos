@@ -41,6 +41,7 @@ _T = {
  "identifiant": ("Identifiant", "Username", "ユーザー名（半角英数字）", "사용자 이름(영문)", "Usuario", "Benutzername"),
  "identifiant_s": ("Le nom court de ton dossier personnel.", "The short name of your home folder.", "ホームフォルダーの短い名前になります。", "홈 폴더의 짧은 이름입니다.", "El nombre corto de tu carpeta personal.", "Der kurze Name deines persönlichen Ordners."),
  "mdp": ("Mot de passe", "Password", "パスワード", "비밀번호", "Contraseña", "Passwort"),
+ "voir_mdp": ("Afficher ou masquer le mot de passe", "Show or hide the password", "パスワードを表示または非表示", "비밀번호 표시 또는 숨기기", "Mostrar u ocultar la contraseña", "Passwort anzeigen oder verbergen"),
  "mdp2": ("Encore une fois", "Once more", "もう一度入力", "한 번 더 입력", "Otra vez", "Noch einmal"),
  "mdp_court": ("6 caractères au minimum", "At least 6 characters", "6 文字以上", "6자 이상", "Mínimo 6 caracteres", "Mindestens 6 Zeichen"),
  "mdp_diff": ("Les deux mots de passe sont différents", "The two passwords do not match", "パスワードが一致しません", "비밀번호가 일치하지 않습니다", "Las contraseñas no coinciden", "Die Passwörter stimmen nicht überein"),
