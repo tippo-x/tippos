@@ -4,6 +4,7 @@ mod applis;
 mod dessin;
 mod icones;
 mod popup;
+mod son;
 mod wayland;
 mod zone;
 

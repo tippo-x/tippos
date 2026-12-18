@@ -108,6 +108,8 @@ def reveils():
     ev = [re.sub(r"^\[[^\]]*\]\s*", "", l) for l in j.splitlines()]
     from collections import Counter
     c = Counter(re.sub(r"@\d+", "", re.sub(r"\(.*", "", l))[:90] for l in ev)
+    dans_session("pactl set-sink-volume @DEFAULT_SINK@ 30%"); time.sleep(2); dans_session("pactl set-sink-mute @DEFAULT_SINK@ 1"); time.sleep(2); dans_session("pactl set-sink-mute @DEFAULT_SINK@ 0"); time.sleep(2)
+    print("SON (journal de la barre) :", dans_session("journalctl --user -u tippos-barre --no-pager -o cat --since '-12s' | grep -E '^son'"), flush=True)
     print("RÉVEILS événements en 40 s :", c.most_common(14), flush=True); print("\n".join(l for l in ev if l.startswith("dbus"))[:2000], flush=True)
     rust_stop()
 def observateur():
