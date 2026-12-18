@@ -2,7 +2,7 @@
 name: Publication sûre
 # Appelé par build.yml (main) : l'image candidate (:candidat, déjà signée) démarre-t-elle ? Si oui seulement, MÊME digest re-étiqueté (latest + versions) ;
 # la signature de cosign est attachée au digest, elle suit donc sans être refaite. Sinon, :latest ne bouge pas et une issue GitHub est ouverte.
-# Contrat : un artefact « candidat-<nom> » par variante, avec les fichiers « digest » (sha256:…) et « tags » (étiquettes à publier, séparées par des espaces).
+# Contrat : un artefact « candidat-<nom> » par variante, avec les fichiers « <nom>.digest » (sha256:…) et « <nom>.tags » (étiquettes à publier, séparées par des espaces).
 on:
   workflow_call:
     inputs:
@@ -34,7 +34,7 @@ jobs:
         with: { name: "candidat-${{ matrix.nom }}", path: candidat }
       - name: Ce qu'on essaie
         run: |
-          D=$(cat candidat/digest); [[ $D =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "digest invalide"; exit 1; }
+          D=$(cat candidat/${{ matrix.nom }}.digest); [[ $D =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "digest invalide"; exit 1; }
           echo "IMAGE=${REGISTRE,,}/${{ matrix.nom }}@$D" >> "$GITHUB_ENV"; echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"
       - name: Faire de la place
         if: env.LIBRE < 50
@@ -62,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { pattern: "candidat-*", path: candidats }
+        with: { pattern: "candidat-*", merge-multiple: true, path: candidats }
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -74,8 +74,7 @@ jobs:
           command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends skopeo; }
           R=${REGISTRE,,}
           for nom in $(jq -r '.[].nom' <<< "$VARIANTES"); do
-            F=$(find candidats -path "*candidat-$nom*" -name digest | head -1); [ -n "$F" ] || { echo "pas de candidat pour $nom"; find candidats; exit 1; }   # avec un seul artefact, pas de sous-dossier
-            D=$(cat "$F"); T=$(cat "$(dirname "$F")/tags")
+            D=$(cat "candidats/$nom.digest"); T=$(cat "candidats/$nom.tags")
             # « latest » en dernier : les étiquettes de version existent déjà quand les utilisateurs voient la nouvelle image
             for t in $(tr ' ' '\n' <<< "$T" | grep -vx latest; tr ' ' '\n' <<< "$T" | grep -x latest || true); do
               skopeo copy --all --preserve-digests "docker://$R/$nom@$D" "docker://$R/$nom:$t"

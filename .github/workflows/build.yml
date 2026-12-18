@@ -190,7 +190,7 @@ jobs:
           DIGEST: ${{ steps.push-image.outputs.digest }}
           ALIAS_TAGS: ${{ steps.gen-build-tags.outputs.alias_tags }}
         run: |
-          mkdir -p candidat && echo "${DIGEST}" > candidat/digest && echo "${ALIAS_TAGS}" > candidat/tags && cat candidat/*
+          mkdir -p candidat && echo "${DIGEST}" > "candidat/${IMAGE_NAME}.digest" && echo "${ALIAS_TAGS}" > "candidat/${IMAGE_NAME}.tags" && cat candidat/*
 
       - name: Garder le candidat pour l'essai
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

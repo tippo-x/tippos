@@ -57,7 +57,7 @@ jobs:
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
           DIGEST: ${{ steps.cand.outputs.digest }}
         run: cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY $REGISTRE/tippos-amd@${DIGEST}
-      - run: mkdir candidat && echo "${{ steps.cand.outputs.digest }}" > candidat/digest && echo "demo-latest" > candidat/tags && cat candidat/*
+      - run: mkdir candidat && echo "${{ steps.cand.outputs.digest }}" > candidat/tippos-amd.digest && echo "demo-latest" > candidat/tippos-amd.tags && cat candidat/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: candidat-tippos-amd, path: candidat, retention-days: 1 }
   circuit:
