@@ -243,7 +243,8 @@ def utiliser():
             if "SecureBoot enabled" not in r or "[integrity]" not in r: raise Echec("Secure Boot n'est pas actif dans le système installé")
             if "ogc" in r: raise Echec("le noyau de Bazzite tourne : Secure Boot l'aurait refusé")
             if "ublue" in r.lower(): raise Echec("une clé a été enregistrée dans le PC")
-    with etape("Mises à jour signées", vital=False):
+    if o.image in ("latest", "essai"):          # une image d'essai sans signature (étiquette de branche) ne peut pas être suivie « signée »
+      with etape("Mises à jour signées", vital=False):
         r = note("Mise à jour : rien de neuf", "bootc upgrade --check; echo code $?; ostree refs --repo=/ostree/repo | grep -c ostree/container/blob; ostree refs --repo=/ostree/repo --list ostree/container/image; cat /ostree/deploy/*/deploy/*.origin", 120)
         if "code 0" not in r: raise Echec("bootc upgrade --check échoue")
         if f"docker://ghcr.io/tippo-x/" not in r.replace("ostree-image-signed:docker:", "docker:") or "oci:" in r.split("container-image-reference")[-1]: raise Echec("le système installé ne suit pas ghcr.io")
