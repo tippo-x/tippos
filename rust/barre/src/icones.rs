@@ -10,7 +10,7 @@ const BARRE: f32 = 34.;
 /// Arrondi horizontal et décalage de la zone : `TIPPOS_ZONE_ARRONDI` (r : au plus proche, f : vers le bas, c : vers le haut) et `TIPPOS_ZONE_DEC` (pixels physiques) servent au banc à chercher ce que fait KDE.
 fn arrondir_x(u: f32) -> i32 {
     static R: std::sync::OnceLock<(char, f32)> = std::sync::OnceLock::new();
-    let (m, d) = *R.get_or_init(|| (std::env::var("TIPPOS_ZONE_ARRONDI").ok().and_then(|s| s.chars().next()).unwrap_or(ARRONDI_X), std::env::var("TIPPOS_ZONE_DEC").ok().and_then(|s| s.parse().ok()).unwrap_or(0.)));
+    let (m, d) = *R.get_or_init(|| (std::env::var("TIPPOS_ZONE_ARRONDI").ok().and_then(|s| s.chars().next()).unwrap_or(ARRONDI_X), std::env::var("TIPPOS_ZONE_DEC").ok().and_then(|s| s.parse().ok()).unwrap_or(0.25)));
     let u = u + d;
     (match m { 'f' => u.floor(), 'c' => u.ceil(), _ => u.round() }) as i32
 }
@@ -79,7 +79,7 @@ impl App {
             }
             let Some(cle) = self.preparer(&e, cible, n) else { continue };
             // KDE (Qt) pose l'icône au pixel entier en arrondissant vers le bas en hauteur (7,5 donne 7, mesuré à 125 %)
-            let y = ((BARRE - taille) / 2. * s + 1e-3).floor() as i32;
+            let y = { let v = (BARRE - taille) / 2. * s; if cible == Cible::Controle { v.round() } else { (v + 1e-3).floor() } } as i32; // le bouton de contrôle (16 px) est arrondi au plus proche : 13,5 donne 14 chez KDE
             if let Some(i) = self.cache.get(&cle) { p.draw_pixmap(arrondir_x(cx * s - n as f32 / 2.), y, i.as_ref(), &PixmapPaint::default(), Transform::identity(), None) }
         }
     }
