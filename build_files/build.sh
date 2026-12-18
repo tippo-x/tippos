@@ -85,7 +85,7 @@ for f in /usr/lib/system-release /usr/lib/fedora-release /etc/system-release /et
 # Garder dans le menu Démarrer uniquement ce qu'un utilisateur ouvre vraiment
 for f in cardwire-gui firewall-config gkbd-keyboard-display gnome-disk-image-mounter gnome-disk-image-writer nvidia-settings kdesystemsettings signon-ui yad-icon-browser \
          org.kde.kinfocenter org.kde.kwalletmanager org.kde.klipper org.kde.plasma.emojier org.kde.knewstuff-dialog6 org.gnupg.pinentry-qt org.kde.kdeconnect.sms org.kde.kdeconnect.app \
-         org.kde.kfind org.kde.kcolorschemeeditor darklystyleconfig kcm_darklydecoration input-remapper-gtk io.github.rfrench3.bazzite-updater org.kde.filelight com.gerbilsoft.rom-properties.rp-config fcitx5-configtool org.kde.kdeconnect.nonplasma org.kde.krdpserver org.kde.kmenuedit orca; do
+         org.kde.kfind org.kde.kcolorschemeeditor darklystyleconfig kcm_darklydecoration io.github.rfrench3.bazzite-updater org.kde.filelight com.gerbilsoft.rom-properties.rp-config fcitx5-configtool org.kde.kdeconnect.nonplasma org.kde.krdpserver org.kde.kmenuedit orca; do
   d=/usr/share/applications/$f.desktop; [ -f "$d" ] || continue
   grep -q '^NoDisplay=' "$d" && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$d" || sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$d"
 done
