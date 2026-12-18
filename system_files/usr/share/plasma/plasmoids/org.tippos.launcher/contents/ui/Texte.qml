@@ -18,4 +18,7 @@ Text {
     font.hintingPreference: Font.PreferNoHinting      // sans cela, chaque lettre est arrondie au pixel et les mots s'étirent
     renderType: Screen.devicePixelRatio % 1 === 0 ? Text.NativeRendering : Text.QtRendering
     verticalAlignment: Text.AlignVCenter
+    // Les mots japonais viennent d'une autre police dont la ligne de base est 1 px plus bas : on les remonte, sans changer la place prise
+    readonly property bool cjk: /[\u3040-\u30ff\u3400-\u9fff]/.test(text)
+    transform: Translate { y: cjk ? -echelle : 0 }
 }

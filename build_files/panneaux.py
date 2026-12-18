@@ -4,6 +4,9 @@
   panneaux.py dock <sources de plasma-desktop>                        (après dock.py)
 Si KDE a modifié un passage visé, on s'arrête avec son nom et l'image garde les panneaux d'origine."""
 import re, sys
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+try: import mesures as M
+except Exception as e: sys.exit(f"mesures.py illisible ({e}) : les panneaux gardent ceux de KDE")
 
 def lire(f):
     try: return open(f, encoding="utf-8").read()
@@ -18,6 +21,10 @@ def changer(f, *paires):
         if vu != n: sys.exit(f"{f} a changé : {(a.pattern if isinstance(a, re.Pattern) else a)[:90]!r} trouvé {vu} fois au lieu de {n}")
         s = a.sub(lambda m, b=b: b, s) if isinstance(a, re.Pattern) else s.replace(a, b)
     ecrire(f, s)
+def souple(f, *paires):
+    """Comme changer, pour un détail de finition : si KDE a changé le passage, avertissement bruyant et le panneau garde le dessin d'origine (rien n'est écrit)."""
+    try: changer(f, *paires)
+    except SystemExit as e: print(f"::warning title=TippOS::{e} : ce détail garde le dessin d'origine")
 def exiger(f, noms):                                 # ce que nos dessins attendent du programme d'origine
     s = lire(f)
     for n in noms.split():
@@ -932,6 +939,11 @@ def reseau(S):
         ("Margin: Kirigami.Units.smallSpacing * 2\n", "Margin: 0\n", 3), ("            spacing: Kirigami.Units.smallSpacing\n", "            spacing: 0\n"),
         ("section.delegate: PlasmaExtras.ListSectionHeader {", "section.delegate: TipSection {"), ("highlight: PlasmaExtras.Highlight { }", "highlight: TipSurbrillance { }"),
         ("width: connectionView.width - Kirigami.Units.smallSpacing * 4", "width: connectionView.width"), ("sourceComponent: PlasmaExtras.PlaceholderMessage {", "sourceComponent: TipVide {"))
+    # « Connecté » ne s'écrit plus deux fois (titre de groupe puis ligne) ; la liste est posée sur une carte, comme celles du centre de contrôle et du volume
+    souple(f"{D}/ConnectionListPage.qml",
+        ("section.delegate: TipSection {\n", "section.delegate: TipSection {\n                visible: connectionView.count > 1\n"),
+        ("            property int currentVisibleButtonIndex: -1\n", "            property int currentVisibleButtonIndex: -1\n            header: Item { implicitHeight: 6 }\n            footer: Item { implicitHeight: 6 }\n"
+         "            TipCarte { parent: connectionView; z: -1; anchors.fill: parent; visible: connectionView.count > 0 }\n"))
     changer(f"{D}/PopupDialog.qml",
         ("    collapseMarginsHint: true\n", """    collapseMarginsHint: true
 
@@ -1189,13 +1201,19 @@ def presse_papiers(D):
     changer(f"{D}/ClipboardMenu.qml",
         (re.compile(r"^PlasmaComponents3\.ScrollView \{", re.M), "TipDefilement {"), (re.compile(r"\n\s*PlasmaComponents3\.ScrollBar\.horizontal\.policy:[^\n]*"), ""),
         ("property PlasmaExtras.PlasmoidHeading header: PlasmaExtras.PlasmoidHeading {", "property Item header: TipEntete {"),
-        ("bottomPadding: tabBar.visible ? 0 : metricsPlasmoidHeading.bottomPadding", "bottomPadding: 10"),
+        ("bottomPadding: tabBar.visible ? 0 : metricsPlasmoidHeading.bottomPadding", "bottomPadding: 10\n        leftPadding: clipboardMenu.tipposMarge; rightPadding: clipboardMenu.tipposMarge; topPadding: clipboardMenu.tipposMarge"),
+        ("    property bool showHeader: true\n", "    property bool showHeader: true\n    property int tipposMarge: 0      // Win+V : le cadre de la fenêtre laisse 10 px ; les autres panneaux posent leurs 20 eux-mêmes\n"),
         ("PlasmaExtras.SearchField {", "TipRecherche {"), (re.compile(r"PlasmaComponents3\.ToolButton \{\n\s*id: clearHistoryButton\n"), "TipRond {\n                    id: clearHistoryButton\n"),
         ("PlasmaComponents3.TabBar {", "TipOnglets {\n                Layout.topMargin: 8"), ("PlasmaComponents3.TabButton {", "TipOnglet {", 2),
         ("Margin: Kirigami.Units.largeSpacing\n", "Margin: 0\n", 3), ("header: Item { implicitHeight: Kirigami.Units.largeSpacing }", "header: null"), ("sourceComponent: PlasmaExtras.PlaceholderMessage {", "sourceComponent: TipVide {"))
     changer(f"{D}/KlipperPopup.qml",          # Win+V : à la taille de son contenu, pas une demi-hauteur d'écran vide
         ("dialogItem.implicitWidth = Math.max(Kirigami.Units.gridUnit * 15, Math.min(screenSize.width / 4, Kirigami.Units.gridUnit * 40));", "dialogItem.implicitWidth = Math.min(screenSize.width - 40, 420);"),
-        ("dialogItem.implicitHeight = Math.min(screenSize.height / 2, Kirigami.Units.gridUnit * 40);", "dialogItem.width = dialogItem.implicitWidth; (clipboardMenu.view as ListView).forceLayout(); // la hauteur des textes dépend de la largeur\n        dialogItem.implicitHeight = Math.min(screenSize.height / 2, Math.max(230, 56 + (clipboardMenu.view as ListView).contentHeight));"))
+        ("dialogItem.implicitHeight = Math.min(screenSize.height / 2, Kirigami.Units.gridUnit * 40);", "dialogItem.width = dialogItem.implicitWidth; (clipboardMenu.view as ListView).forceLayout(); // la hauteur des textes dépend de la largeur\n        dialogItem.implicitHeight = Math.min(screenSize.height / 2, Math.max(120, (dialogItem.header?.implicitHeight ?? 56) + (clipboardMenu.view as ListView).contentHeight + clipboardMenu.tipposMarge));"),
+        ("            barcodeType: \"QRCode\"\n", "            barcodeType: \"QRCode\"\n            tipposMarge: %d\n" % (M.MARGE_PANNEAU - 10)))      # 10 : marge que le cadre de la fenêtre pose déjà
+    souple(f"{D}/ClipboardMenu.qml",         # les marges de la liste suivent celles de l'en-tête (la première passe les a mises à 0)
+        ("        leftMargin: 0\n", "        leftMargin: clipboardMenu.tipposMarge\n"), ("        rightMargin: 0\n", "        rightMargin: clipboardMenu.tipposMarge\n"), ("        bottomMargin: 0\n", "        bottomMargin: clipboardMenu.tipposMarge\n"))
+    souple(f"{D}/ClipboardItemDelegate.qml",     # hauteurs de lignes entières : sinon une ligne sur deux gagne un pixel
+        ("    height: Math.max(label.height, Math.round(Kirigami.Units.gridUnit * 1.6))", "    height: Math.round(Math.max(label.height, Math.round(Kirigami.Units.gridUnit * 1.6)))"))
     changer(f"{D}/ClipboardItemDelegate.qml", ("background: PlasmaExtras.Highlight {", "background: TipSurbrillance {\n        visible: hovered"))
     changer(f"{D}/TextItemDelegate.qml", (re.compile(r"PlasmaComponents3\.Label \{\n\s*id: mainLabel\n"), "TipTexte {\n        id: mainLabel\n        px: 14; lineHeight: 1.06\n"))
     changer(f"{D}/DelegateToolButtons.qml", (re.compile(r"PlasmaComponents3?\.ToolButton \{"), "TipRond {\n            cote: 28; taille: 17"), (re.compile(r"\n\s*display: [^\n]*"), ""))

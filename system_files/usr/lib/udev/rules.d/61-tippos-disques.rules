@@ -1,2 +1,6 @@
 # Les partitions de TippOS lui-même ne sont pas des disques à ouvrir : ne pas les montrer dans Fichiers
 SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="tippos_tippos|tippos-demarrage", ENV{UDISKS_IGNORE}="1"
+# Idem pour les partitions que l'installation crée sur le disque système : démarrage UEFI (EFI-SYSTEM), /boot (boot), racine (root), et la partition BIOS sans système de fichiers.
+# Seul l'étiquetage de l'installation est reconnu : l'EFI d'un autre disque (Windows, par exemple), les autres disques et les clés USB restent visibles.
+SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="EFI-SYSTEM|boot|root", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", ENV{ID_PART_ENTRY_TYPE}=="21686148-6449-6e6f-744e-656564726976", ENV{UDISKS_IGNORE}="1"

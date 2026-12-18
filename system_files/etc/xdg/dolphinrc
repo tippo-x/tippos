@@ -15,12 +15,4 @@ ViewFont=Google Sans Flex,10.5,-1,5,530,0,0,0,0,0,0,0,0,0,0,1
 
 [MainWindow]
 MenuBar=Disabled
-# Taille au premier lancement : assez haute pour que le panneau latéral montre « Périphériques » en entier (KDE lit la clé de l'écran courant, puis Width/Height)
-Width=920
-Height=700
-1920x1080 screen: Width=920
-1920x1080 screen: Height=700
-2560x1440 screen: Width=1040
-2560x1440 screen: Height=760
-3840x2160 screen: Width=1200
-3840x2160 screen: Height=860
+# La taille de départ (build_files/mesures.py, FICHIERS_L x FICHIERS_H) est posée par le style de TippOS : KDE ne la lit pas dans /etc

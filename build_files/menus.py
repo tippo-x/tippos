@@ -353,6 +353,15 @@ QList<QAction *> ContextMenu::bureau(Plasma::Containment *cont)
         } else if (nom == u"edit-paste"_s) {
             a->setIcon(tipposIcone("coller", a->icon()));
             a->setText(tippos("Paste", "Coller", "貼り付け", a->text()));
+            // KDE remet « Coller le contenu du presse-papier… » dès que le presse-papiers change : on le remplace à chaque fois, une seule fois branché
+            if (!a->property("tippos_coller").toBool()) {
+                a->setProperty("tippos_coller", true);
+                QObject::connect(a, &QAction::changed, a, [a] {
+                    const QString voulu = tippos("Paste", "Coller", "貼り付け", a->text());
+                    if (a->text() != voulu)
+                        a->setText(voulu);
+                });
+            }
         } else if (nom == u"view-list-icons"_s || nom == u"tippos-menu-ranger-symbolic"_s) {
             a->setText(tippos("Arrange icons", "Ranger les icônes", "アイコンの整列", a->text()));
             a->setIcon(tipposIcone("ranger", a->icon()));

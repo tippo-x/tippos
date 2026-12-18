@@ -3,6 +3,8 @@
 Le QML d'origine est enfermé dans la bibliothèque de KWin : on fabrique donc un effet à part, « tippos_vue ». Gestes, raccourcis et recherche restent ceux de KDE.
 Si notre vue échoue, la coquille (vue.Main.qml) ouvre celle de KWin, toujours présente dans la bibliothèque ; si la coquille elle-même est illisible, l'effet charge celle de KWin. S'arrête en erreur si la source a changé."""
 import json, os, re, shutil, sys
+try: import mesures as M
+except Exception as e: sys.exit(f"mesures.py illisible ({e}) : la vue d'ensemble garde celle de KWin")
 ICI = os.path.dirname(os.path.abspath(__file__)); SRC, O, V = sys.argv[1:4]
 VUE, TAS = f"{SRC}/src/plugins/overview", f"{SRC}/src/plugins/private/qml"
 os.makedirs(O, exist_ok=True)
@@ -76,7 +78,7 @@ m = changer("Main.qml", m,
     ("        opacity: 0.7\n        color: Kirigami.Theme.backgroundColor\n", '        opacity: container.lightBackground ? .60 : .62\n        color: container.lightBackground ? "#f4f5fd" : "#121226"\n'),
     ("height: bar.implicitHeight + 2 * Kirigami.Units.smallSpacing", "height: bar.implicitHeight"),
     ("width: bar.implicitWidth + 2 * Kirigami.Units.smallSpacing", "width: bar.implicitWidth"),
-    ("        anchors.topMargin: Kirigami.Units.largeSpacing\n        height: searchField.height + 1 * Kirigami.Units.largeSpacing\n", "        anchors.topMargin: container.verticalDesktopBar ? 20 : 8\n        height: 48\n"),
+    ("        anchors.topMargin: Kirigami.Units.largeSpacing\n        height: searchField.height + 1 * Kirigami.Units.largeSpacing\n", f"        anchors.topMargin: {M.MARGE_PANNEAU}\n        height: 48\n"),
     ("property int minX: Kirigami.Units.largeSpacing + (container.verticalDesktopBar ? desktopBar.width : 0)", "property int minX: container.verticalDesktopBar ? desktopBar.width : 0"),
     ("property int minY: Kirigami.Units.largeSpacing + topBar.height + (container.verticalDesktopBar ? 0 : desktopBar.height)", "property int minY: 12 + topBar.height + (container.verticalDesktopBar ? 20 : desktopBar.height)"),
     ("- Kirigami.Units.gridUnit * 2\n", "- 36\n", 2),

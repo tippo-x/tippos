@@ -13,3 +13,11 @@ VUE = 88              # % : zone de fichiers, un peu plus dense
 # Liseré d'une fenêtre
 LISERE_SOMBRE = 0.18  # blanc
 LISERE_CLAIR = 0.14   # encre
+# Fichiers : flèches précédent / suivant (voile blanc ou encre sur le verre) et taille de la fenêtre à la première ouverture
+NAV_FOND = 0.12       # bouton actif
+NAV_FOND_INACTIF = 0.09
+NAV_ICONE_INACTIF = 0.5   # opacité du dessin quand il n'y a rien où aller (Qt grisait à environ 0,3 : invisible sur le verre sombre)
+FICHIERS_L = 920      # px à 100 % ; assez haute pour « Périphériques » en entier
+FICHIERS_H = 700
+# Panneaux de la barre
+MARGE_PANNEAU = 20    # px : marge intérieure du presse-papiers, comme les autres panneaux

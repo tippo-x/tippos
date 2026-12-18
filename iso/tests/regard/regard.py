@@ -214,6 +214,8 @@ def principal():
     except Exception: traceback.print_exc(); constats.append("visite interrompue : erreur du pilote, voir le journal")
     try:
         if not vm.eteinte():
+            note("Disques (essai menage2)", "lsblk -o NAME,TYPE,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE; findmnt -o TARGET,SOURCE,FSTYPE; udisksctl dump | grep -E '^/org|HintIgnore|HintAuto|HintName|Id:|IdLabel|MountPoints' | head -80", 60)
+            open(f"{o.sortie}/systeme.txt", "a").write("═══ Solid ═══\n" + (dans_session("solid-hardware6 list details | grep -E 'udi =|StorageVolume|Block.device|Volume.mountPoint|fsType|label|Drive.driveType|ignored' | head -120", 40) or "(rien)") + "\n\n")
             note("Image", "bootc status; rpm -q plasma-workspace kwin qt6-qtbase mesa-dri-drivers; uname -r"); r = dans_session("qdbus-qt6 org.kde.KWin /KWin org.kde.KWin.supportInformation", 20) or ""
             open(f"{o.sortie}/systeme.txt", "a").write("═══ KWin ═══\n" + r + "\n"); rendu = re.search(r"OpenGL renderer string: (.*)", r)
             effets = [e for e in ("glass", "blur", "magiclamp", "tippos_fenetres") if "true" in (dans_session(f"busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects isEffectLoaded s {e}", 10) or "")]
