@@ -99,20 +99,24 @@ def ouvertures():
         time.sleep(3)
     return r
 def boutique_mode():
-    """Où va le temps de la Boutique : quand le catalogue s'affiche (premier lancement, puis deuxième), journal de Bazaar sans le bruit, cache, réseau."""
+    """Où va le temps de la Boutique : quand la fenêtre apparaît, quand le catalogue s'affiche (lancements successifs, avec et sans catalogue déjà préparé), journal de Bazaar."""
     import numpy as np
     vm.sh(f"rm -f {AUTO}"); redemarrer(); connexion(1); bureau_pret(); time.sleep(25); H = f"/home/{COMPTE}"
-    print("avant :", vm.sh(f"ls -la /var/lib/flatpak /var/lib/flatpak/repo 2>&1 | head -20; flatpak --version; rpm -q bazaar; curl -s -m8 -o /dev/null -w '%{{time_total}}s %{{http_code}}\\n' https://dl.flathub.org/repo/summary.idx; ls ~/.cache 2>&1; which strace", 60), flush=True)
+    print("aide :", dans_session("bazaar --help-all 2>&1 | head -40; ls /etc/xdg/autostart | grep -i baz; grep -l -i bazaar /usr/share/dbus-1/services/* /usr/share/applications/*.desktop 2>/dev/null; flatpak remotes --system -d | cut -c1-120", 30), flush=True)
     def couleurs(): l, h, b = vm.pixels(); return len(np.unique(np.frombuffer(b, np.uint8).reshape(h, l, 3)[190:880:3, 400:1520:3].reshape(-1, 3), axis=0)) if (l, h) == (1920, 1080) else 0
-    for k in (1, 2):
-        t0 = time.monotonic(); dans_session(f"systemd-run --user --collect --quiet --unit=diag-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20); suite = []; plein = None
-        while time.monotonic() - t0 < 170:
-            c = couleurs(); suite.append((round(time.monotonic() - t0, 1), c))
-            if c > 2500 and plein is None: plein = suite[-1][0]
-            if plein and time.monotonic() - t0 > plein + 6: break
-        print(f"── lancement {k} : catalogue affiché à {plein} s ; couleurs au fil du temps : {suite[::6]}", flush=True)
-        print((dans_session(f"journalctl --user -u diag-{k} --no-pager -o short-monotonic | grep -av 'portal setting\\|watch_\\|_g_io_module\\|dconf\\|argv\\|gvfs' | cut -c1-200 | head -120", 60) or "")[:12000], flush=True)
-        print("cache :", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar/* {H}/.var 2>&1 | head; ss -tn 2>/dev/null | grep -c ESTAB", 20), flush=True); vm.capture(f"boutique-{k}"); dans_session(f"systemctl --user stop diag-{k}", 20); time.sleep(4)
+    def lancement(k):
+        t0 = time.monotonic(); dans_session(f"systemd-run --user --collect --quiet --unit=diag-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20); suite = []; fen = plein = None
+        while time.monotonic() - t0 < 200:
+            c = couleurs(); t = round(time.monotonic() - t0, 1); suite.append((t, c))
+            if fen is None and t > 0.5 and c < 1500: fen = t
+            if fen and plein is None and c > 3500: plein = t
+            if plein and t > plein + 3: break
+        print(f"── lancement {k} : fenêtre à {fen} s, catalogue à {plein} s ; couleurs : {suite[::8]}", flush=True)
+        print((dans_session(f"journalctl --user -u diag-{k} --no-pager -o short-monotonic | cut -d']' -f2- | grep -aiv 'portal setting\\|watch_\\|_g_io_module\\|dconf\\|argv\\|gvfs\\|Vulkan\\|MESA\\|radv\\|using fuse\\|px_\\|config-\\|Active config' | cut -c30-210 | head -60", 60) or "")[:7000], flush=True)
+        print("cache :", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar/* /var/lib/flatpak/appstream 2>&1 | head", 20), flush=True); vm.capture(f"boutique-{k}"); dans_session(f"systemctl --user stop diag-{k}", 20); time.sleep(4)
+    lancement(1); lancement(2)
+    t0 = time.monotonic(); print("appstream à la main :", vm.sh("systemd-run --quiet --wait --pipe -p Nice=19 -p IOSchedulingClass=idle flatpak update --appstream --system 2>&1 | tail -3; du -sh /var/lib/flatpak/appstream/flathub/*/* 2>&1 | head", 300), f"{time.monotonic() - t0:.0f} s", flush=True)
+    vm.sh(f"rm -rf {H}/.cache/io.github.kolunmi.Bazaar"); lancement(3)
 def ouvertures_mode():
     vm.sh(f"rm -f {AUTO}")
     for n in range(1, o.tours + 1):
