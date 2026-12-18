@@ -207,6 +207,7 @@ bash /ctx/applis-kde.sh
 bash /ctx/gtk.sh || echo "::warning title=TippOS::Applis GTK : thème d'origine"
 python3 /ctx/boutique.py || echo "::warning title=TippOS::Boutique d'origine (Bazaar a changé)"
 python3 /ctx/terminal.py || echo "::warning title=TippOS::Terminal d'origine (Konsole a changé)"
+python3 -B /ctx/textes-kde.py || echo "::warning title=TippOS::textes-kde.py a échoué"          # français de KDE plus simple
 python3 -B /ctx/apostrophes.py || echo "::warning title=TippOS::Apostrophes droites (apostrophes.py a échoué)"          # après toutes les retouches de traductions
 bash /ctx/alleger.sh
 ### 6. CACHES ET DÉMARRAGE ##################################################
