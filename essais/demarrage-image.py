@@ -16,19 +16,20 @@ useradd -m -G wheel -c 'Compte essai' {COMPTE} && head -c 24 /dev/urandom | base
 install -d -o {COMPTE} -g {COMPTE} /home/{COMPTE}/.local /home/{COMPTE}/.local/state /home/{COMPTE}/.local/state/tippos; install -o {COMPTE} -g {COMPTE} /dev/null /home/{COMPTE}/.local/state/tippos/bienvenue
 echo fr:oss > /etc/tippos/clavier; printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > {AUTO}; restorecon -R /etc/plasmalogin.conf.d /etc/tippos /home/{COMPTE}; id {COMPTE}"""
 def noter(t): print(t, flush=True); open(f"{o.sortie}/verdict.txt", "a").write(t + "\n")
+def oui(c, d=8): return vm.sh(f"{{ {c}; }} >/dev/null 2>&1 && echo oui", d) == "oui"          # vm.sh rend aussi les erreurs : « ls » raté n'est pas un texte vide
 def actif(u): return vm.sh(f"systemctl is-active {u}", 8) == "active"
 def systeme_pret():
     attendre(lambda: vm.sh("echo oui", 5) == "oui", 420, "le système ne répond pas (démarrage figé ou noyau en panne)", 3)
-    attendre(lambda: vm.sh("systemctl is-system-running", 8) in ("running", "degraded"), 300, "le système n'atteint pas la fin du démarrage", 3)
+    attendre(lambda: (vm.sh("systemctl is-system-running", 8) or "") in ("running", "degraded"), 300, "le système n'atteint pas la fin du démarrage", 3)
     attendre(lambda: actif("multi-user.target"), 60, "multi-user.target inactif", 2)
     attendre(lambda: actif("plasmalogin"), 120, "l'écran de connexion (plasmalogin) ne démarre pas", 2)
     noter("système démarré, écran de connexion actif : " + (vm.sh("systemctl is-system-running; systemctl --failed --no-legend --no-pager | cut -c1-120", 15) or "?").replace("\n", " | "))
 def bureau():
     print(vm.sh(PREPARER, 60), flush=True); vm.sh("systemctl restart plasmalogin", 60)
     uid = attendre(lambda: vm.sh(f"id -u {COMPTE}", 8), 30, "compte absent")
-    attendre(lambda: vm.sh(f"ls /run/user/{uid}/tippos-bureau-pret", 8) and not vm.sh("pgrep -x ksplashqml", 8), 300, "la session s'ouvre mais le bureau n'arrive pas", 3)
-    if COMPTE not in (vm.sh("loginctl list-sessions --no-legend", 8) or ""): raise Echec("aucune session ouverte pour le compte")
-    if not (vm.sh("pgrep -x plasmashell", 8) and vm.sh("pgrep -x kwin_wayland", 8)): raise Echec("plasmashell ou kwin_wayland absent")
+    attendre(lambda: oui(f"test -e /run/user/{uid}/tippos-bureau-pret") and not oui("pgrep -x ksplashqml"), 300, "la session s'ouvre mais le bureau n'arrive pas", 3)
+    if not oui(f"loginctl list-sessions --no-legend | grep -qw {COMPTE}"): raise Echec("aucune session ouverte pour le compte")
+    if not (oui("pgrep -x plasmashell") and oui("pgrep -x kwin_wayland")): raise Echec("plasmashell ou kwin_wayland absent")
     time.sleep(10); vm.capture("bureau"); noter("bureau Plasma prêt, session ouverte (connexion automatique du compte d'essai)")
 def tout():
     vm.demarrer([(o.disque, "Disque")], ram="8G"); systeme_pret()
