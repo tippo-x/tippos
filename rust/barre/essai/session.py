@@ -90,9 +90,9 @@ def clic_droit(x, y):
     for bas in (True, False): vm.qmp("input-send-event", events=[{"type": "btn", "data": {"down": bas, "button": "right"}}]); time.sleep(.1)
 def gestes_zone(suf=""):
     """Clics sur les fausses applis dans la barre Rust (positions de KDE : disque bleu 1618, haut-parleur 1584, réseau 1652, flèche 1716) : menu, sous-menu, infobulle, clic gauche, flèche des icônes masquées."""
-    clic_droit(1618, 17); time.sleep(2.5); garder(f"menu{suf}-rust"); vm.souris(1650, 61); time.sleep(.5); garder(f"menu-survol{suf}-rust")
-    vm.souris(1650, 160); time.sleep(2); garder(f"sous-menu{suf}-rust"); vm.souris(1650, 61); time.sleep(.5)
-    vm.clic(1650, 61); time.sleep(1.5)
+    clic_droit(1618, 17); time.sleep(2.5); garder(f"menu{suf}-rust"); vm.souris(1530, 61); time.sleep(.5); garder(f"menu-survol{suf}-rust")
+    vm.souris(1530, 160); time.sleep(2); garder(f"sous-menu{suf}-rust"); vm.souris(1530, 61); time.sleep(.5)
+    vm.clic(1530, 61); time.sleep(1.5)
     vm.souris(1618, 17); time.sleep(1.5); garder(f"bulle{suf}-rust"); vm.souris(1652, 17); time.sleep(1.5); garder(f"bulle-reseau{suf}-rust"); vm.souris(*REPOS); time.sleep(.5)
     vm.clic(1584, 17); time.sleep(1); vm.clic(1716, 17); time.sleep(2); garder(f"fleche{suf}-rust"); vm.clic(960, 540); time.sleep(1)
     print(dans_session("journalctl --user -u sni-essai --no-pager -o cat -n 15"), flush=True)

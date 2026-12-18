@@ -123,7 +123,36 @@ La « part en plus » de plasmashell n'a pas été remesurée par rapport à « 
 - Sous-menus dbusmenu (survol d'une ligne `›`, fenêtre `xdg_popup` fille) et infobulles (500 ms de survol, texte de l'appli ou état du réseau, du son, de la batterie) : écrits et compilés ; les captures `sous-menu-rust.png` et `bulle-rust.png` du banc n'ont pas été regardées par l'auteur de la branche.
 - Volume par le protocole natif de PulseAudio (`son.rs`) : le banc montre une connexion qui aboutit mais dont la réponse « informations de sortie » n'est pas comprise (journal : `son : None`). Le code rend alors la main à `pactl` (correctif ajouté après ce banc, non rejoué).
 
-## Branche rust-zone3
+## Branche rust-zone3 : réveils corrigés, son natif, observateur sans plasmashell
 
-(en cours : mesures du banc complet)
+Même banc, médiane de 3 (run 50228557743, artefact « session »). « Avant » : tableau de rust-zone2 plus haut.
 
+| | Avant (rust-zone2) | Après |
+|---|---|---|
+| Réveils par minute, programme Rust | 126 | **5** (5, 5, 13) ; KDE, mêmes fonctions : 34 (34, 35, 32) |
+| Réveils en 30 s au banc par fil | `blocking-1` : 60 | 2 (un fil tokio, `zone-dbus`) ; 0 avec D-Bus coupé |
+| Mémoire du programme (PSS) | 6,2 à 6,6 Mo, `pactl` en plus | **6,7 Mo**, aucun processus fils |
+| plasmashell en plus, mêmes fonctions | +98,5 à +101,5 Mo | +100,8 Mo (KDE) contre +4,2 Mo (reste de plasmashell sans barre) |
+| Écart de rendu de la zone, sombre 100 % | 1,10 / 255 | 1,11 |
+| Écart, clair 100 % | 2,24 | 2,25 |
+| Écart, 125 % | 6,34 (2,72 après le meilleur décalage) | 6,39 (3,01 après décalage) |
+| Écart, 150 % | 5,51 (4,32) | 5,52 (4,31) |
+| Volume natif (`son : None`) | non compris | lu, suivi et réglé (voir plus bas) |
+
+### Réveils : cause et correction
+- Cause : zbus avec `async-io` (par défaut) tire la bibliothèque `blocking`, dont un fil `blocking-1` se réveillait 2 fois par seconde. Correction : `zbus` avec `default-features = false, features = ["tokio", "blocking-api"]`. `blocking`, `async-io`, `async-executor` et `async-process` ne sont plus dans l'arbre normal (restent seulement derrière la fonction `acces`, AccessKit).
+- Avec l'exécuteur tokio, un appel zbus qui lance une tâche hors d'un contexte tokio panique (« no reactor running »). `src/exec.rs` donne à chaque fil qui touche zbus un contexte tokio à **un seul fil de travail**, sans minuterie. zbus garde en plus son propre exécuteur interne (quatre fils de travail endormis chez nous, pour `block_on`) : à réduire si le nombre de fils gêne.
+- Preuve hors machine virtuelle : `essai/rapide.sh` (job `rapide`) compte les changements de contexte par fil d'une connexion zbus au repos : 0 réveil en 60 s. Preuve au banc : tableau ci-dessus. La mesure « 13 » du troisième tour est un tour plus bruyant (KWin en même temps à 607), non expliquée.
+
+### Son natif
+- Cause de `son : None` : dans la réponse « informations de sortie », le rang (u32) vient **avant** le nom, pas après (relevé sur un vrai PipeWire 1.6.2 ; le journal garde l'octet par octet si une réponse n'est plus comprise, `TIPPOS_JOURNAL=1`).
+- Plus de `pactl` du tout (ni lecture, ni écoute, ni réglage). Si le serveur de son part, reconnexion avec attente de 5 à 60 s.
+- Prouvé contre un vrai PipeWire (job `rapide`, sortie nulle) : lecture 40 %, puis les changements 25 %, muet, non muet, 35 % sont suivis ; le réglage natif (+10, bascule du muet, −5) est confirmé par `pactl get-sink-volume` ; 0 réveil en 20 s. Au banc de la vraie session : `son : Some((30, false))`, `Some((30, true))`, `Some((30, false))` après `pactl set-sink-volume/mute`.
+
+### Observateur sans plasmashell
+Prouvé : plasmashell arrêté, `tippos-barre` lancé prend `org.kde.StatusNotifierWatcher` (le nom passe de personne à `tippos-barre`), les trois fausses applis s'y réinscrivent et apparaissent dans la barre (capture `observateur-rust.png`), l'infobulle de l'appli s'affiche (`bulle-obs-rust.png`) et le menu dbusmenu s'ouvre (`menu-obs-rust.png`).
+
+### Images : ce qui est vu et ce qui reste
+- Menu, infobulle (appli et réseau), flèche : vus, corrects.
+- **Sous-menu : non prouvé.** Les captures du banc visaient x = 1650, hors du menu (qui va de 1433 à 1632) : la souris n'a donc jamais survolé « Plus ». Coordonnées corrigées dans `session.py` (1530), non rejouées.
+- **Icônes à 125 et 150 % : objectif (moins de 3/255) non atteint.** À 150 %, les six icônes de gauche sont à 1 px à gauche de KDE (décalage +1 : écart par icône 0,3 à 1,8 une fois recalées), les suivantes à 0. À 125 %, les écarts par icône restent de 3 à 18 : ce n'est pas qu'un décalage (taille d'icône arrondie : 27,5 px chez nous contre une autre valeur chez KDE, non tranché). Le banc imprime maintenant le décalage par icône (`ecarts.txt`).
