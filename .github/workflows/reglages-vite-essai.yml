@@ -4,7 +4,7 @@ name: Réglages vite (temporaire)
 on:
   push:
     branches: [reglages-vite]
-    paths: ['.github/workflows/reglages-vite-essai.yml', 'build_files/reglages*', 'iso/tests/poids/**']
+    paths: ['.github/workflows/reglages-vite-essai.yml', 'build_files/reglages*', 'iso/tests/poids/**', 'system_files/**/*reglages*']
 permissions: { contents: read, packages: write }
 concurrency: { group: "reglages-vite-${{ github.ref }}", cancel-in-progress: true }
 jobs:
@@ -42,7 +42,7 @@ jobs:
           COPY sys /
           COPY --from=outils /out/reglages /
           F
-          sed -i 's/^          //' "$D/Containerfile"
+          [ "${{ matrix.variante }}" = diag ] && echo 'RUN dnf5 -y install strace' >> "$D/Containerfile"
           sudo podman build -t "$IMG" "$D"
       - name: Publier l'image après (sans signature)
         if: matrix.etat == 'apres' && matrix.variante == 'temps'
@@ -57,7 +57,7 @@ jobs:
         env:
           OUV_ONLY: reglages
           OUV_PHASES: ${{ matrix.variante == 'temps' && 'froid,chaud,sanscache' || 'froid,chaud' }}
-          OUV_ENV: ${{ matrix.variante == 'diag' && 'QT_DEBUG_PLUGINS=1 QSG_INFO=1 QT_LOGGING_RULES=qt.qml.diskcache=true' || '' }}
+          OUV_ENV: ${{ matrix.variante == 'diag' && 'strace -f -ttt -e trace=openat,execve -o /tmp/st-$(date +%s%N).txt' || '' }}
           OUV_DIAG: ${{ matrix.variante == 'diag' && 'iso/tests/poids/diag-reglages.py' || '' }}
         run: mkdir -p sortie && python3 -B iso/tests/poids/mesure.py --disque /tmp/disque/tippos.raw --sortie sortie --mode ouvertures --tours ${{ matrix.variante == 'temps' && 3 || 1 }} --fin "$FIN" | tee sortie/journal.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

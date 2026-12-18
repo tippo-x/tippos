@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TippOS : première ouverture de Réglages
+Exec=/bin/sh /usr/libexec/tippos/reglages-prechauffe
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-KDE-StartupNotify=false
