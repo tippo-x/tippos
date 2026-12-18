@@ -194,6 +194,9 @@ def visite():
             g, c = o.xwayland.split("=")[0].split("/"); v = o.xwayland.split("=", 1)[1]
             print("   réglage X11 :", dans_session(f"kwriteconfig6 --file kwinrc --group {g} --key {c} {v}; qdbus-qt6 org.kde.KWin /KWin reconfigure; sleep 3; pkill Xwayland; sleep 3"), flush=True); time.sleep(5)
         env = f"--setenv=DISPLAY={d} --setenv=QT_QPA_PLATFORM=xcb --setenv=GDK_BACKEND=x11"
+        constats.append(f"X11 passe {passe} : " + (dans_session(f"DISPLAY={d} xdpyinfo | grep -E 'dimensions|resolution' | tr -s ' ' | tr '\\n' ';'; DISPLAY={d} xrdb -query | grep -i dpi | tr '\\n' ';'; kreadconfig6 --file kwinrc --group Xwayland --key Scale; kreadconfig6 --file kwinrc --group Xwayland --key XwaylandClientsScale", 30) or "?").replace("\n", " ; "))
+        # xmessage : un client X11 qui ne sait rien de l'échelle (comme Steam ou un vieux jeu) ; c'est lui qui montre si le système l'agrandit net, flou, ou pas du tout
+        fenetre_deplacee(f"xmessage-p{passe}", f"xmessage, client X11 sans échelle (passe {passe})", "xmessage -geometry 800x400 -center 'Netteté : Hello World 0123456789. Le vif renard brun saute par-dessus le chien paresseux.'", "xmessage", f"--setenv=DISPLAY={d}")
         fenetre_deplacee(f"x11-fichiers-p{passe}", f"Fichiers en X11 (passe {passe})", "dolphin", "dolphin", env); fenetre_deplacee(f"x11-jeux-p{passe}", f"Jeux en X11 (passe {passe})", "tippos-jeux", "jeux", env)
         if "xterm" in outils and "absent : xterm" not in outils: fenetre_deplacee(f"xterm-p{passe}", f"xterm (passe {passe})", f"xterm -fa Monospace -fs 14 -geometry 70x20 -e 'echo Netteté Hello World 0123456789; sleep 600'", "xterm", f"--setenv=DISPLAY={d}")
         if passe == 1 and "absent : xeyes" not in outils and "xeyes" in outils: fenetre_deplacee("xeyes", "xeyes", "xeyes", "xeyes", f"--setenv=DISPLAY={d}")
