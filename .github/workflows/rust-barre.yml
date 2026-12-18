@@ -2,9 +2,9 @@ name: Barre en Rust (prototype)
 # Compile rust/barre, puis l'essaie et le pèse dans la vraie session, à côté de la barre de KDE. Rien n'entre dans l'image.
 #   message de commit avec [compile] : compilation seule ; avec [mesures] : captures puis mesures, trois fois
 on:
-  push: { branches: [rust-barre], paths: ['rust/barre/**', '.github/workflows/rust-barre.yml'] }
+  push: { branches: [rust-barre, rust-zone, rust-zone2, rust-zone3, rust-zone4], paths: ['rust/barre/**', '.github/workflows/rust-barre.yml'] }
 permissions: { contents: read }
-concurrency: { group: "rust-barre", cancel-in-progress: true }
+concurrency: { group: "rust-barre-${{ github.ref_name }}", cancel-in-progress: false }
 jobs:
   construire:
     runs-on: ubuntu-26.04
@@ -13,16 +13,27 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: rustc --version; [ -f Cargo.lock ] || cargo generate-lockfile
-      - run: cargo build --release --locked && cargo clippy --release --locked
-      - run: ls -l target/release/tippos-barre; ldd target/release/tippos-barre; cargo tree -e normal --prefix none | sort -u | wc -l; mkdir -p sortie; cp target/release/tippos-barre Cargo.lock sortie/; cargo build --release --locked --features acces; cp target/release/tippos-barre sortie/tippos-barre-acces; ls -l sortie
+      - run: cargo check --release --locked && cargo build --release --locked && cargo clippy --release --locked
+      - run: ls -l target/release/tippos-barre; ldd target/release/tippos-barre; cargo tree -e normal --prefix none | sort -u | wc -l; mkdir -p sortie; cp target/release/tippos-barre target/release/sni_essai target/release/son_essai target/release/dbus_essai Cargo.lock sortie/; cargo build --release --locked --features acces; cp target/release/tippos-barre sortie/tippos-barre-acces; ls -l sortie
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: programme, path: rust/barre/sortie, retention-days: 14 }
-  session:
+  rapide:
     needs: construire
     if: "!contains(github.event.head_commit.message, '[compile]')"
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@v7
+        with: { name: programme, path: /tmp/programme }
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends dbus pipewire pipewire-pulse wireplumber pulseaudio-utils && chmod +x /tmp/programme/*
+      - run: dbus-run-session -- bash rust/barre/essai/rapide.sh /tmp/programme
+  session:
+    needs: construire
+    if: "!contains(github.event.head_commit.message, '[compile]') && !contains(github.event.head_commit.message, '[rapide]')"
+    runs-on: ubuntu-26.04
     timeout-minutes: 130
-    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai", MODE: "${{ contains(github.event.head_commit.message, '[mesures]') && '--mesures' || '' }}" }
+    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai", MODE: "${{ contains(github.event.head_commit.message, '[mesures]') && '--mesures' || '' }}", ETAPES: "${{ contains(github.event.head_commit.message, '[nouveau]') && '--etapes sousmenu,panneau,echelles,memoire' || '' }}" }
     steps:
       - run: echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -32,7 +43,7 @@ jobs:
         with: { name: programme, path: /tmp/programme }
       - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf python3-numpy python3-pil && sudo chmod 666 /dev/kvm
       - run: sudo bash iso/tests/regard/disque.sh "$IMAGE" /tmp/disque/tippos.raw && sudo chown "$USER" /tmp/disque/tippos.raw && sudo podman image inspect "$IMAGE" --format '{{.Digest}}'
-      - run: python3 -B rust/barre/essai/session.py --disque /tmp/disque/tippos.raw --programme /tmp/programme --sortie resultats $MODE
+      - run: python3 -B rust/barre/essai/session.py --disque /tmp/disque/tippos.raw --programme /tmp/programme --sortie resultats $MODE $ETAPES
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: session, path: resultats, retention-days: 14 }

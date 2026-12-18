@@ -2,14 +2,21 @@
 //! Tout est dessiné par le processeur dans de petits tampons partagés : ni OpenGL, ni Mesa, ni Qt. Rien n'est redessiné au repos.
 mod applis;
 mod dessin;
+mod exec;
+mod icones;
+mod panneau;
+mod popup;
+mod son;
 mod wayland;
+mod zone;
 
 use applis::{Appli, Applis, Couleurs};
 use dessin::{MARGES, Modele, Texte};
 use memmap2::MmapMut;
 use resvg::tiny_skia::{Color, FilterQuality, Pixmap, PixmapMut, PixmapPaint, Transform};
-use std::{collections::HashMap, fs::File, os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd}, process::{Child, Command}, sync::{Arc, atomic::{AtomicBool, Ordering::Relaxed}}, time::Instant};
+use std::{collections::HashMap, fs::File, io::Read, os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd}, process::{Child, Command}, sync::{Arc, atomic::{AtomicBool, Ordering::Relaxed}}, time::Instant};
 use wayland::*;
+use zone::Zone;
 use wayland_client::{Connection, QueueHandle, backend::ObjectId, globals::{GlobalList, registry_queue_init}};
 
 // Mesures prises sur les captures de la 1.6 (écran de 1080, échelle 1)
@@ -59,6 +66,10 @@ struct App {
     applis: Applis, epingles: Vec<Appli>, cases: Vec<Case>, fenetres: HashMap<ObjectId, Fenetre>, numero: u32,
     sur: Option<Place>, x: f32, appui: Option<usize>, dernier: Instant, reste: f32, titre: String, heure: String,
     a_lancer: Option<Vec<String>>, enfants: Vec<Child>, debut: Instant, images: u64, annonce: bool, journal: bool,
+    // Zone d'icônes
+    zone: zone::Zone, zone_vue: u64, cache: HashMap<String, Pixmap>, x0: f32, y: f32, survol: Option<usize>, appui_zone: Option<(usize, u32)>,
+    popup: Option<popup::Popup>, sous: Option<popup::Popup>, bulle: Option<popup::Popup>, sur_menu: Option<u8>, attente_menu: Option<(String, f32, u32)>, attente_sous: Option<(String, i32, usize)>, attente_son: Option<u32>, bulle_prevue: Option<Instant>, base: Option<popup::Base>,
+    vues: Option<wp_viewporter::WpViewporter>, flous: Option<flous::ExtBackgroundEffectManagerV1>,
 }
 
 impl App {
@@ -171,11 +182,14 @@ impl App {
             self.logo = dessin::icone(&self.theme, "tippos-start").map(|m| (dessin::tracer_icone(&m, n, n, n as f32 / 2., n as f32 / 2., 22. * s), s));
         }
         if let Some((i, _)) = &self.logo { p.draw_pixmap((14. * s).round() as i32, (5. * s).round() as i32, i.as_ref(), &PixmapPaint::default(), Transform::identity(), None) }
-        let base = (22. * s).round() as i32;
+        let base = (20. * s + 2.).round() as i32; // ligne de base de KDE : 22, 27 et 32 px à 100, 125 et 150 % (mesuré)
         let t = self.texte.ligne_bornee(&self.titre, 14. * s, 600., 320. * s);
         self.texte.ecrire(p, &t, 52. * s, base, c.texte);
-        let t = self.texte.mettre_en_ligne(&self.heure, 14. * s, 600., true);
+        let (jour, heure) = self.heure.rsplit_once('\u{2002}').unwrap_or(("", &self.heure));
+        let t = self.texte.date_heure(jour, heure, 14. * s, 600.);
         self.texte.ecrire(p, &t, l - 14.75 * s - t.largeur, base, c.texte);
+        self.x0 = (l - 14.75 * s - t.largeur) / s;
+        self.dessiner_zone(p, s);
     }
     fn dessiner_dock(&mut self, p: &mut PixmapMut, s: f32) {
         let c = self.couleurs;
@@ -286,6 +300,7 @@ impl accesskit::ActionHandler for Acces { fn do_action(&mut self, _: accesskit::
 impl accesskit::DeactivationHandler for Acces { fn deactivate_accessibility(&mut self) {} }
 
 fn main() {
+    let _contexte = exec::entrer();
     let debut = Instant::now();
     applis::preparer_dates();
     let co = Connection::connect_to_env().expect("KWin ne répond pas");
@@ -307,6 +322,8 @@ fn main() {
         qh: qh.clone(), g, ombres: o.ombres.clone(), echelle: 1., couleurs: applis::couleurs(), theme: applis::theme_icones(), texte: Texte::new(), logo: None, applis, epingles, cases: vec![], fenetres: HashMap::new(), numero: 0,
         sur: None, x: 0., appui: None, dernier: Instant::now(), reste: 0., titre: String::new(), heure: applis::date(), a_lancer: None, enfants: vec![],
         debut, images: 0, annonce: false, journal: std::env::var_os("TIPPOS_JOURNAL").is_some(),
+        zone: Zone::demarrer(), zone_vue: 0, cache: HashMap::new(), x0: 0., y: 0., survol: None, appui_zone: None, popup: None, sous: None, bulle: None, sur_menu: None, attente_menu: None, attente_sous: None, attente_son: None, bulle_prevue: None,
+        base: globaux.bind(&qh, 1..=5, ()).ok(), vues: o.vues.clone(), flous: o.flous.clone(),
     };
     // Deux allers-retours : la taille, l'échelle et les fenêtres déjà ouvertes sont connues avant la première image
     for _ in 0..2 { file.roundtrip(&mut app).expect("KWin ne répond plus"); }
@@ -327,9 +344,12 @@ fn main() {
         app.dessiner(Place::Barre); app.dessiner(Place::Dock);
         co.flush().ok();
         let Some(lecture) = file.prepare_read() else { continue };
-        let mut f = [lecture.connection_fd().as_raw_fd(), reveil.as_raw_fd()].map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 });
-        unsafe { libc::poll(f.as_mut_ptr(), 2, -1) };
+        let mut f = [lecture.connection_fd().as_raw_fd(), reveil.as_raw_fd(), app.zone.lecture.as_raw_fd()].map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 });
+        let delai = app.bulle_prevue.map_or(-1, |t| t.saturating_duration_since(Instant::now()).as_millis().min(60_000) as i32); // l'infobulle attend une demi-seconde ; sinon le programme dort sans limite
+        unsafe { libc::poll(f.as_mut_ptr(), 3, delai) };
         if f[0].revents != 0 { lecture.read().ok(); } else { drop(lecture) }
+        if f[2].revents != 0 { let mut o = [0u8; 64]; while matches!((&app.zone.lecture).read(&mut o), Ok(n) if n > 0) {} app.zone_changee() }
+        if app.bulle_prevue.is_some_and(|t| Instant::now() >= t) { app.bulle_prevue = None; app.montrer_bulle() }
         if f[1].revents != 0 { let mut n = [0u8; 8]; unsafe { libc::read(reveil.as_raw_fd(), n.as_mut_ptr().cast(), 8) }; armer(); app.minute() }
     }
 }
