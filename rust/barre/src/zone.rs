@@ -352,7 +352,7 @@ impl Zone {
         if let Some(tx) = g.as_ref() && let Some(o) = ordre.take() { match tx.send(o) { Ok(()) => return, Err(mpsc::SendError(o)) => ordre = Some(o) } }
         let (tx, rx) = mpsc::channel();
         let (e, r) = (self.etat.clone(), self.reveil.clone());
-        if thread::Builder::new().name("zone-son-cmd".into()).stack_size(256 << 10).spawn(move || fil_son(rx, e, r)).is_ok() { if let Some(o) = ordre { let _ = tx.send(o) } *g = Some(tx) }
+        if thread::Builder::new().name("zone-son-cmd".into()).stack_size(256 << 10).spawn(move || fil_son(rx, e, r)).is_ok() { if let Some(o) = ordre { let _ = tx.send(o); } *g = Some(tx) }
     }
     pub fn volume(&self, delta: i32) {
         let _ = thread::Builder::new().stack_size(256 << 10).spawn(move || { Pulse::connecter().and_then(|mut p| p.changer_volume(delta)); });
