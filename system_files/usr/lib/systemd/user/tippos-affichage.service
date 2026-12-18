@@ -9,3 +9,4 @@ WantedBy=graphical-session.target
 [Service]
 Type=oneshot
 ExecStart=/usr/libexec/tippos/affichage
+ExecStartPost=/usr/libexec/tippos/barres-ecrans
