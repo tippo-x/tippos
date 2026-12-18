@@ -2,6 +2,9 @@
 name: DÉMO publication sûre (temporaire)
 # Joue tout le circuit de publier.yml vers :demo-candidat et :demo-latest. Ne touche ni à :latest, ni à :candidat, ni à main. À retirer avant la fusion.
 on:
+  push:
+    branches: [publication-sure]
+    paths: ['.github/demo-cas']          # une ligne : « cas mode »
   workflow_dispatch:
     inputs:
       cas:
@@ -12,7 +15,18 @@ permissions: { contents: read }
 env:
   REGISTRE: ghcr.io/tippo-x
 jobs:
+  lire:
+    runs-on: ubuntu-26.04
+    outputs: { cas: "${{ steps.l.outputs.cas }}", mode: "${{ steps.l.outputs.mode }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: l
+        run: |
+          read -r c m < .github/demo-cas
+          echo "cas=${{ inputs.cas }}" | grep -q '=.' && { c=${{ inputs.cas }}; m=${{ inputs.mode }}; }
+          echo "cas=$c" >> "$GITHUB_OUTPUT"; echo "mode=$m" >> "$GITHUB_OUTPUT"; echo "cas=$c mode=$m"
   candidat:
+    needs: lire
     runs-on: ubuntu-26.04
     permissions: { contents: read, packages: write }
     steps:
@@ -23,7 +37,7 @@ jobs:
         with: { cosign-release: 'v3.1.4' }
       - name: Fabriquer le candidat de démonstration (une image saine, ou la même volontairement cassée)
         id: cand
-        env: { CAS: "${{ inputs.cas }}" }
+        env: { CAS: "${{ needs.lire.outputs.cas }}" }
         run: |
           set -euxo pipefail
           BASE=$REGISTRE/tippos-amd
@@ -47,11 +61,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: candidat-tippos-amd, path: candidat, retention-days: 1 }
   circuit:
-    needs: candidat
+    needs: [lire, candidat]
     uses: ./.github/workflows/publier.yml
     permissions: { contents: read, packages: write, issues: write }
     secrets: inherit
     with:
-      construction: ${{ inputs.cas == 'construction-ratee' && 'failure' || 'success' }}
-      variantes: '[{"nom":"tippos-amd","mode":"${{ inputs.mode }}"}]'
+      construction: ${{ needs.lire.outputs.cas == 'construction-ratee' && 'failure' || 'success' }}
+      variantes: '[{"nom":"tippos-amd","mode":"${{ needs.lire.outputs.mode }}"}]'
       prefixe_issue: "DÉMO publication bloquée"
