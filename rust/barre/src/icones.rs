@@ -1,5 +1,5 @@
 //! La zone d'icônes de la barre : où elle est, comment elle se dessine, ce que font les clics.
-//! Mesures prises sur la barre de KDE (1080, échelle 1) : à partir du bord gauche de l'heure, le centre du bouton de contrôle est à 31,8 px, la flèche à 64,8, le son à 94,8, le réseau à 128,8 ; puis 34 px d'une icône à l'autre.
+//! Mesures prises sur la barre de KDE (1080, échelle 1) : à partir du bord gauche de l'heure, le centre du bouton de contrôle est à 30,8 px, la flèche à 63,8, le son à 93,8, le réseau à 127,8 ; puis 34 px d'une icône à l'autre.
 use crate::{App, Place, applis, dessin, popup::{Action, Ligne}, zone::{self, Etat, Item, Statut}};
 use resvg::tiny_skia::{PixmapMut, PixmapPaint, Transform};
 
@@ -11,8 +11,8 @@ const BARRE: f32 = 34.;
 pub enum Cible { Item(usize), Batterie, Reseau, Son, Fleche, Controle }
 
 pub fn cellules(x0: f32, e: &Etat) -> Vec<(Cible, f32)> {
-    let mut v = vec![(Cible::Controle, x0 - 31.8), (Cible::Fleche, x0 - 64.8), (Cible::Son, x0 - 94.8), (Cible::Reseau, x0 - 128.8)];
-    let mut x = x0 - 128.8;
+    let mut v = vec![(Cible::Controle, x0 - 30.8), (Cible::Fleche, x0 - 63.8), (Cible::Son, x0 - 93.8), (Cible::Reseau, x0 - 127.8)];
+    let mut x = x0 - 127.8;
     if e.batterie.is_some() { x -= PAS; v.push((Cible::Batterie, x)) }
     for (i, _) in e.items.iter().enumerate().filter(|(_, it)| it.statut != Statut::Passif) { x -= PAS; v.push((Cible::Item(i), x)) }
     v

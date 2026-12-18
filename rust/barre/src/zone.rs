@@ -293,16 +293,17 @@ fn charger_menu(c: &Connection, bus: &str, chemin: &str, parent: i32) -> Vec<Ent
 impl Zone {
     pub fn demarrer() -> Zone {
         let (a, b) = UnixStream::pair().expect("paire de sockets");
+        let sans = std::env::var("TIPPOS_SANS").unwrap_or_default(); // essais seulement : « dbus,systeme,son » coupe ces fils pour mesurer ce qui réveille le programme
         let _ = (a.set_nonblocking(true), b.set_nonblocking(true));
         let (etat, reveil) = (Partage::default(), Arc::new(a));
-        let conn = Connection::session().ok();
+        let conn = if sans.contains("dbus") { None } else { Connection::session().ok() };
         match &conn {
             Some(c) => { let (c, e, r) = (c.clone(), etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-dbus".into()).stack_size(512 << 10).spawn(move || surveiller(c, e, r)); }
             None => eprintln!("pas de bus de session : zone d'icônes vide"),
         }
-        if let Ok(c) = Connection::system() { let (e, r) = (etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-systeme".into()).stack_size(512 << 10).spawn(move || surveiller_systeme(c, e, r)); }
+        if let Ok(c) = Connection::system() && !sans.contains("systeme") { let (e, r) = (etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-systeme".into()).stack_size(512 << 10).spawn(move || surveiller_systeme(c, e, r)); }
         let (e, r) = (etat.clone(), reveil.clone());
-        let _ = thread::Builder::new().name("zone-son".into()).stack_size(256 << 10).spawn(move || surveiller_son(e, r));
+        if !sans.contains("son") { let _ = thread::Builder::new().name("zone-son".into()).stack_size(256 << 10).spawn(move || surveiller_son(e, r)); }
         Zone { etat, lecture: b, conn, reveil }
     }
     /// Lance `f` dans un fil court : un appel D-Bus ne doit jamais bloquer le dessin.

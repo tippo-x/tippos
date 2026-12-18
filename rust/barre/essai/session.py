@@ -99,18 +99,18 @@ def vues():
     dans_session("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence clair", 60); time.sleep(4); kde_puis_rust("clair"); rust_stop()
     dans_session("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence sombre", 60); time.sleep(4)
 
+ECHANT = """pid=$(pgrep -u essai -x tippos-barre | head -1)
+for i in $(seq 16); do for t in /proc/$pid/task/*; do echo "$(cat $t/comm) $(cut -d' ' -f1-4 $t/syscall)"; done; sleep 0.25; done | sort | uniq -c | sort -rn | head -24"""
 def reveils():
-    """Qui réveille la barre Rust au repos : réveils par fil, puis événements Wayland et signaux D-Bus reçus."""
-    plasma("sans barre ni Dock"); vm.souris(*REPOS); rust(); time.sleep(20); r = pese(0, 45, "tippos-barre", "kwin_wayland", "plasmashell")
-    print("RÉVEILS par fil, 45 s :", json.dumps({k: [v["reveils"], v.get("reveils_par_fil")] for k, v in r.items() if isinstance(v, dict) and "reveils" in v}, ensure_ascii=False), flush=True)
-    rust("-E WAYLAND_DEBUG=1 "); time.sleep(20); dans_session("date +%s > /var/tmp/barre/t0"); time.sleep(40)
-    j = dans_session("journalctl --user -u tippos-barre --no-pager -o cat --since '-40s'") or ""
-    ev = [re.sub(r"^\[[^\]]*\]\s*", "", l) for l in j.splitlines()]
-    from collections import Counter
-    c = Counter(re.sub(r"@\d+", "", re.sub(r"\(.*", "", l))[:90] for l in ev)
-    dans_session("pactl set-sink-volume @DEFAULT_SINK@ 30%"); time.sleep(2); dans_session("pactl set-sink-mute @DEFAULT_SINK@ 1"); time.sleep(2); dans_session("pactl set-sink-mute @DEFAULT_SINK@ 0"); time.sleep(2)
-    print("SON (journal de la barre) :", dans_session("journalctl --user -u tippos-barre --no-pager -o cat --since '-12s' | grep -E '^son'"), flush=True)
-    print("RÉVEILS événements en 40 s :", c.most_common(14), flush=True); print("\n".join(l for l in ev if l.startswith("dbus"))[:2000], flush=True)
+    """Qui réveille la barre Rust au repos : réveils par fil, avec chaque source coupée à tour de rôle, et ce que chaque fil attend."""
+    plasma("sans barre ni Dock"); vm.souris(*REPOS); poser("/var/tmp/barre/echant.sh", ECHANT)
+    for sans in ("", "systeme", "dbus", "dbus,systeme,son"):
+        rust(f"-E TIPPOS_SANS={sans} "); time.sleep(15); r = pese(0, 30, "tippos-barre")["tippos-barre"]
+        print(f"RÉVEILS sans « {sans} » : {r['reveils']} en 30 s, par fil {r['reveils_par_fil']}, {r['fils']} fils", flush=True)
+        if not sans:
+            print("ATTENTE des fils (nombre, fil, appel système) :\n" + (vm.sh("bash /var/tmp/barre/echant.sh", 40) or ""), flush=True)
+            dans_session("pactl set-sink-volume @DEFAULT_SINK@ 30%"); time.sleep(2); dans_session("pactl set-sink-mute @DEFAULT_SINK@ 1"); time.sleep(2); dans_session("pactl set-sink-mute @DEFAULT_SINK@ 0"); time.sleep(2)
+            print("SON (journal de la barre) :", dans_session("journalctl --user -u tippos-barre --no-pager -o cat --since=-12s | grep -E '^son'"), flush=True)
     rust_stop()
 def observateur():
     """Notre propre StatusNotifierWatcher : on libère celui de KDE, la barre le reprend, les fausses applis se réinscrivent chez elle."""
@@ -139,7 +139,7 @@ def loupe(nom, *noms):
     b = pese(0, 0, *noms); d = time.monotonic() - t; i = ecran(); Image.fromarray(i).save(f"{o.sortie}/pendant-loupe-{nom}.png"); e = ecart(repos[1010:1072, 746:1175], i[1010:1072, 746:1175]); print(f"   loupe, {nom} : {e:.1%} du Dock a changé", flush=True); vm.souris(*REPOS); return {k: round(100 * (b[k]["calcul"] - a[k]["calcul"]) / d, 2) for k in a if k in b and k != "utilise"}
 def session(c): return f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env HOME=/home/{COMPTE} XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus {c}"
 def mesures():
-    m = {v: [] for v in [*VARIANTES, "prototype", "prototype et AccessKit"]}; noms = ("plasmashell", "kwin_wayland", "tippos-barre", "pactl")
+    m = {v: [] for v in ["mêmes fonctions que le prototype", "prototype"]}; noms = ("plasmashell", "kwin_wayland", "tippos-barre", "pactl")
     for tour in range(3):
         for v in m:
             try:
@@ -148,19 +148,14 @@ def mesures():
                 else: plasma(v)
                 if not tour: garder(f"mesure-{list(m).index(v)}")
                 r = pese(40, 60, *noms); assert not v.startswith("prototype") or "tippos-barre" in r, "le prototype ne tourne pas"
-                if v == "prototype":
-                    r["loupe"] = loupe("rust", *noms); r["apres_loupe"] = pese(5, 0, *noms)["tippos-barre"]["pss"]; r["apparition"] = apparition(rust_stop, session(LANCER.format(""))); r["journal"] = dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 12")
-                elif v == "complet":
-                    r["loupe"] = loupe("kde", *noms); r["apparition"] = apparition(lambda: dans_session("systemctl --user stop plasma-plasmashell", 60), session("systemctl --user start plasma-plasmashell"))
                 m[v].append(r); print(f"── {tour + 1}, {v} : " + " ; ".join(f"{k} {x['pss']:.1f} Mo, {x['cpu'] / .6:.2f} %, {x['reveils']} réveils" if isinstance(x, dict) and "pss" in x else f"{k} {x}" for k, x in r.items()), flush=True)
             except (Echec, AssertionError) as e: print(f"── {tour + 1}, {v} : MANQUÉ, {e}", flush=True)
             json.dump(m, open(f"{o.sortie}/mesures.json", "w"), ensure_ascii=False, indent=1)
-    med = lambda v, f: statistics.median(f(r) for r in m[v]) if m[v] else float("nan"); vide = med("sans barre ni Dock", lambda r: r["plasmashell"]["pss"]); videu = med("sans barre ni Dock", lambda r: r["utilise"])
+    med = lambda v, f: statistics.median(f(r) for r in m[v]) if m[v] else float("nan"); vide = 195.9; videu = 1165.0  # plasmashell sans barre ni Dock et mémoire utilisée, mesurés au banc précédent (non remesurés ici)
     l = ["| Disposition | plasmashell, PSS | part en plus | barre Rust, PSS | KWin, PSS | mémoire du système en plus | processeur au repos | réveils/min |", "|---|---|---|---|---|---|---|---|"]
     for v in m:
         g = lambda q, c: med(v, lambda r: r.get(q, {}).get(c, 0)); q = "tippos-barre" if v.startswith("prototype") else "plasmashell"
         l.append(f"| {v} | {g('plasmashell', 'pss'):.1f} | {g('plasmashell', 'pss') - vide:+.1f} | {g('tippos-barre', 'pss') + g('pactl', 'pss'):.1f} | {g('kwin_wayland', 'pss'):.1f} | {med(v, lambda r: r['utilise']) - videu:+.1f} | {g(q, 'cpu') / .6:.2f} % | {g(q, 'reveils'):.0f} |")
-    for v in ("complet", "prototype"): l += ["", f"{v} : loupe {[r['loupe'] for r in m[v]]} ; première image complète (ms) {[r['apparition'] for r in m[v]]}"]
     t = "\n".join(l); print(t, flush=True); open(f"{o.sortie}/mesures.md", "w").write(t)
     if (s := os.environ.get("GITHUB_STEP_SUMMARY")): open(s, "a").write(t)
 

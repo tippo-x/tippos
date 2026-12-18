@@ -185,6 +185,7 @@ impl Texte {
     /// « ven. 18 déc.  03:06 » comme l'horloge de KDE : les chiffres de même largeur seulement dans l'heure, pas dans la date (sinon elle est 9 px plus large).
     pub fn date_heure(&mut self, jour: &str, heure: &str, taille: f32, graisse: f32) -> Ligne {
         let mut a = self.mettre_en_ligne(&format!("{jour}\u{2002}"), taille, graisse, false);
+        a.largeur += taille / 14.; // KDE laisse 1 px de plus entre la date et l'heure (mesuré sur les captures)
         let b = self.mettre_en_ligne(heure, taille, graisse, true);
         let x = a.largeur;
         a.lettres.extend(b.lettres.into_iter().map(|l| Lettre { x: l.x + x, ..l }));
