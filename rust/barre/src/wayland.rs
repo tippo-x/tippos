@@ -53,6 +53,10 @@ impl Dispatch<wl_seat::WlSeat, ()> for App {
     }
 }
 impl App {
+    fn survoler_barre(&mut self) {
+        let k = self.cellule_sous();
+        if k != self.survol { self.survol = k; self.barre.a_dessiner = true }
+    }
     fn reveiller(&mut self) {
         if self.dock.a_dessiner { return }
         self.dock.a_dessiner = true;
@@ -62,14 +66,36 @@ impl App {
 impl Dispatch<wl_pointer::WlPointer, ()> for App {
     fn event(a: &mut Self, _: &wl_pointer::WlPointer, e: wl_pointer::Event, _: &(), _: &Connection, _: &Qh) {
         match e {
-            wl_pointer::Event::Enter { serial, surface, surface_x, .. } => {
+            wl_pointer::Event::Enter { serial, surface, surface_x, surface_y, .. } => {
                 if let Some(c) = &a.curseur { c.set_shape(serial, curseur::Shape::Default) }
-                a.sur = Some(if surface == a.dock.surface { Place::Dock } else { Place::Barre });
-                a.x = surface_x as f32;
+                a.sur_menu = a.popup.as_ref().is_some_and(|p| p.surface == surface);
+                a.sur = if a.sur_menu { None } else { Some(if surface == a.dock.surface { Place::Dock } else { Place::Barre }) };
+                a.x = surface_x as f32; a.y = surface_y as f32;
+                if a.sur_menu { a.survoler_popup() }
+                if a.sur == Some(Place::Barre) { a.survoler_barre() }
                 if a.sur == Some(Place::Dock) { a.reveiller() }
             }
-            wl_pointer::Event::Leave { .. } => { if a.sur == Some(Place::Dock) { a.reveiller() } a.sur = None; a.appui = None }
-            wl_pointer::Event::Motion { surface_x, .. } => { a.x = surface_x as f32; if a.sur == Some(Place::Dock) { a.reveiller() } }
+            wl_pointer::Event::Leave { .. } => {
+                if a.sur == Some(Place::Dock) { a.reveiller() }
+                let barre = a.sur == Some(Place::Barre);
+                a.sur = None; a.appui = None; a.appui_zone = None; a.sur_menu = false;
+                if barre { a.survoler_barre() }
+                if let Some(p) = &mut a.popup { p.survol = None; a.dessiner_popup() }
+            }
+            wl_pointer::Event::Motion { surface_x, surface_y, .. } => {
+                a.x = surface_x as f32; a.y = surface_y as f32;
+                if a.sur == Some(Place::Dock) { a.reveiller() }
+                if a.sur == Some(Place::Barre) { a.survoler_barre() }
+                if a.sur_menu { a.survoler_popup() }
+            }
+            wl_pointer::Event::Button { serial, button, state, .. } if a.sur_menu => { if button == 0x110 && state == WEnum::Value(wl_pointer::ButtonState::Released) { a.cliquer_popup() } let _ = serial; }
+            wl_pointer::Event::Button { serial, button, state, .. } if a.sur == Some(Place::Barre) && matches!(button, 0x110 | 0x111 | 0x112) => {
+                let sous = a.cellule_sous();
+                if state == WEnum::Value(wl_pointer::ButtonState::Pressed) { a.appui_zone = sous.map(|k| (k, button)) }
+                else if let Some((k, b)) = a.appui_zone.take() && sous == Some(k) && b == button { a.cliquer_zone(k, button, serial) }
+                a.barre.a_dessiner = true
+            }
+            wl_pointer::Event::Axis { axis: WEnum::Value(wl_pointer::Axis::VerticalScroll), value, .. } if a.sur == Some(Place::Barre) => { if let Some(k) = a.cellule_sous() { a.defiler_zone(k, value) } }
             wl_pointer::Event::Button { serial, button: 0x110, state, .. } if a.sur == Some(Place::Dock) => {
                 let sous = a.case_sous();
                 if state == WEnum::Value(wl_pointer::ButtonState::Pressed) { a.appui = sous } else if let Some(i) = a.appui.take() && sous == Some(i) { a.cliquer(i, serial) }
