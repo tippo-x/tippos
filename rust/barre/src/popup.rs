@@ -35,7 +35,7 @@ impl App {
         pos.set_anchor_rect((cx + 16.) as i32, 36, 1, 1);
         pos.set_anchor(xdg_positioner::Anchor::TopLeft);
         pos.set_gravity(xdg_positioner::Gravity::BottomLeft);
-        pos.set_constraint_adjustment(3); // glisse dans l'écran
+        pos.set_constraint_adjustment(xdg_positioner::ConstraintAdjustment::SlideX | xdg_positioner::ConstraintAdjustment::SlideY); // glisse dans l'écran
         let popup = xdg.get_popup(None, &pos, &qh, ());
         self.barre.couche.get_popup(&popup);
         popup.grab(&siege, serial);
