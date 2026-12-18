@@ -2,6 +2,7 @@ name: Image ecrans2 (temporaire)
 on:
   push:
     branches: [ecrans2]
+    paths: [system_files/**, build_files/**, Containerfile, Justfile]
 permissions: { contents: read, packages: write }
 jobs:
   image:

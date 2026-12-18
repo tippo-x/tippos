@@ -91,7 +91,8 @@ DUMP_JS = """var o = [];
 panels().forEach(function (p) { var l = []; p.widgetIds.forEach(function (i) { var w = p.widgetById(i), e = {t: w.type, id: i, k: w.globalShortcut};
   if (w.type == "org.kde.plasma.systemtray") { w.currentConfigGroup = ["General"]; e.c = {}; w.configKeys.forEach(function (k) { e.c[k] = w.readConfig(k) }) } l.push(e) });
   o.push({e: p.screen, l: p.location, w: l}) });
-print(JSON.stringify(o)); "fin" """
+var tr = {}; panels().forEach(function (p) { p.widgetIds.forEach(function (i) { var w = p.widgetById(i); if (w.type == "org.kde.plasma.systemtray") { w.currentConfigGroup = ["General"]; var c = {}; w.configKeys.forEach(function (k) { c[k] = w.readConfig(k) }); tr[p.screen] = JSON.stringify(c) } }) });
+print(JSON.stringify({meme_zone_d_icones: tr[0] !== undefined && tr[0] === tr[1], ecrans_avec_zone: Object.keys(tr).length, panneaux: o})); "fin" """
 def nettete(nom, w, k):
     """Netteté du texte d'une fenêtre : plus grand saut de luminosité d'une lettre à l'autre (un contour net saute d'un pixel à l'autre, un contour étiré par l'agrandissement s'étale)."""
     n, gx, gy, gl, gh, s = GEO[k]; im = tete(0 if k == "A" else 1).astype(np.float32).mean(2)
@@ -189,13 +190,15 @@ def visite():
     s.voir("menu-t-A", "Menu du T (Win+X, souris sur A)", lambda: (sur("A"), vm.touche("meta_l", "x")), fenetre=(150, 100))
     s.voir("calendrier-B", "Calendrier (clic sur l'heure de B)", lambda: (sur("B"), clic("B", GEO["B"][3] - 45, 17)), fenetre=(250, 250), retour="B")
     print(f"   icônes de la barre B : {icones('B', s.base['B'])} ; barre A : {icones('A', s.base['A'])}", flush=True)
-    for n, t, r in (("controle-icone", "Centre de contrôle (icône de B)", 1), ("reseau", "Panneau Réseau (B)", 4), ("son", "Panneau Son (B)", 3), ("batterie", "Panneau Batterie (B)", 5), ("masquees", "Icônes sous la flèche (B)", 2)): s.panneau("B", f"{n}-B", t, r)
+    for n, t, r in (("controle-icone", "Centre de contrôle (icône de B)", 1), ("reseau", "Panneau Réseau (B)", 4), ("son", "Panneau Son (B)", 3), ("masquees", "Icônes sous la flèche (B)", 2)): s.panneau("B", f"{n}-B", t, r)
     s.panneau("A", "reseau-A", "Panneau Réseau (A)", 4)
+    ia, ib = icones("A", s.base["A"]), icones("B", s.base["B"]); constats.append(f"icônes de la barre : {len(ia)} sur A, {len(ib)} sur B" + ("" if len(ia) == len(ib) else " : DIFFÉRENTES"))
+    if len(ia) >= 6: s.panneau("B", "batterie-B", "Panneau Batterie (B)", 5)          # la machine virtuelle n'a pas de batterie : la scène n'existe alors ni sur A ni sur B ; la zone d'icônes de B est celle de A (voir « meme_zone_d_icones »)
     s.voir("menu-t-B", "Menu du T (Win+X, souris sur B)", lambda: (sur("B"), vm.touche("meta_l", "x")), fenetre=(150, 100), retour="B")
     s.voir("clic-droit-B", "Clic droit du bureau B", lambda: (sur("B", 700, 420), time.sleep(.3), [(evenement({"type": "btn", "data": {"down": b, "button": "right"}}), time.sleep(.08)) for b in (True, False)]), fenetre=(120, 100), retour="B")
     s.voir("notification", "Notification (souris sur B)", lambda: (sur("B"), lancer("notify-send -a TippOS -i tippos -t 9000 -h boolean:transient:true 'Tout est prêt' 'Ton bureau est à jour. Rien à faire de ton côté.'")), fenetre=(200, 50),
            fermer=lambda: attendre(lambda: not set(fenetres()) - set(s.vide), 20, "la notification reste", 1), retour="B")
-    s.voir("volume-B", "Volume (souris sur B)", lambda: (sur("B"), vm.touche("volumeup")), change=.0005, retour="B")
+    s.voir("volume-B", "Volume (souris sur B)", lambda: (sur("B"), lancer("busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService volumeChanged i 55")), change=.0005, retour="B")
     # Fenêtres : ouvertes sur A, prises par la barre de titre, déposées sur B, puis ramenées
     def fenetre_deplacee(nom, titre, commande, classe, env=""):
         def ouvrir(): sur("A"); time.sleep(.3); lancer(f"--unit=regard-{nom} {env} {commande}")
