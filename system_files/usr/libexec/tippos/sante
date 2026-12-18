@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Santé du démarrage, en administrateur (tippos-sante.service). Surveille que le bureau s'ouvre, et répare seul quand il ne s'ouvre pas.
-  sante guet     surveille les sessions (à chaque ouverture ou fermeture de session, et au démarrage). Le bureau est « prêt » quand la session crée /run/user/<uid>/tippos-bureau-pret
+  sante guet     surveille les sessions (à chaque ouverture ou fermeture de session, et au démarrage). Le bureau est « prêt » quand la session crée /run/user/<uid>/tippos-bureau-pret ET que plasmashell tourne
   sante avis     (compte de la personne, à l'ouverture de session) dit en une notification ce qui a été réparé tout seul
 Ce qui est fait, dans l'ordre, quand des sessions s'ouvrent puis se referment sans que le bureau soit prêt :
   1. disque presque plein : on libère de la place (caches, journaux) avant tout ;
@@ -77,6 +77,15 @@ def sessions():
         except OSError: continue
         if s: r[os.path.basename(f)] = s
     return r
+def bureau_vivant(uid):
+    """Le témoin du bureau (tippos-bureau-pret) ne suffit pas : il est posé dès que la session KDE est lancée, même si plasmashell est tombé. On veut aussi plasmashell, au nom de cette personne."""
+    if not os.path.exists(f"/run/user/{uid}/tippos-bureau-pret"): return False
+    for d in glob.glob("/proc/[0-9]*"):
+        try:
+            if os.stat(d).st_uid == uid and open(f"{d}/comm").read().strip() == "plasmashell": return True
+        except OSError: pass
+    return False
+
 def ecran_vu():
     for f in glob.glob(f"{SESSIONS}/*"):
         try:
@@ -127,7 +136,7 @@ def guet():
             elif c[0] == "user": suivis[i] = {"uid": c[1], "user": c[2], "t0": time.monotonic(), "compte": False}
             else: finis.add(i)
         for i, s in list(suivis.items()):
-            if s["uid"] is not None and os.path.exists(f"/run/user/{s['uid']}/tippos-bureau-pret"):
+            if s["uid"] is not None and time.monotonic() - s["t0"] >= 10 and bureau_vivant(s["uid"]):
                 e = reussite(e, digest); finis.add(i); del suivis[i]; ecrire(e); continue
             if i not in vues and s["uid"] is None and time.monotonic() - s["t0"] < 2: continue          # laisse à la session le temps d'être lue
             if i not in vues or (time.monotonic() - s["t0"] > ATTENTE and not s["compte"]):
