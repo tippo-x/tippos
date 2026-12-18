@@ -81,11 +81,12 @@ def au_centre(w, *css):
     return b
 def tuile(nom, couleur, grande=False): return au_centre(Icone(nom, 30 if grande else 22), "tuile", couleur, *(["grande"] if grande else []))
 def filet(gauche=16, droite=16): return boite(css=("filet",), margin_start=gauche, margin_end=droite)
-def secret():
+def secret(nom=""):
     """Champ de mot de passe avec notre œil : (le champ, ce qu'il faut poser dans la page)."""
     m = Gtk.PasswordEntry(hexpand=True); o = Gtk.Overlay(child=m, hexpand=True)
     def voir(): d = m.get_delegate(); d.set_visibility(not d.get_visibility())
-    o.add_overlay(bouton(Icone("oeil", 19), voir, "oeil", halign=FIN, valign=CENTRE, margin_end=7, focusable=False)); return m, o
+    oeil = bouton(Icone("oeil", 19), voir, "oeil", halign=FIN, valign=CENTRE, margin_end=7)
+    oeil.update_property([Gtk.AccessibleProperty.LABEL], [nom or "Show or hide the password"]); oeil.set_tooltip_text(nom or None); o.add_overlay(oeil); return m, o
 
 class Verre(Gtk.Box):
     """Panneau de verre : le fond d'écran, déjà flouté, dessiné exactement à sa place derrière le panneau. L'ombre et l'arrondi viennent de style.css."""
@@ -263,7 +264,7 @@ class Installateur(Gtk.ApplicationWindow):
             if not l: GLib.timeout_add_seconds(3, lambda: (s.ici == "internet" and s.lister_wifi(), False)[1])
         fond(lambda: (moteur.a_wifi(), moteur.wifis()), montrer)
     def demander_wifi(s, x):
-        vider(s.liste_wifi); m, champ = secret(); m.set_property("placeholder-text", s.t("mdp_wifi")); avis = etiquette(" ", "note", margin_start=20)
+        vider(s.liste_wifi); m, champ = secret(s.t("voir_mdp")); m.set_property("placeholder-text", s.t("mdp_wifi")); avis = etiquette(" ", "note", margin_start=20)
         def fini(ok):
             if ok: s.vu_reseau(True)
             else: avis.set_label(s.t("echec_wifi")); avis.add_css_class("alerte"); b.set_sensitive(True)
@@ -305,7 +306,7 @@ class Installateur(Gtk.ApplicationWindow):
     # ─── Compte ───
     def page_compte(s):
         note = lambda t=" ": etiquette(t, "note", margin_start=20); s.nom = Gtk.Entry(max_length=60); s.ident = Gtk.Entry(max_length=32); s.avis = note(); s.aide_id = note(s.t("identifiant_s")); s.auto = True; s.id_auto = ""
-        s.m1, c1 = secret(); s.m2, c2 = secret(); g = Gtk.Grid(row_spacing=px(35), column_spacing=px(16), column_homogeneous=True)
+        s.m1, c1 = secret(s.t("voir_mdp")); s.m2, c2 = secret(s.t("voir_mdp")); g = Gtk.Grid(row_spacing=px(35), column_spacing=px(16), column_homogeneous=True)
         for i, (cle, champ, dessous) in enumerate((("nom", s.nom, note()), ("identifiant", s.ident, s.aide_id), ("mdp", c1, s.avis), ("mdp2", c2, note()))): g.attach(boite(True, 8, etiquette(s.t(cle), "intitule", "champ", margin_start=20, retour=False), champ, dessous, hexpand=True), i % 2, i // 2, 1, 1)
         def nom(*_):
             if s.auto: s.id_auto = moteur.identifiant(s.nom.get_text()); s.ident.set_text(s.id_auto)

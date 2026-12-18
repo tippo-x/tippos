@@ -142,7 +142,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+F"; onActivated: champ.forceActiveFocus() }
 
     // ================================================================ Interface
-    component Note: Text { width: parent.width; leftPadding: 4; rightPadding: 4; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, .58); font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
+    component Note: Text { width: parent.width; leftPadding: 4; rightPadding: 4; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78); font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
     // Une page : elle apparaît en glissant un peu, et disparaît d'un coup pour ne jamais se mélanger à la suivante
     component Page: Defilement {
         id: pg
@@ -163,7 +163,7 @@ ApplicationWindow {
             Segments { id: onglets; pal: f.pal; modele: [f.t("Discover", "Découvrir", "はじめに"), f.t("How to", "Comment faire", "使い方"), f.t("Shortcuts", "Raccourcis", "ショートカット")]
                 choix: f.cherche ? -1 : f.onglet
                 onChoisi: i => { f.onglet = i; champ.text = ""; choix = Qt.binding(() => f.cherche ? -1 : f.onglet); } }
-            Text { anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } visible: f.cherche; color: Qt.alpha(f.pal.texte, .58); font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
+            Text { anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } visible: f.cherche; color: Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78); font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
                 text: f.t("Esc to clear", "Échap pour effacer", "Esc で消去") }
         }
     }
@@ -176,7 +176,7 @@ ApplicationWindow {
         Page { ici: f.onglet === 0 && !f.cherche
             Item { width: parent.width; height: inti.height
                 Intertitre { id: inti; pal: f.pal; text: f.t("Five things to try, and you are at home", "Cinq gestes à essayer, et tu es chez toi", "5つ試せば、もう使いこなせます") }
-                Text { anchors { right: parent.right; rightMargin: 4; baseline: inti.baseline } color: f.nbFaits === f.gestes.length ? f.pal.ok : Qt.alpha(f.pal.texte, .58); font { pixelSize: 14; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting }
+                Text { anchors { right: parent.right; rightMargin: 4; baseline: inti.baseline } color: f.nbFaits === f.gestes.length ? f.pal.ok : Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78); font { pixelSize: 14; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting }
                     text: f.nbFaits === f.gestes.length ? f.t("All done, well done!", "Tout est fait, bravo !", "全部できました！") : f.t("%1 of %2", "%1 sur %2", "%1 / %2").arg(f.nbFaits).arg(f.gestes.length) }
             }
             Groupe { pal: f.pal; width: parent.width

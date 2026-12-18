@@ -12,7 +12,7 @@ Item {
     property string teinte: "bleu"
     property string titre
     property string detail
-    property color couleurDetail: Qt.alpha(pal.texte, pal.texte.hslLightness > .5 ? .6 : .72)
+    property color couleurDetail: Qt.alpha(pal.texte, pal.texte.hslLightness > .5 ? .68 : .82)
     property string valeur
     property string info
     property bool cliquable: false

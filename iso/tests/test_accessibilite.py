@@ -25,6 +25,15 @@ for f in ("system_files/usr/share/plasma/shells/org.kde.plasma.desktop/contents/
     s = lire(R / f)
     if "Accessible.AlertMessage" not in s: echecs.append(f"{f} : message d'erreur sans rôle d'alerte")
     if "refus.restart()" in s and "longDuration > 0) refus.restart()" not in s: echecs.append(f"{f} : secousse sans égard pour les animations réduites")
+s = lire(R / "system_files/usr/share/kwin/tabbox/org.tippos.alttab/contents/ui/main.qml")
+if s.count("Accessible.role: Accessible.Button") < 2: echecs.append("alttab : bouton de fermeture sans nom")
+s = lire(R / "iso/produit/usr/share/tippos-installateur/interface.py")
+if "AccessibleProperty.LABEL" not in s: echecs.append("installateur : l'œil du mot de passe n'a pas de nom")
+if "Accessible.AlertMessage" not in lire(R / "build_files/applis/commun/Dialogue.qml"): echecs.append("commun/Dialogue.qml : la question n'est pas annoncée")
+for f in (R / "build_files").rglob("*.qml"):
+    for i, l in enumerate(lire(f).split("\n"), 1):
+        if re.search(r"Text \{|couleurDetail|placeholderTextColor", l) and re.search(r"Qt\.alpha\([\w.]*texte, \.[0-6]\d*\)", l):
+            echecs.append(f"{f.relative_to(R)}:{i} : texte secondaire trop pâle en thème clair (utiliser la variante hslLightness)")
 if echecs:
     print("\n".join(echecs)); sys.exit(1)
 print("accessibilité : ok")

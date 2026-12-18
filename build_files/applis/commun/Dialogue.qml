@@ -17,6 +17,8 @@ Popup {
     property bool repondu: false
     readonly property bool sombre: pal.texte.hslLightness > .5
     parent: Overlay.overlay; anchors.centerIn: parent
+    // Lecteur d'écran : la question est annoncée à l'ouverture, avec son explication
+    Accessible.role: Accessible.AlertMessage; Accessible.name: titre; Accessible.description: texte
     width: Math.min(380, parent ? parent.width - 48 : 380); padding: 24
     modal: true; focus: true; closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOuvertChanged: ouvert ? open() : close()
@@ -35,7 +37,7 @@ Popup {
         Tuile { glyphe: d.glyphe; teinte: d.teinte; taille: 48; anchors.horizontalCenter: parent.horizontalCenter }
         Item { width: 1; height: 2 }
         Text { width: parent.width; text: d.titre; color: d.pal.texte; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font { pixelSize: 18; weight: Font.Bold; letterSpacing: -.3; hintingPreference: Font.PreferNoHinting } Accessible.role: Accessible.Heading; Accessible.name: text }
-        Text { width: parent.width; text: d.texte; color: Qt.alpha(d.pal.texte, .66); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; lineHeight: 1.12; font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
+        Text { width: parent.width; text: d.texte; color: Qt.alpha(d.pal.texte, d.pal.texte.hslLightness > .5 ? .66 : .78); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; lineHeight: 1.12; font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
         Item { width: 1; height: 6 }
         Row { width: parent.width; spacing: 10
             Bouton { id: bNon; pal: d.pal; text: d.non; width: (parent.width - 10) / 2; height: 38; onClicked: d.repondre(false) }

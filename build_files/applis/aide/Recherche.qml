@@ -9,7 +9,7 @@ TextField {
     property string effacer
     implicitHeight: 44; leftPadding: 46; rightPadding: 48; topPadding: 0; bottomPadding: 0
     verticalAlignment: TextInput.AlignVCenter
-    color: pal.texte; placeholderTextColor: Qt.alpha(pal.texte, .5); selectByMouse: true; selectionColor: Qt.alpha(pal.accent, .55); selectedTextColor: pal.texte
+    color: pal.texte; placeholderTextColor: Qt.alpha(pal.texte, pal.texte.hslLightness > .5 ? .64 : .78); selectByMouse: true; selectionColor: Qt.alpha(pal.accent, .55); selectedTextColor: pal.texte
     font { pixelSize: 15; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
     Keys.onEscapePressed: text = ""
     Accessible.searchEdit: true; Accessible.name: placeholderText

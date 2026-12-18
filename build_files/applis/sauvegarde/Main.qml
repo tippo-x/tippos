@@ -225,7 +225,7 @@ ApplicationWindow {
                         pal: f.pal; glyphe: "disque"; teinte: modelData.utilisable ? "orange" : "gris"; titre: modelData.nom; valeur: f.format(modelData.format)
                         cliquable: modelData.utilisable && !f.en_cours; onClic: f.choisi = modelData.montage
                         Accessible.role: Accessible.RadioButton; Accessible.checkable: true; Accessible.checked: sel
-                        couleurDetail: modelData.utilisable && !serre ? Qt.alpha(f.pal.texte, .62) : f.pal.alerte
+                        couleurDetail: modelData.utilisable && !serre ? Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .62 : .78) : f.pal.alerte
                         detail: modelData.raison === "plein" ? f.t("Full: only %1 left", "Plein : il ne reste que %1", "いっぱいです（残り %1）").arg(f.taille(modelData.libre))
                             : modelData.raison === "lecture-seule" ? f.t("Read-only: nothing can be saved here", "En lecture seule : on ne peut rien y enregistrer", "読み取り専用のため、保存できません")
                             : serre ? f.t("Almost full: only %1 left", "Presque plein : il ne reste que %1", "ほぼいっぱいです（残り %1）").arg(f.taille(modelData.libre))
@@ -283,7 +283,7 @@ ApplicationWindow {
                     Rectangle { visible: f.perso.length > 0; height: 1; color: Qt.alpha(f.pal.texte, .08); anchors { left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 } }
                     TextField { id: champ; anchors { left: parent.left; right: plus.left; leftMargin: 16; rightMargin: 10; verticalCenter: parent.verticalCenter } height: 36; color: f.pal.texte; selectByMouse: true; leftPadding: 16; rightPadding: 16; verticalAlignment: TextInput.AlignVCenter
                         font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } selectionColor: f.pal.accent; selectedTextColor: "white"
-                        placeholderText: f.t("Folder name, for example Videos/Holidays", "Nom du dossier, par exemple Vidéos/Vacances", "フォルダー名（例：ビデオ/休暇）"); placeholderTextColor: Qt.alpha(f.pal.texte, .55); Accessible.name: placeholderText
+                        placeholderText: f.t("Folder name, for example Videos/Holidays", "Nom du dossier, par exemple Vidéos/Vacances", "フォルダー名（例：ビデオ/休暇）"); placeholderTextColor: Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .64 : .78); Accessible.name: placeholderText
                         background: Rectangle { radius: 18; color: Qt.alpha(f.pal.texte, .07); border { width: champ.activeFocus ? 2 : 1; color: champ.activeFocus ? Qt.alpha(f.pal.accent, .8) : Qt.alpha(f.pal.texte, .12) } }
                         onAccepted: { f.ajouter(text); text = ""; } }
                     Bouton { id: plus; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } pal: f.pal; text: f.t("Add", "Ajouter", "追加"); onClicked: { f.ajouter(champ.text); champ.text = ""; } }
@@ -301,5 +301,5 @@ ApplicationWindow {
 
     Parcourir { id: page; anchors.fill: parent; f: fenetre; visible: f.rid !== "" }
 
-    component Note: Text { x: 4; width: parent.width - 8; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, .64); font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
+    component Note: Text { x: 4; width: parent.width - 8; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .64 : .78); font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
 }

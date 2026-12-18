@@ -466,7 +466,7 @@ ApplicationWindow {
                         Keys.onPressed: (e) => { f.touchePressee(e); e.accepted = true; }
                         Keys.onReleased: (e) => { f.toucheRelachee(e); e.accepted = true; }
                         MouseArea { anchors.fill: parent; onClicked: zoneClavier.forceActiveFocus() }
-                        Text { visible: f.touches.length === 0; anchors.centerIn: parent; width: parent.width - 24; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, .55); font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
+                        Text { visible: f.touches.length === 0; anchors.centerIn: parent; width: parent.width - 24; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .64 : .78); font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
                             text: zoneClavier.activeFocus ? f.t("Press any key…", "Appuie sur une touche…", "キーを押してください…") : f.t("Click here first", "Clique ici d’abord", "最初にここをクリック") }
                         Flow { anchors { fill: parent; margins: 14 } spacing: 8
                             Repeater { model: f.touches
@@ -481,7 +481,7 @@ ApplicationWindow {
         Page { visible: f.onglet === 2
             Groupe { pal: f.pal; width: parent.width
                 Ligne { pal: f.pal; glyphe: "document"; teinte: "bleu"; titre: f.t("A report for whoever helps you", "Un rapport pour la personne qui t’aide", "助けてくれる人に渡すレポート")
-                    couleurDetail: f.rapportMsg === "erreur" && f.texteRapport === "" ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
+                    couleurDetail: f.rapportMsg === "erreur" && f.texteRapport === "" ? f.pal.alerte : Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78)
                     detail: f.rapportMsg === "erreur" && f.texteRapport === "" ? f.t("I couldn’t prepare the report. Try again in a moment.", "Je n’ai pas pu préparer le rapport. Réessaie dans un instant.", "レポートを作成できませんでした。しばらくしてからもう一度お試しください。") : f.t("It describes your PC and what works. TippOS sends nothing.", "Il décrit ton PC et ce qui marche. TippOS n’envoie rien.", "PCの構成と動作状況をまとめます。自動で送信はしません。")
                     Bouton { pal: f.pal; principal: f.texteRapport === ""; enabled: !f.rapportEnCours && f.controles.length > 0; text: f.rapportEnCours ? f.t("Preparing…", "Préparation…", "準備中…") : f.texteRapport === "" ? f.t("Prepare", "Préparer", "作成") : f.t("Redo", "Refaire", "作り直す"); Accessible.name: f.texteRapport === "" ? f.t("Prepare the report", "Préparer le rapport", "レポートを作成") : f.t("Prepare it again", "Refaire le rapport", "レポートを作り直す"); onClicked: f.preparer() }
                 }
@@ -492,7 +492,7 @@ ApplicationWindow {
             Intertitre { pal: f.pal; visible: f.texteRapport !== ""; text: f.t("Your report", "Ton rapport", "レポート") }
             Groupe { pal: f.pal; width: parent.width; visible: f.texteRapport !== ""
                 Ligne { pal: f.pal; titre: f.rapportMsg === "copie" ? f.t("Copied", "Copié", "コピーしました") : f.rapportMsg === "enregistre" ? f.t("Saved in Documents", "Enregistré dans Documents", "ドキュメントに保存しました") : f.rapportMsg === "erreur" ? f.t("That didn’t work", "Ça n’a pas marché", "うまくいきませんでした") : f.t("Ready to share", "Prêt à partager", "共有できます")
-                    couleurDetail: f.rapportMsg === "erreur" ? f.pal.alerte : f.rapportMsg !== "" ? f.pal.ok : Qt.alpha(f.pal.texte, .58)
+                    couleurDetail: f.rapportMsg === "erreur" ? f.pal.alerte : f.rapportMsg !== "" ? f.pal.ok : Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78)
                     detail: f.rapportMsg === "copie" ? f.t("You can paste it into a message.", "Tu peux le coller dans un message.", "メッセージに貼り付けられます。") : f.rapportMsg === "enregistre" ? f.fichierRapport : f.rapportMsg === "erreur" ? f.t("Try again.", "Réessaie.", "もう一度お試しください。") : f.t("This is exactly what will be copied.", "Voici exactement ce qui sera copié.", "この内容がそのままコピーされます。")
                     Bouton { pal: f.pal; text: f.t("Save", "Enregistrer", "保存"); Accessible.name: f.t("Save to Documents", "Enregistrer dans Documents", "ドキュメントに保存"); onClicked: f.enregistrer() }
                     Bouton { pal: f.pal; principal: true; text: f.t("Copy", "Copier", "コピー"); onClicked: f.copier() }

@@ -84,7 +84,7 @@ Etape {
         id: ch
         property bool faux: false
         height: 44; leftPadding: 16; rightPadding: 12; topPadding: 0; bottomPadding: 0; verticalAlignment: TextInput.AlignVCenter; clip: true
-        color: c.f.pal.texte; font { pixelSize: 15; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } echoMode: TextInput.Password; passwordCharacter: "●"; placeholderTextColor: Qt.alpha(c.f.pal.texte, .50)
+        color: c.f.pal.texte; font { pixelSize: 15; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } echoMode: TextInput.Password; passwordCharacter: "●"; placeholderTextColor: Qt.alpha(c.f.pal.texte, c.f.pal.texte.hslLightness > .5 ? .64 : .78)
         Accessible.name: placeholderText
         background: Rectangle { radius: 14; color: c.f.sombre ? Qt.alpha(c.f.pal.texte, .07) : Qt.alpha("white", .7); border { width: ch.activeFocus || ch.faux ? 2 : 1; color: ch.faux ? c.alerte : ch.activeFocus ? "#5b7dff" : Qt.alpha(c.f.pal.texte, .14) } }
         onTextEdited: if (c.avis !== "") { c.avis = ""; c.fautif = ""; }

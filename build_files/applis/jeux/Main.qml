@@ -86,7 +86,7 @@ ApplicationWindow {
         readonly property bool actif: f.en_cours === cle
         readonly property string msg: f.messages[cle] ?? ""
         pal: f.pal
-        couleurDetail: msg === "reseau" || msg === "erreur" ? f.pal.alerte : msg === "lance" ? f.pal.ok : Qt.alpha(f.pal.texte, .58)
+        couleurDetail: msg === "reseau" || msg === "erreur" ? f.pal.alerte : msg === "lance" ? f.pal.ok : Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78)
         detail: actif ? (f.phase === "telecharge" ? f.t("Downloading…", "Téléchargement…", "ダウンロード中…") : f.phase === "installe" ? f.t("Installing…", "Installation…", "インストール中…") + (f.mo > 4 ? f.t(" %1 MB received", " %1 Mo reçus", " %1 MB 受信済み").arg(f.mo) : "") : f.t("Getting ready…", "Préparation…", "準備中…"))
             : msg === "reseau" ? f.t("No Internet connection. Check your network and try again.", "Pas d’Internet. Vérifie ta connexion et réessaie.", "インターネットに接続できません。接続を確認してもう一度お試しください。")
             : msg === "erreur" ? f.t("That didn’t work. Try again in a moment.", "Ça n’a pas marché. Réessaie dans un instant.", "うまくいきませんでした。しばらくしてからもう一度お試しください。")
@@ -127,7 +127,7 @@ ApplicationWindow {
         Intertitre { pal: f.pal; text: f.t("While you play", "Pendant le jeu", "プレイ中") }
         Groupe { pal: f.pal; width: parent.width
             Ligne { pal: f.pal; glyphe: "jauge"; teinte: "lagon"; titre: f.t("See performance", "Voir les performances", "パフォーマンスを表示")
-                couleurDetail: f.mesuresMessage === "reseau" || f.mesuresMessage === "partiel" ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
+                couleurDetail: f.mesuresMessage === "reseau" || f.mesuresMessage === "partiel" ? f.pal.alerte : Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78)
                 detail: f.mesuresMessage === "reseau" ? f.t("No Internet: it will not work in Heroic and Battle.net until you are online. Switch it on again then.", "Pas d’Internet : ça ne marchera pas dans Heroic et Battle.net tant que tu n’es pas connecté. Réactive-le à ce moment-là.", "インターネットに接続できないため、Heroic と Battle.net ではまだ使えません。接続後にもう一度オンにしてください。")
                     : f.mesuresMessage === "partiel" ? f.t("It could not be set up everywhere. It works in Steam; try again in a moment for the others.", "Ça n’a pas pu être réglé partout. Ça marche dans Steam ; réessaie dans un instant pour les autres.", "すべてには設定できませんでした。Steam では使えます。他はしばらくしてからもう一度お試しください。")
                     : f.mesures ? f.t("On. Restart the store to see it in your games.", "Activé. Relance la boutique pour le voir dans tes jeux.", "オン。反映するにはストアを再起動してください。")

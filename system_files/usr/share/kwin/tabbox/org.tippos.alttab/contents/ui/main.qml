@@ -72,7 +72,7 @@ KWin.TabBoxSwitcher {
                         width: contenu.plan.l; height: contenu.plan.h
                         hoverEnabled: true
                         onClicked: tabBox.model.activate(index)
-                        Accessible.role: Accessible.Button; Accessible.name: nom
+                        Accessible.role: Accessible.Button; Accessible.name: nom; Accessible.selected: choisie
 
                         Rectangle {
                             anchors.fill: parent; radius: 16
@@ -108,6 +108,9 @@ KWin.TabBoxSwitcher {
                             width: 26; height: 26
                             hoverEnabled: true
                             onClicked: tabBox.model.close(vignette.index)
+                            Accessible.role: Accessible.Button
+                            Accessible.name: (Qt.locale().name.startsWith("fr") ? "Fermer " : Qt.locale().name.startsWith("ja") ? "閉じる " : "Close ") + vignette.nom
+                            Accessible.onPressAction: tabBox.model.close(vignette.index)
                             Rectangle { anchors { fill: parent; margins: 1 } radius: 12; color: Qt.alpha(Kirigami.Theme.textColor, fermer.containsPress ? .26 : fermer.containsMouse ? .20 : .12) }
                             Repeater { model: [45, -45]; Rectangle { required property int modelData; anchors.centerIn: parent; width: 10; height: 1.5; radius: .75; rotation: modelData; color: Kirigami.Theme.textColor; antialiasing: true } }
                         }
@@ -117,7 +120,7 @@ KWin.TabBoxSwitcher {
                     anchors.centerIn: parent
                     visible: contenu.nombre === 0
                     text: i18ndc("kwin", "@info:placeholder no entries in the task switcher", "No open windows")
-                    color: Kirigami.Theme.textColor; opacity: .6
+                    color: Kirigami.Theme.textColor; opacity: .75
                     font { family: Kirigami.Theme.defaultFont.family; pixelSize: 15; weight: 600 }
                 }
                 Keys.onPressed: event => {
