@@ -53,6 +53,19 @@ impl Dispatch<wl_seat::WlSeat, ()> for App {
     }
 }
 impl App {
+    fn survoler_barre(&mut self) {
+        let k = self.cellule_sous();
+        if k != self.survol {
+            self.survol = k; self.barre.a_dessiner = true;
+            self.fermer_niveau(2);
+            self.bulle_prevue = (k.is_some() && self.popup.is_none()).then(|| Instant::now() + std::time::Duration::from_millis(500));
+        }
+    }
+    /// La souris quitte un menu : plus de ligne choisie, mais un sous-menu ouvert reste.
+    pub fn quitter_popup(&mut self, n: u8) {
+        let p = if n == 0 { &mut self.popup } else { &mut self.sous };
+        if let Some(p) = p { p.survol = None; self.dessiner_popup(n) }
+    }
     fn reveiller(&mut self) {
         if self.dock.a_dessiner { return }
         self.dock.a_dessiner = true;
@@ -62,14 +75,38 @@ impl App {
 impl Dispatch<wl_pointer::WlPointer, ()> for App {
     fn event(a: &mut Self, _: &wl_pointer::WlPointer, e: wl_pointer::Event, _: &(), _: &Connection, _: &Qh) {
         match e {
-            wl_pointer::Event::Enter { serial, surface, surface_x, .. } => {
+            wl_pointer::Event::Enter { serial, surface, surface_x, surface_y, .. } => {
                 if let Some(c) = &a.curseur { c.set_shape(serial, curseur::Shape::Default) }
-                a.sur = Some(if surface == a.dock.surface { Place::Dock } else { Place::Barre });
-                a.x = surface_x as f32;
+                a.sur_menu = [&a.popup, &a.sous].iter().position(|p| p.as_ref().is_some_and(|p| p.surface == surface)).map(|n| n as u8);
+                a.sur = if a.sur_menu.is_some() { None } else { Some(if surface == a.dock.surface { Place::Dock } else { Place::Barre }) };
+                a.x = surface_x as f32; a.y = surface_y as f32;
+                if let Some(n) = a.sur_menu { a.survoler_popup(n) }
+                if a.sur == Some(Place::Barre) { a.survoler_barre() }
                 if a.sur == Some(Place::Dock) { a.reveiller() }
             }
-            wl_pointer::Event::Leave { .. } => { if a.sur == Some(Place::Dock) { a.reveiller() } a.sur = None; a.appui = None }
-            wl_pointer::Event::Motion { surface_x, .. } => { a.x = surface_x as f32; if a.sur == Some(Place::Dock) { a.reveiller() } }
+            wl_pointer::Event::Leave { .. } => {
+                if a.sur == Some(Place::Dock) { a.reveiller() }
+                let barre = a.sur == Some(Place::Barre);
+                let menu = a.sur_menu.take();
+                a.sur = None; a.appui = None; a.appui_zone = None;
+                if barre { a.survoler_barre() }
+                if let Some(n) = menu { a.quitter_popup(n) }
+            }
+            wl_pointer::Event::Motion { surface_x, surface_y, .. } => {
+                a.x = surface_x as f32; a.y = surface_y as f32;
+                if a.sur == Some(Place::Dock) { a.reveiller() }
+                if a.sur == Some(Place::Barre) { a.survoler_barre() }
+                if let Some(n) = a.sur_menu { a.survoler_popup(n) }
+            }
+            wl_pointer::Event::Button { button, state, .. } if a.sur_menu.is_some() => { if let Some(n) = a.sur_menu && button == 0x110 && state == WEnum::Value(wl_pointer::ButtonState::Released) { a.cliquer_popup(n) } }
+            wl_pointer::Event::Button { serial, button, state, .. } if a.sur == Some(Place::Barre) && matches!(button, 0x110 | 0x111 | 0x112) => {
+                let sous = a.cellule_sous();
+                a.fermer_niveau(2); a.bulle_prevue = None;
+                if state == WEnum::Value(wl_pointer::ButtonState::Pressed) { a.appui_zone = sous.map(|k| (k, button)) }
+                else if let Some((k, b)) = a.appui_zone.take() && sous == Some(k) && b == button { a.cliquer_zone(k, button, serial) }
+                a.barre.a_dessiner = true
+            }
+            wl_pointer::Event::Axis { axis: WEnum::Value(wl_pointer::Axis::VerticalScroll), value, .. } if a.sur == Some(Place::Barre) => { if let Some(k) = a.cellule_sous() { a.defiler_zone(k, value) } }
             wl_pointer::Event::Button { serial, button: 0x110, state, .. } if a.sur == Some(Place::Dock) => {
                 let sous = a.case_sous();
                 if state == WEnum::Value(wl_pointer::ButtonState::Pressed) { a.appui = sous } else if let Some(i) = a.appui.take() && sous == Some(i) { a.cliquer(i, serial) }

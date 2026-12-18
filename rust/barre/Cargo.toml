@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Prototype : la barre du haut et le Dock de TippOS, sans Qt ni carte graphique (voir README.md)"
+default-run = "tippos-barre"
 publish = false
 
 # Versions exactes ; le reste est figé par Cargo.lock. Aucune bibliothèque C : ni Qt, ni Mesa, ni fontconfig.
@@ -14,10 +15,12 @@ libc = "=0.2.191"
 memmap2 = "=0.9.12"
 resvg = { version = "=0.51.0", default-features = false, features = ["svgz"] }
 swash = "=0.2.11"
+tokio = { version = "=1.54.2", default-features = false, features = ["rt", "rt-multi-thread"] } # le contexte des tâches de zbus (voir src/exec.rs)
 wayland-client = "=0.31.15"
 wayland-protocols = { version = "=0.32.13", features = ["client", "staging", "unstable"] }
 wayland-protocols-plasma = { version = "=0.3.12", features = ["client"] }
 wayland-protocols-wlr = { version = "=0.3.12", features = ["client"] }
+zbus = { version = "=5.19.0", default-features = false, features = ["tokio", "blocking-api"] } # D-Bus : icônes des applis (StatusNotifierItem), batterie, réseau ; exécuteur tokio, sans les fils des bibliothèques async-io et blocking
 
 [features]
 acces = ["dep:accesskit", "dep:accesskit_unix"] # liaison avec le lecteur d'écran, pour en mesurer le prix

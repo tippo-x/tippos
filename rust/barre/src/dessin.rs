@@ -34,8 +34,9 @@ pub fn verre(c: &Couleurs) -> Verre {
     if c.clair { Verre { barre: (c.fond, 0.756), fond: 0.48, liseres: [0.95, 0.775, 0.6], ombre: 0.11 } } else { Verre { barre: ([16, 16, 46], 0.373), fond: 0.30, liseres: [0.36, 0.23, 0.1], ombre: 0.34 } }
 }
 /// Fond du Dock : teinte sur le flou de KWin, liseré plus lumineux en haut.
-pub fn cadre(p: &mut PixmapMut, l: f32, h: f32, s: f32, c: &Couleurs) {
-    let (v, r) = (verre(c), 22. * s);
+pub fn cadre(p: &mut PixmapMut, l: f32, h: f32, s: f32, c: &Couleurs) { cadre_arrondi(p, l, h, s, c, 22.) }
+pub fn cadre_arrondi(p: &mut PixmapMut, l: f32, h: f32, s: f32, c: &Couleurs, rayon: f32) {
+    let (v, r) = (verre(c), rayon * s);
     plaque(p, 0., 0., l, h, r, c.fond, v.fond);
     let e = s.round().max(1.);
     let mut b = PathBuilder::new(); arrondi(&mut b, 0., 0., l, h, r); arrondi(&mut b, e, e, l - 2. * e, h - 2. * e, r - e);
@@ -75,12 +76,38 @@ pub fn ombres(c: &Couleurs) -> [Pixmap; 8] {
 // ─── Icônes ───
 fn fichier(theme: &str, nom: &str) -> Option<PathBuf> {
     if nom.starts_with('/') { return Some(nom.into()) }
-    const DOSSIERS: [&str; 12] = ["apps/scalable", "scalable/apps", "apps/64", "apps/48", "512x512/apps", "256x256/apps", "128x128/apps", "96x96/apps", "64x64/apps", "48x48/apps", "32x32/apps", "places/scalable"];
+    const DOSSIERS: [&str; 18] = ["status/scalable", "actions/scalable", "status/22", "status/16", "symbolic/status", "symbolic/apps", "apps/scalable", "scalable/apps", "apps/64", "apps/48", "512x512/apps", "256x256/apps", "128x128/apps", "96x96/apps", "64x64/apps", "48x48/apps", "32x32/apps", "places/scalable"];
     let d = donnees();
     for t in [theme, "TippOS", "Colloid-Dark", "Colloid", "breeze", "hicolor"] { for s in DOSSIERS { for p in &d { for e in ["svg", "svgz", "png"] {
         let f = p.join(format!("icons/{t}/{s}/{nom}.{e}")); if f.exists() { return Some(f) }
     } } } }
     d.iter().flat_map(|p| ["svg", "png"].map(|e| p.join(format!("pixmaps/{nom}.{e}")))).find(|f| f.exists())
+}
+/// Icône d'une appli de la zone d'icônes : dans le dossier qu'elle indique, sinon dans le thème. Une icône « symbolique » prend la couleur du texte.
+pub fn icone_zone(theme: &str, nom: &str, dossier: &str, teinte: [u8; 3]) -> Option<Modele> {
+    let local = (!dossier.is_empty()).then(|| ["svg", "png"].map(|e| PathBuf::from(dossier).join(format!("{nom}.{e}")))).and_then(|f| f.into_iter().find(|f| f.exists()));
+    let f = local.or_else(|| fichier(theme, &format!("{nom}-symbolic"))).or_else(|| fichier(theme, nom))?;
+    if f.extension().is_some_and(|e| e == "png") { return Some(Modele::Image(Pixmap::load_png(&f).ok()?)) }
+    let mut t = std::fs::read_to_string(&f).ok()?;
+    if let Some(i) = t.find(".ColorScheme-Text{color:#") { // la couleur du thème est écrite dans le fichier : on met celle du texte
+        let a = i + ".ColorScheme-Text{color:".len();
+        if t.is_char_boundary(a + 7) { t.replace_range(a..a + 7, &format!("#{:02x}{:02x}{:02x}", teinte[0], teinte[1], teinte[2])) }
+    }
+    let o = usvg::Options { resources_dir: f.parent().map(Into::into), ..Default::default() };
+    usvg::Tree::from_data(t.as_bytes(), &o, &usvg::Resolvers::default()).ok().map(Modele::Trait)
+}
+/// Image envoyée par l'appli (ARGB 32 bits, octets dans l'ordre du réseau), redimensionnée dans un carré de `n` pixels, dans l'ordre des octets du tampon (BGRA).
+pub fn pixmap_zone(l: i32, h: i32, octets: &[u8], n: u32) -> Option<Pixmap> {
+    let mut source = Pixmap::new(l as u32, h as u32)?;
+    for (d, s) in source.data_mut().chunks_exact_mut(4).zip(octets.chunks_exact(4)) {
+        let a = s[0] as u32;
+        let m = |c: u8| ((c as u32 * a + 127) / 255) as u8; // les couleurs du tampon sont pré-multipliées
+        d.copy_from_slice(&[m(s[3]), m(s[2]), m(s[1]), s[0]]);
+    }
+    let mut p = Pixmap::new(n.max(1), n.max(1))?;
+    let e = n as f32 / l.max(h) as f32;
+    p.draw_pixmap(0, 0, source.as_ref(), &PixmapPaint { quality: FilterQuality::Bicubic, ..Default::default() }, Transform::from_row(e, 0., 0., e, (n as f32 - l as f32 * e) / 2., (n as f32 - h as f32 * e) / 2.), None);
+    Some(p)
 }
 #[allow(clippy::large_enum_variant)]
 pub enum Modele { Trait(usvg::Tree), Image(Pixmap) }
@@ -154,6 +181,16 @@ impl Texte {
             s.shape_with(|g| for g in g.glyphs { l.push(Lettre { police: p, id: g.id, x: x + g.x, y: g.y }); x += g.advance });
         }
         Ligne { lettres: l, largeur: x, taille, graisse }
+    }
+    /// « ven. 18 déc.  03:06 » comme l'horloge de KDE : les chiffres de même largeur seulement dans l'heure, pas dans la date (sinon elle est 9 px plus large).
+    pub fn date_heure(&mut self, jour: &str, heure: &str, taille: f32, graisse: f32) -> Ligne {
+        let mut a = self.mettre_en_ligne(&format!("{jour}\u{2002}"), taille, graisse, false);
+        a.largeur += taille / 14.; // KDE laisse 1 px de plus entre la date et l'heure (mesuré sur les captures)
+        let b = self.mettre_en_ligne(heure, taille, graisse, true);
+        let x = a.largeur;
+        a.lettres.extend(b.lettres.into_iter().map(|l| Lettre { x: l.x + x, ..l }));
+        a.largeur += b.largeur;
+        a
     }
     /// Coupe avec « … » au-delà de `max`.
     pub fn ligne_bornee(&mut self, texte: &str, taille: f32, graisse: f32, max: f32) -> Ligne {

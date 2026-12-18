@@ -15,7 +15,7 @@ def remettre(f): vm.sh(f"cp -p {f} {CFG}; cp -p {f}.rc {RC}")
 PREPARER = f"""systemctl disable --now uupd.timer tippos-maj-notif.timer 2>/dev/null; mkdir -p /etc/plasmalogin.conf.d /etc/tippos /var/tmp/barre; chmod 755 /var/tmp/barre
 useradd -m -G wheel -c 'Compte essai' {COMPTE}; install -d -o {COMPTE} -g {COMPTE} /home/{COMPTE}/.local /home/{COMPTE}/.local/state /home/{COMPTE}/.local/state/tippos /home/{COMPTE}/.local/share /home/{COMPTE}/.local/share/applications; install -o {COMPTE} -g {COMPTE} /dev/null /home/{COMPTE}/.local/state/tippos/bienvenue
 echo fr:oss > /etc/tippos/clavier; ln -sf ../usr/share/zoneinfo/Europe/Paris /etc/localtime; localectl set-locale LANG=fr_FR.UTF-8
-for f in tippos-barre tippos-barre-acces; do curl -sf http://10.0.2.2:8123/$f -o /var/tmp/barre/$f; done; chmod 755 /var/tmp/barre/tippos-*; chcon -t bin_t /var/tmp/barre/tippos-*
+for f in tippos-barre tippos-barre-acces sni_essai; do curl -sf http://10.0.2.2:8123/$f -o /var/tmp/barre/$f; done; chmod 755 /var/tmp/barre/tippos-* /var/tmp/barre/sni_essai; chcon -t bin_t /var/tmp/barre/tippos-* /var/tmp/barre/sni_essai
 printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > /etc/plasmalogin.conf.d/60-essai.conf; restorecon -R /etc/plasmalogin.conf.d /etc/tippos /etc/localtime /home/{COMPTE}; ls -lZ /var/tmp/barre"""
 def poser(chemin, texte): vm.sh(f"echo {base64.b64encode(texte.encode()).decode()} | base64 -d > {chemin}; chmod 755 {chemin}")
 def dans_session(c, delai=30): return vm.sh(f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env HOME=/home/{COMPTE} XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus WAYLAND_DISPLAY=wayland-0 {c}", delai)
@@ -51,12 +51,58 @@ def pese(attente, duree, *noms):
     r = vm.sh(f"python3 /var/tmp/barre/pese.py {attente} {duree} {' '.join(noms)}", attente + duree + 30) or ""
     try: return json.loads(r[r.index("{"):])
     except ValueError: raise Echec(f"pesée illisible : {r[-300:]}")
+def zone_ecart(nom):
+    """Compare la zone d'icônes (le quart droit de la barre) des deux captures : écart moyen sur 255, puis après le meilleur décalage d'ensemble."""
+    k = float(nom.split("-")[1]) if nom.startswith("echelle-") else 1.0
+    h, x0 = round(34 * k), round(1920 - 520 * k)
+    a, b = [np.asarray(Image.open(f"{o.sortie}/{nom}-{q}.png").convert("RGB")).astype(np.int16)[:h, x0:] for q in ("kde", "rust")]
+    # la partie de gauche de la zone (icônes) sans l'heure : de x0 à 20 + 140 px avant le bord gauche de l'heure
+    def ec(dx, dy):
+        u = a[4:h - 4, 8:-8]; v = np.roll(np.roll(b, dy, 0), dx, 1)[4:h - 4, 8:-8]; return float(np.abs(u - v).mean())
+    meilleur = min(((ec(dx, dy), dx, dy) for dx in range(-3, 4) for dy in range(-3, 4)), key=lambda e: e[0])
+    s = f"zone {nom} : écart moyen {ec(0, 0):.2f}/255 ; au meilleur décalage ({meilleur[1]:+d}, {meilleur[2]:+d}) px : {meilleur[0]:.2f}"
+    print("  ", s, flush=True); open(f"{o.sortie}/ecarts.txt", "a").write(s + "\n")
+    # Décalage de chaque icône : les colonnes occupées de la zone KDE, groupées, puis le meilleur décalage horizontal de chaque groupe
+    fond = np.median(a[4:h - 4], axis=1, keepdims=True); act = (np.abs(a[4:h - 4] - fond).max(2) > 40).any(0); runs, debut, trou = [], None, 0
+    for i, v in enumerate(act):
+        if v:
+            if debut is None: debut = i
+            fin, trou = i, 0
+        elif debut is not None:
+            trou += 1
+            if trou > 3: runs.append((debut, fin)); debut = None
+    if debut is not None: runs.append((debut, fin))
+    seg = []
+    for (i, j) in runs:
+        if j - i < 5: continue
+        u = a[4:h - 4, max(0, i - 3):j + 4]; e = min((float(np.abs(u - np.roll(b, dx, 1)[4:h - 4, max(0, i - 3):j + 4]).mean()), dx) for dx in range(-4, 5)); seg.append(f"x={x0 + i} l={j - i + 1} dx={e[1]:+d} ({e[0]:.1f})")
+    s2 = f"zone {nom} : icônes (position, largeur, décalage Rust-KDE) : " + " ; ".join(seg); print("  ", s2, flush=True); open(f"{o.sortie}/ecarts.txt", "a").write(s2 + "\n")
+    g = np.concatenate([a, b, np.abs(a - b).clip(0, 255) * 4], 0).clip(0, 255).astype(np.uint8)
+    Image.fromarray(g).resize((g.shape[1] * 3, g.shape[0] * 3), Image.NEAREST).save(f"{o.sortie}/zone-{nom}.png")
 def kde_puis_rust(nom, faire=lambda: None, env=""):
     """La même scène avec chaque barre."""
-    plasma("complet"); faire(); vm.souris(*REPOS); time.sleep(2); garder(f"{nom}-kde"); plasma("sans barre ni Dock"); r = rust(env); time.sleep(1); garder(f"{nom}-rust"); return r
+    plasma("complet"); faire(); vm.souris(*REPOS); time.sleep(2); garder(f"{nom}-kde"); plasma("sans barre ni Dock"); r = rust(env); time.sleep(1); garder(f"{nom}-rust")
+    try: zone_ecart(nom)
+    except Exception: traceback.print_exc()
+    return r
+def clic_droit(x, y):
+    vm.souris(x, y); time.sleep(.25)
+    for bas in (True, False): vm.qmp("input-send-event", events=[{"type": "btn", "data": {"down": bas, "button": "right"}}]); time.sleep(.1)
+def gestes_zone(suf=""):
+    """Clics sur les fausses applis dans la barre Rust (positions de KDE : disque bleu 1618, haut-parleur 1584, réseau 1652, flèche 1716) : menu, sous-menu, infobulle, clic gauche, flèche des icônes masquées."""
+    clic_droit(1618, 17); time.sleep(2.5); garder(f"menu{suf}-rust"); vm.souris(1530, 61); time.sleep(.5); garder(f"menu-survol{suf}-rust")
+    vm.souris(1530, 160); time.sleep(2); garder(f"sous-menu{suf}-rust"); vm.souris(1530, 61); time.sleep(.5)
+    vm.clic(1530, 61); time.sleep(1.5)
+    vm.souris(1618, 17); time.sleep(1.5); garder(f"bulle{suf}-rust"); vm.souris(1652, 17); time.sleep(1.5); garder(f"bulle-reseau{suf}-rust"); vm.souris(*REPOS); time.sleep(.5)
+    vm.clic(1584, 17); time.sleep(1); vm.clic(1716, 17); time.sleep(2); garder(f"fleche{suf}-rust"); vm.clic(960, 540); time.sleep(1)
+    print(dans_session("journalctl --user -u sni-essai --no-pager -o cat -n 15"), flush=True)
+    print(dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 15"), flush=True)
 
 def vues():
+    dans_session("systemd-run --user --collect --quiet --unit=sni-essai /var/tmp/barre/sni_essai"); time.sleep(4)
     print(kde_puis_rust("sombre"), dans_session("systemctl --user status tippos-barre --no-pager -n 20"), flush=True)
+    try: gestes_zone()
+    except Exception: traceback.print_exc()
     vm.souris(892, 1040); time.sleep(1.5); garder("loupe-rust"); vm.clic(858, 1040); time.sleep(8); vm.souris(*REPOS); garder("fichiers-rust"); lancer = lambda c, n: dans_session(f"systemd-run --user --collect --quiet --unit=essai-{n} {c}")
     lancer("tippos-jeux", "jeux"); lancer("systemsettings", "reglages"); time.sleep(12); garder("fenetres-rust"); vm.clic(824, 1040); time.sleep(2); vm.souris(*REPOS); garder("activee-rust")
     print(dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 30"), flush=True)
@@ -67,6 +113,33 @@ def vues():
     plasma("sans barre ni Dock"); rust("-E LANG=ja_JP.UTF-8 -E LC_ALL=ja_JP.UTF-8 "); time.sleep(1); garder("japonais-rust"); rust_stop()
     dans_session("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence clair", 60); time.sleep(4); kde_puis_rust("clair"); rust_stop()
     dans_session("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence sombre", 60); time.sleep(4)
+
+ECHANT = """pid=$(pgrep -u essai -x tippos-barre | head -1)
+for i in $(seq 16); do for t in /proc/$pid/task/*; do echo "$(cat $t/comm) $(cut -d' ' -f1-4 $t/syscall)"; done; sleep 0.25; done | sort | uniq -c | sort -rn | head -24"""
+def reveils():
+    """Qui réveille la barre Rust au repos : réveils par fil, avec chaque source coupée à tour de rôle, et ce que chaque fil attend."""
+    plasma("sans barre ni Dock"); vm.souris(*REPOS); poser("/var/tmp/barre/echant.sh", ECHANT)
+    for sans in ("", "systeme", "dbus", "dbus,systeme,son"):
+        rust(f"-E TIPPOS_SANS={sans} "); time.sleep(15); r = pese(0, 30, "tippos-barre")["tippos-barre"]
+        print(f"RÉVEILS sans « {sans} » : {r['reveils']} en 30 s, par fil {r['reveils_par_fil']}, {r['fils']} fils", flush=True)
+        if not sans:
+            print("ATTENTE des fils (nombre, fil, appel système) :\n" + (vm.sh("bash /var/tmp/barre/echant.sh", 40) or ""), flush=True)
+            dans_session("pactl set-sink-volume @DEFAULT_SINK@ 30%"); time.sleep(2); dans_session("pactl set-sink-mute @DEFAULT_SINK@ 1"); time.sleep(2); dans_session("pactl set-sink-mute @DEFAULT_SINK@ 0"); time.sleep(2)
+            print("SON (journal de la barre) :", dans_session("journalctl --user -u tippos-barre --no-pager -o cat --since=-12s | grep -E '^son'"), flush=True)
+    rust_stop()
+def observateur():
+    """Notre propre StatusNotifierWatcher SANS plasmashell : on arrête plasmashell, la barre prend le nom, les fausses applis se réinscrivent chez elle, puis mêmes gestes (menu, sous-menu, infobulles, flèche) devant cet observateur."""
+    plasma("sans barre ni Dock"); dans_session("systemctl --user stop plasma-plasmashell", 60); time.sleep(3)
+    prop = lambda: dans_session("busctl --user list --no-pager | grep -E 'StatusNotifierWatcher|tippos|kded|plasmashell'")
+    print("observateur, plasmashell arrêté :", prop(), flush=True)
+    rust(); time.sleep(8)
+    print("observateur, barre lancée :", prop(), flush=True)
+    print(dans_session("busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems"), flush=True)
+    vm.souris(*REPOS); garder("observateur-rust")
+    try: gestes_zone("-obs")
+    except Exception: traceback.print_exc()
+    print(dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 40 | grep -v images"), flush=True)
+    rust_stop()
 
 def zones(a): return np.concatenate([a[:34, :400].reshape(-1, 3), a[:34, 1760:].reshape(-1, 3), a[1010:1072, 746:1175].reshape(-1, 3)])
 def apparition(arreter, demarrer):
@@ -82,7 +155,7 @@ def loupe(nom, *noms):
     b = pese(0, 0, *noms); d = time.monotonic() - t; i = ecran(); Image.fromarray(i).save(f"{o.sortie}/pendant-loupe-{nom}.png"); e = ecart(repos[1010:1072, 746:1175], i[1010:1072, 746:1175]); print(f"   loupe, {nom} : {e:.1%} du Dock a changé", flush=True); vm.souris(*REPOS); return {k: round(100 * (b[k]["calcul"] - a[k]["calcul"]) / d, 2) for k in a if k in b and k != "utilise"}
 def session(c): return f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env HOME=/home/{COMPTE} XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus {c}"
 def mesures():
-    m = {v: [] for v in [*VARIANTES, "prototype", "prototype et AccessKit"]}; noms = ("plasmashell", "kwin_wayland", "tippos-barre")
+    m = {v: [] for v in ["mêmes fonctions que le prototype", "prototype"]}; noms = ("plasmashell", "kwin_wayland", "tippos-barre", "pactl")
     for tour in range(3):
         for v in m:
             try:
@@ -91,19 +164,14 @@ def mesures():
                 else: plasma(v)
                 if not tour: garder(f"mesure-{list(m).index(v)}")
                 r = pese(40, 60, *noms); assert not v.startswith("prototype") or "tippos-barre" in r, "le prototype ne tourne pas"
-                if v == "prototype":
-                    r["loupe"] = loupe("rust", *noms); r["apres_loupe"] = pese(5, 0, *noms)["tippos-barre"]["pss"]; r["apparition"] = apparition(rust_stop, session(LANCER.format(""))); r["journal"] = dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 12")
-                elif v == "complet":
-                    r["loupe"] = loupe("kde", *noms); r["apparition"] = apparition(lambda: dans_session("systemctl --user stop plasma-plasmashell", 60), session("systemctl --user start plasma-plasmashell"))
                 m[v].append(r); print(f"── {tour + 1}, {v} : " + " ; ".join(f"{k} {x['pss']:.1f} Mo, {x['cpu'] / .6:.2f} %, {x['reveils']} réveils" if isinstance(x, dict) and "pss" in x else f"{k} {x}" for k, x in r.items()), flush=True)
             except (Echec, AssertionError) as e: print(f"── {tour + 1}, {v} : MANQUÉ, {e}", flush=True)
             json.dump(m, open(f"{o.sortie}/mesures.json", "w"), ensure_ascii=False, indent=1)
-    med = lambda v, f: statistics.median(f(r) for r in m[v]) if m[v] else float("nan"); vide = med("sans barre ni Dock", lambda r: r["plasmashell"]["pss"]); videu = med("sans barre ni Dock", lambda r: r["utilise"])
+    med = lambda v, f: statistics.median(f(r) for r in m[v]) if m[v] else float("nan"); vide = 195.9; videu = 1165.0  # plasmashell sans barre ni Dock et mémoire utilisée, mesurés au banc précédent (non remesurés ici)
     l = ["| Disposition | plasmashell, PSS | part en plus | barre Rust, PSS | KWin, PSS | mémoire du système en plus | processeur au repos | réveils/min |", "|---|---|---|---|---|---|---|---|"]
     for v in m:
         g = lambda q, c: med(v, lambda r: r.get(q, {}).get(c, 0)); q = "tippos-barre" if v.startswith("prototype") else "plasmashell"
-        l.append(f"| {v} | {g('plasmashell', 'pss'):.1f} | {g('plasmashell', 'pss') - vide:+.1f} | {g('tippos-barre', 'pss'):.1f} | {g('kwin_wayland', 'pss'):.1f} | {med(v, lambda r: r['utilise']) - videu:+.1f} | {g(q, 'cpu') / .6:.2f} % | {g(q, 'reveils'):.0f} |")
-    for v in ("complet", "prototype"): l += ["", f"{v} : loupe {[r['loupe'] for r in m[v]]} ; première image complète (ms) {[r['apparition'] for r in m[v]]}"]
+        l.append(f"| {v} | {g('plasmashell', 'pss'):.1f} | {g('plasmashell', 'pss') - vide:+.1f} | {g('tippos-barre', 'pss') + g('pactl', 'pss'):.1f} | {g('kwin_wayland', 'pss'):.1f} | {med(v, lambda r: r['utilise']) - videu:+.1f} | {g(q, 'cpu') / .6:.2f} % | {g(q, 'reveils'):.0f} |")
     t = "\n".join(l); print(t, flush=True); open(f"{o.sortie}/mesures.md", "w").write(t)
     if (s := os.environ.get("GITHUB_STEP_SUMMARY")): open(s, "a").write(t)
 
@@ -117,6 +185,9 @@ def tout():
     time.sleep(10); dans_session("kbuildsycoca6 2>/dev/null", 60); dans_session("systemctl --user stop plasma-plasmashell", 60); sauver("/var/tmp/barre/0.cfg"); print(vm.sh(f"cat {RC}"), flush=True)
     try: vues()
     except Exception: traceback.print_exc()
+    for f in (reveils, observateur):
+        try: f()
+        except Exception: traceback.print_exc()
     if o.mesures: mesures()
 try: tout(); code = 0
 except Exception: traceback.print_exc(); code = 1; vm.eteinte() or vm.capture("echec")
