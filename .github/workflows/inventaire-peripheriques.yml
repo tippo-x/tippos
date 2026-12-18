@@ -20,7 +20,7 @@ jobs:
           echo "2. session : $(systemctl --global is-enabled tippos-input-remapper.service)"
           systemd-analyze verify /usr/lib/systemd/system/input-remapper.service 2>&1 | grep -i remapper || echo "   vérification système : rien à redire"
           systemd-analyze --user verify /usr/lib/systemd/user/tippos-input-remapper.service 2>&1 | grep -i remapper || echo "   vérification session : rien à redire"
-          C=$(sed -n 's/^|/|/p' /usr/lib/systemd/system/input-remapper.service.d/10-tippos.conf)
+          C=$(grep '^Condition'/usr/lib/systemd/system/input-remapper.service.d/10-tippos.conf)
           mkdir -p /var/home/ana; ls -ld /home
           echo "3. personne n'a réglé : $(systemd-analyze condition $C 2>&1 | tail -1)"
           mkdir -p /var/home/ana/.config/input-remapper-2 && echo '{"version": "2"}' > /var/home/ana/.config/input-remapper-2/config.json

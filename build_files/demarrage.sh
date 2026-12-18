@@ -10,9 +10,9 @@ for u in $INUTILES; do systemctl disable "$u.service" 2>/dev/null; done
 #    Avant : éteint pour tous, donc les réglages faits dans l'appli étaient perdus à chaque redémarrage.
 mkdir -p "$D/input-remapper.service.d"; cat > "$D/input-remapper.service.d/10-tippos.conf" <<'U'
 [Unit]
-|ConditionPathExistsGlob=/var/home/*/.config/input-remapper-2/config.json
-|ConditionPathExistsGlob=/home/*/.config/input-remapper-2/config.json
-|ConditionPathExistsGlob=/root/.config/input-remapper-2/config.json
+# /home mène à /var/home ; « | » : une seule des deux suffit
+ConditionPathExistsGlob=|/var/home/*/.config/input-remapper-2/config.json
+ConditionPathExistsGlob=|/home/*/.config/input-remapper-2/config.json
 U
 # 2. Utiles, mais pas avant le bureau : lancés 25 secondes après le démarrage, sans se bousculer
 APRES="tuned.service tuned-ppd.service ModemManager.service smartd.service bootloader-update.service cardwired.service thermald.service intel_lpmd.service lm_sensors.service cups.service cups.path avahi-daemon.service chronyd.service auditd.service firewalld.service tippos-variante.service"
