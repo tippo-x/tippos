@@ -3,6 +3,7 @@
 #   fabriquer.sh <version Fedora> <dossier de sortie> [option de démarrage]       à lancer en root dans un conteneur Fedora
 #   SYSTEMES="tippos-amd tippos" fabriquer.sh …   clé complète : ces images sont DANS la clé (dossier systeme/), rien n'est téléchargé pendant l'installation.
 #     Leur signature est vérifiée ici. Les morceaux sont copiés tels quels : le système installé reconnaît ceux qu'il a déjà, et ses mises à jour restent petites.
+#   LISTE_APPLIS=<applis.txt> en plus : les applis de base y sont aussi (dossier applis/, dépôt Flatpak signé par Flathub), le premier démarrage ne télécharge plus rien.
 #   L'option (« tippos.essai » : installer la version d'essai) ne sert qu'aux essais automatiques, jamais à l'ISO publiée.
 set -euxo pipefail
 F=$1; SORTIE=$2; W=$(mktemp -d); ICI=$(cd "$(dirname "$0")" && pwd)
@@ -35,6 +36,8 @@ if [ -n "${SYSTEMES:-}" ]; then
   echo '{"default":[{"type":"reject"}],"transports":{"docker":{"ghcr.io/tippo-x":[{"type":"sigstoreSigned","keyPath":"/cosign.pub","signedIdentity":{"type":"matchRepository"}}]}}}' > politique.json
   for i in $SYSTEMES; do for k in 1 2 3 4 5; do skopeo --policy politique.json copy -q --preserve-digests --remove-signatures --retry-times 3 "docker://ghcr.io/tippo-x/$i:$E" "oci:ajout/systeme:$i" && break; [ $k = 5 ] && exit 1; sleep 10; done; done
   du -sh ajout/systeme; COMPLETE=(--add ajout/systeme); NOM=TippOS-complet
+  # Applis de base dans la clé (dépôt Flatpak hors ligne) : sans elles, elles sont téléchargées au premier démarrage
+  if [ -n "${LISTE_APPLIS:-}" ]; then bash "$ICI/applis-cle.sh" "$LISTE_APPLIS" ajout/depot-applis && mv ajout/depot-applis/.ostree/repo ajout/applis && mv ajout/depot-applis/tippos-liste.txt ajout/applis/ && du -sh ajout/applis && COMPLETE+=(--add ajout/applis); fi
 fi
 NOM=${NOM:-TippOS-installation}
 mkksiso --volid TIPPOS --add ajout/images "${COMPLETE[@]}" -R 'set default="1"' 'set default="0"' -R 'set timeout=60' "search --no-floppy --set=root -l TIPPOS; source /images/tippos/menu.cfg" "$ISO" "$SORTIE/$NOM.iso"
