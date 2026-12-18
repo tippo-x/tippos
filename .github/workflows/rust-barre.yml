@@ -33,7 +33,7 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[compile]') && !contains(github.event.head_commit.message, '[rapide]')"
     runs-on: ubuntu-26.04
     timeout-minutes: 130
-    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai", MODE: "${{ contains(github.event.head_commit.message, '[mesures]') && '--mesures' || '' }}" }
+    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai", MODE: "${{ contains(github.event.head_commit.message, '[mesures]') && '--mesures' || '' }}", ETAPES: "${{ contains(github.event.head_commit.message, '[nouveau]') && '--etapes sousmenu,panneau,echelles,memoire' || '' }}" }
     steps:
       - run: echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -43,7 +43,7 @@ jobs:
         with: { name: programme, path: /tmp/programme }
       - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf python3-numpy python3-pil && sudo chmod 666 /dev/kvm
       - run: sudo bash iso/tests/regard/disque.sh "$IMAGE" /tmp/disque/tippos.raw && sudo chown "$USER" /tmp/disque/tippos.raw && sudo podman image inspect "$IMAGE" --format '{{.Digest}}'
-      - run: python3 -B rust/barre/essai/session.py --disque /tmp/disque/tippos.raw --programme /tmp/programme --sortie resultats $MODE
+      - run: python3 -B rust/barre/essai/session.py --disque /tmp/disque/tippos.raw --programme /tmp/programme --sortie resultats $MODE $ETAPES
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: session, path: resultats, retention-days: 14 }
