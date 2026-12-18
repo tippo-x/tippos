@@ -68,7 +68,7 @@ nmcli connection add type ethernet ifname $n con-name tp2 ipv4.method manual ipv
     preuve("imprimante : IPP Everywhere simulée découverte par mDNS, elle apparaît seule dans la liste des destinations", "Imprimante" in (vm.sh("lpstat -e") or ""), f"{delai:.0f} s après la carte réseau ; avahi depuis : " + (vm.sh("systemctl show avahi-daemon -p ActiveEnterTimestamp --value; date '+%F %T'") or ""))
     print("   destinations vues par les applis (cupsEnumDests, sans rien ajouter) :", vm.sh("lpstat -e; lpstat -v 2>&1 | head -3; lpstat -p 2>&1 | head -3; grep -v '^#' /etc/cups/cups-browsed.conf | grep -v '^$'"), flush=True)
     uri = re.search(r"(dnssd://\S+)", vu())[1]
-    print("   ajout sans pilote :", vm.sh(f"lpadmin -p simulee -E -v "{uri}" -m everywhere 2>&1; lpstat -p simulee; lpoptions -p simulee | head -c 300", 90), flush=True)
+    print("   ajout sans pilote :", vm.sh(f"lpadmin -p simulee -E -v '{uri}' -m everywhere 2>&1; lpstat -p simulee; lpoptions -p simulee | head -c 300", 90), flush=True)
     print("   impression :", vm.sh("lp -d simulee /usr/share/cups/data/testprint 2>&1", 30), flush=True)
     attendre(lambda: any(f.endswith((".pdf", ".pwg", ".urf", ".jpg", ".ras")) or "." in f for f in os.listdir("/tmp/p2-spool")) if os.path.isdir("/tmp/p2-spool") else False, 90, "rien n'est arrivé à l'imprimante simulée", 3)
     recu = sorted(os.listdir("/tmp/p2-spool")); preuve("imprimante : la page d'essai est arrivée à l'imprimante simulée, sans pilote", recu, recu)
