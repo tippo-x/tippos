@@ -33,13 +33,13 @@ class VM:
         subprocess.run(["cp", OVMF.format("VARS"), f"{dossier}/vars.fd"], check=True)          # mémoire du micrologiciel, gardée d'un démarrage à l'autre
 
     # ─── Marche et arrêt ───
-    def demarrer(s, disques, iso=None, ram="8G", coeurs=4):
+    def demarrer(s, disques, iso=None, ram="8G", coeurs=4, affichage=None):
         """disques : [(fichier, modèle affiché)]. Avec une ISO, la machine démarre dessus et s'éteint au lieu de redémarrer."""
         for f in ("qmp.sock", "agent.sock"):
             if os.path.exists(f"{s.d}/{f}"): os.remove(f"{s.d}/{f}")
         c = ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-cpu", "host", "-smp", str(coeurs), "-m", ram, "-display", "none", *(["-no-reboot"] if iso else []),
              "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF.format('CODE')}", "-drive", f"if=pflash,format=raw,file={s.d}/vars.fd",
-             "-device", f"virtio-vga,xres={LARGEUR},yres={HAUTEUR}", "-device", "virtio-scsi-pci,id=scsi",
+             "-device", affichage or f"virtio-vga,xres={LARGEUR},yres={HAUTEUR}", "-device", "virtio-scsi-pci,id=scsi",
              "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0", "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "virtio-rng-pci",
              "-audiodev", "none,id=a", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a",
              "-device", "virtio-serial-pci", "-chardev", f"socket,id=agent,path={s.d}/agent.sock,server=on,wait=off", "-device", "virtserialport,chardev=agent,name=essais",
