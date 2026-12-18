@@ -13,8 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        etat: [avant, trim, aot]
-        outil: [film, poids]
+        etat: [aot]
+        outil: [film, poids, fonc]
     env: { BASE: "ghcr.io/tippo-x/tippos-amd:essai" }
     steps:
       - run: |
@@ -43,6 +43,9 @@ jobs:
       - name: Peser KWin
         if: matrix.outil == 'poids'
         run: mkdir -p sortie && python3 -B iso/tests/poids/mesure.py --disque /tmp/disque/tippos.raw --sortie sortie --mode vue --tours 3 --fin "$FIN"
+      - name: Essayer la recherche, la fermeture et le secours
+        if: matrix.outil == 'fonc'
+        run: mkdir -p sortie && python3 -B iso/tests/poids/mesure.py --disque /tmp/disque/tippos.raw --sortie sortie --mode vuefonc --fin "$FIN"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "${{ matrix.outil }}-${{ matrix.etat }}", path: sortie, compression-level: 0, retention-days: 7 }

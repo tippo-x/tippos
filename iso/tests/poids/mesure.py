@@ -153,6 +153,17 @@ def vue():
         touche("Overview"); time.sleep(4); vm.capture(f"vue-rouverte-{tour}"); V["rouverte"].append(poids()); touche("Overview"); time.sleep(6); V["refermee"].append(poids())
         print(f"── tour {tour + 1} :", {k: v[-1] for k, v in V.items()}, "; journal :", vm.sh("journalctl -b --no-pager | grep -a 'Vue TippOS' | tail -3"), flush=True); garder("vue", V)
     print("── médianes (Mo, KWin) :", {k: statistics.median(v) for k, v in V.items()}, flush=True)
+def vuefonc():
+    """La vue d'ensemble marche : ouverture, recherche, fermeture ; puis, notre effet absent, celle de KDE."""
+    touche = lambda n: dans_session(f"busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component invokeShortcut s '{n}'")
+    charges = lambda: dans_session("busctl --user get-property org.kde.KWin /Effects org.kde.kwin.Effects loadedEffects", 10) or ""
+    redemarrer(); bureau_pret(); time.sleep(30); dans_session("systemd-run --user --collect --quiet --unit=fonc-a dolphin --new-window /usr"); time.sleep(8)
+    R["vuefonc"] = {"effets": charges()}; touche("Overview"); time.sleep(4); vm.capture("1-ouverte")
+    for c in "term": vm.touche(c)
+    time.sleep(3); vm.capture("2-recherche"); vm.touche("esc"); time.sleep(1.5); vm.touche("esc"); time.sleep(2); vm.capture("3-fermee")
+    R["vuefonc"]["kwin_vivant"] = bool(kwin_pid()); vm.sh(f"printf '%s\\n' '[Plugins]' 'tippos_vueEnabled=false' 'overviewEnabled=true' >> /home/{COMPTE}/.config/kwinrc; chown {COMPTE}: /home/{COMPTE}/.config/kwinrc")
+    dans_session("qdbus-qt6 org.kde.KWin /KWin reconfigure"); time.sleep(4); R["vuefonc"]["effets_secours"] = charges(); touche("Overview"); time.sleep(4); vm.capture("4-secours-kde"); touche("Overview"); time.sleep(3)
+    R["vuefonc"]["kwin_vivant_apres"] = bool(kwin_pid()); print("──", R["vuefonc"], flush=True); garder("vuefonc", R["vuefonc"])
 def attente():
     """L'écran d'attente part-il trop tôt ou trop tard ? Filme la fin : quand s'en va-t-il, et quelque chose bouge-t-il encore après ?"""
     import numpy as np
@@ -167,7 +178,7 @@ def attente():
             # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
             vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
-modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "vue": vue, "pr": pr, "endurance": endurance}
+modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "vue": vue, "vuefonc": vuefonc, "pr": pr, "endurance": endurance}
 
 def bilan():
     L = []; med = statistics.median

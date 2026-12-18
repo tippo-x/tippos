@@ -5,7 +5,7 @@ Si notre vue échoue, la coquille (vue.Main.qml) ouvre celle de KWin, toujours p
 import json, os, re, shutil, sys
 try: import mesures as M
 except Exception as e: sys.exit(f"mesures.py illisible ({e}) : la vue d'ensemble garde celle de KWin")
-AOT = False                                                            # vrai : le QML est compilé à la construction (qt_add_qml_module) et non à la première lecture
+AOT = True                                                            # vrai : le QML est compilé à la construction (qt_add_qml_module) et non à la première lecture
 ICI = os.path.dirname(os.path.abspath(__file__)); SRC, O, V = sys.argv[1:4]
 VUE, TAS = f"{SRC}/src/plugins/overview", f"{SRC}/src/plugins/private/qml"
 os.makedirs(O, exist_ok=True)
