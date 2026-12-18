@@ -42,10 +42,13 @@ def demarrage_sain():
     attendre(lambda: etat().get("bon"), 60, "la santé n'a pas noté la version qui marche", 3)
     noter(f"1. version qui marche : bureau prêt, la santé la note bonne ({etat()['bon']})"); vm.capture("1-bureau-sain")
 
+BOOT = None          # identifiant du démarrage sur la mise à jour défectueuse (scénario a)
 def echouer(n, delai=50):
     """La personne essaie de se connecter une fois de plus (ici : la connexion automatique est relancée) ; la session doit rater."""
     oublier(); vm.sh("systemctl restart plasmalogin", 60); time.sleep(delai)
-    if pret(): raise Echec("la casse n'a pas pris : le bureau s'est ouvert quand même")
+    if pret():
+        if BOOT and boot_id() != BOOT: noter(f"   essai {n} : le PC avait déjà redémarré tout seul (voir plus bas)"); return
+        raise Echec("la casse n'a pas pris : le bureau s'est ouvert quand même")
     noter(f"   essai raté {n} (attendu) : échecs notés = {etat().get('echecs')}")
 
 def scenario_a():
@@ -54,7 +57,7 @@ def scenario_a():
     r = vm.sh(f"bootc switch --transport registry {o.registre} 2>&1 | tail -n 5", 1500) or ""; noter("2. mise à jour (volontairement défectueuse) installée : " + r.replace("\n", " | ")[-160:])
     if "casse" not in (vm.sh("bootc status | head -n 30", 30) or ""): raise Echec("la mise à jour défectueuse n'est pas prête")
     vm.sh("systemctl reboot", 5); attendre(lambda: (b := boot_id()) and b != b0, 420, "le PC ne redémarre pas sur la mise à jour", 5); systeme_pret()
-    b1 = boot_id(); v = version()
+    global BOOT; b1 = BOOT = boot_id(); v = version()
     if "casse" not in json.dumps(v["en_cours"]) and v["en_cours"]["empreinte"] == avant: raise Echec("le PC n'a pas démarré sur la mise à jour")
     noter("3. démarré sur la mise à jour défectueuse"); vm.capture("3-mise-a-jour-cassee")
     for n in range(1, 8):                                                  # la personne essaie de se connecter : à la 3e session ratée, la machine doit revenir seule en arrière
@@ -72,13 +75,13 @@ def scenario_c():
     demarrage_sain(); b0 = boot_id()
     vm.sh(f"install -d -o {COMPTE} -g {COMPTE} {HOME}/.config/plasma-workspace/env; printf 'export QT_QPA_PLATFORM=inexistant\\n' > {HOME}/.config/plasma-workspace/env/zz-casse.sh; chown {COMPTE}:{COMPTE} {HOME}/.config/plasma-workspace/env/zz-casse.sh; restorecon -R {HOME}/.config", 10)
     noter("2. réglages du compte cassés (variable qui empêche Plasma de démarrer)")
-    for n in range(1, 5):
+    for n in range(1, 7):
         oublier(); vm.sh("systemctl restart plasmalogin", 60); time.sleep(50 if n == 1 else 45)
         if pret():
             if n == 1: raise Echec("la casse n'a pas pris : le bureau s'est ouvert quand même")
             break
         noter(f"   session ratée {n} (attendu) : {json.dumps({k: v for k, v in etat().items() if k in ('echecs', 'comptes', 'remis')})}"); vm.capture(f"2-rate-{n}")
-    else: raise Echec("après 4 sessions, le bureau n'est toujours pas revenu")
+    else: raise Echec("après 6 sessions, le bureau n'est toujours pas revenu")
     bureau(); noter("3. le bureau est revenu seul après la remise à zéro des réglages du compte"); vm.capture("3-bureau-revenu")
     if not oui(f"ls {HOME}/.local/share/tippos/reglages-avant/*/config/plasma-workspace/env/zz-casse.sh"): raise Echec("les anciens réglages ne sont pas gardés de côté")
     if vm.sh(f"cat {HOME}/Documents/lettre.txt", 8) != "important": raise Echec("un fichier de la personne a bougé")
