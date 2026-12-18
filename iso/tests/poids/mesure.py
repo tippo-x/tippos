@@ -75,8 +75,11 @@ def ouvertures():
         for _ in range(8):                                     # attendre un bureau calme avant de démarrer le chronomètre
             a = image(); time.sleep(1.2); b = image()
             if a is not None and b is not None and float((np.abs(a - b).max(2) > 12).mean()) < .0008: break
+        if n == "boutique" and phase == "froid":                  # le catalogue est préparé en arrière-plan quelques minutes après la connexion : on le laisse finir
+            try: attendre(lambda: vm.sh(f"ls /home/{COMPTE}/.cache/io.github.kolunmi.Bazaar/entry-cache", 8), 150, "catalogue de la Boutique préparé", 5)
+            except Echec as e: print(f"── {e} : la Boutique part de zéro", flush=True)
         base = b if b is not None else a; t0 = time.monotonic(); lancer_appli(n) if n in PROGRAMMES else ACTIONS[n]()
-        vu = dernier = None; prec = base
+        vu = dernier = None; prec = base; rempli = False
         while (t := time.monotonic() - t0) < maxi:
             i = image()
             if i is None: continue
@@ -84,7 +87,8 @@ def ouvertures():
             if vu is None and float((np.abs(i - base).max(2) > 12).mean()) > .01: vu = round(t, 2); dernier = t
             elif vu is not None and float((np.abs(i - prec).max(2) > 12).mean()) > .0008: dernier = t
             prec = i
-            if vu is not None and t - dernier > 2: break
+            if n == "boutique" and not rempli and len(np.unique(i[48:220, 100:380].reshape(-1, 3), axis=0)) > 800: rempli = True; dernier = t
+            if vu is not None and t - dernier > 2 and (rempli or n != "boutique"): break
         return {"vu": vu, "stable": round(dernier, 2) if dernier is not None else None}
     r = {n: {} for n in OUVERTURES}
     for phase in ("froid", "chaud"):
