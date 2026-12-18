@@ -22,9 +22,8 @@ if [ ${#MANQUE[@]} -gt 0 ]; then
 fi
 flatpak list --system --app --columns=application | grep -qx io.github.Faugus.faugus-launcher && { flatpak override --system --filesystem=home io.github.Faugus.faugus-launcher || true; }
 if [ ${#MANQUE[@]} -gt 0 ]; then
-  # --unused ne retire pas les anciennes versions d'objets : repair élague le dépôt de ce qu'aucune application n'utilise plus
+  # mesuré : ni --unused ni repair ne retirent d'anciennes versions ici (rien n'est gardé : le surplus en ligne est la pile de Chrome)
   flatpak uninstall --system -y --noninteractive --unused || true
-  flatpak repair --system || true
   du -sm /var/lib/flatpak | sed 's/^/après : /'
 fi
 [ $ECHEC = 0 ] || exit 1
