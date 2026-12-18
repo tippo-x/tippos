@@ -1,6 +1,10 @@
 #!/usr/bin/bash
 # Une barre du haut sur chaque écran (comme sur macOS) ; le Dock reste sur l'écran principal.
 # Lancé à l'ouverture de session et à chaque changement d'écrans (tippos-affichage). Un écran qui a déjà sa barre n'est pas touché : le choix de l'utilisateur est respecté.
+# Un seul écran branché (le cas le plus courant) : rien à faire, et surtout ne pas retarder l'ouverture de session
+# (ce script fait partie de tippos-affichage, que graphical-session.target attend). Mesuré le 18/12 : bureau 6 → 8 s sans ce test.
+n=0; for f in /sys/class/drm/card*-*/status; do [ "$(cat "$f" 2>/dev/null)" = connected ] && n=$((n + 1)); done
+[ "$n" -ge 2 ] || exit 0
 for i in 1 2 3 4 5 6 7 8 9 10; do busctl --user --timeout=5 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "print(panels().length)" >/dev/null 2>&1 && break; sleep 2; done
 sleep 1
 exec busctl --user --timeout=20 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s '
