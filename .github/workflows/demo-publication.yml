@@ -45,7 +45,7 @@ jobs:
           if [ "$CAS" = casse ]; then
             printf 'FROM %s@%s\nRUN systemctl mask plasmalogin.service\n' "$BASE" "$D" > Containerfile.casse
             sudo podman build -t casse -f Containerfile.casse .
-            sudo podman push --compression-format zstd --digestfile=/tmp/digestfile casse "$BASE:demo-candidat"
+            sudo podman push --authfile "$HOME/.docker/config.json" --compression-format zstd --digestfile=/tmp/digestfile casse "$BASE:demo-candidat"
             D=$(< /tmp/digestfile)
           else
             skopeo copy --all --preserve-digests docker://$BASE@$D docker://$BASE:demo-candidat
