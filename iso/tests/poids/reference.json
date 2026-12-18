@@ -1,5 +1,5 @@
 {
- "_": "Valeurs de la dernière image gardée (médiane de trois démarrages, machine GitHub sans carte graphique). Une image qui dépasse la marge déclenche un avertissement. À baisser à chaque progrès, jamais à monter sans l'expliquer dans le commit. Dernière : 298c7d4, run 50164735739 (18/12) ; mémoire gardée de 789ce96 (1 178).",
+ "_": "Valeurs de la dernière image gardée (médiane de trois démarrages, machine GitHub sans carte graphique). Une image qui dépasse la marge déclenche un avertissement. À baisser à chaque progrès, jamais à monter sans l'expliquer dans le commit. Dernière : 298c7d4, run 50164735739 (18/12) ; mémoire gardée de 789ce96 (1 178). Temps : marge 35 % (même image pesée deux fois chez GitHub : 4,8 puis 7,1 s de médiane).",
  "Mémoire utilisée (Mo)": {
   "valeur": 1178,
   "marge": 1.03
@@ -10,6 +10,6 @@
  },
  "→ écran d'attente parti": {
   "valeur": 6.06,
-  "marge": 1.15
+  "marge": 1.35
  }
 }
