@@ -19,4 +19,4 @@ jobs:
           systemctl is-enabled cups-browsed cups.socket cups.path avahi-daemon avahi-daemon.socket 2>&1
           echo "== qdbus"; which qdbus-qt6 qdbus6 busctl; echo "== monpc scanner"; grep -n -i -E "scan|kdeconnect|telephone" /usr/libexec/tippos/monpc | head -30
           S
-          sudo docker run --rm -v /tmp/v.sh:/v.sh:ro ghcr.io/tippo-x/tippos-amd:essai bash /v.sh 2>&1 | head -250
+          sudo docker pull -q ghcr.io/tippo-x/tippos-amd:essai >/dev/null; sudo docker run --rm -v /tmp/v.sh:/v.sh:ro ghcr.io/tippo-x/tippos-amd:essai bash /v.sh 2>&1 | head -250 # 2
