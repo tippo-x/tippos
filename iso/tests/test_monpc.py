@@ -256,4 +256,7 @@ r = F(RAPPORT)
 for x in ("alex", "Dupont", "S4EVNX", "MaBox", "192.168", "fe80", "aa:bb", "3f2504e0", "example.org", "DONNEES", "x.log"): assert x.lower() not in r.lower(), (x, r)
 for x in ("NVIDIA GeForce RTX 3050 Mobile", "12th Gen Intel Core i7-12700H", "6.17.7", "Disque NVMe 1To", "pilote nvidia"): assert x in r, (x, r)       # le reste utile survit
 assert F(F(RAPPORT)) == F(RAPPORT)                                                         # filtrer deux fois ne change rien
+# ---------- scanner : sortie de scanimage -L ----------
+assert M.analyser_scanners("device `airscan:e0:Epson XP-5100' is a eSCL Epson XP-5100 ip=192.168.1.20\ndevice `hpaio:/usb/Envy' is a hp Envy all-in-one\n") == ["eSCL Epson XP-5100", "hp Envy all-in-one"]
+assert M.analyser_scanners("\nNo scanners were identified. If you were expecting something different,\ncheck that the scanner is plugged in.\n") == []
 print("ok")

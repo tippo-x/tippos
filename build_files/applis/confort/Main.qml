@@ -24,7 +24,7 @@ ApplicationWindow {
     property string message: ""          // "", "erreur", "absente", "illisible"
 
     readonly property var vide: ({ texte: "normal", curseur: "normal", daltonisme: "aucun", animations: "normales", police: "defaut", polices: { atkinson: true, opendyslexic: true },
-                                   loupe: true, lecteur: { disponible: true, actif: false }, modifie: false })
+                                   loupe: true, lecteur: { disponible: true, actif: false }, souris: [], modifie: false })
     function cas(c) {
         const x = Object.assign({}, vide); message = ""; occupe = false;
         if (c === "grand") { x.texte = "enorme"; x.curseur = "tres-grand"; x.animations = "reduites"; x.modifie = true; }
@@ -33,8 +33,18 @@ ApplicationWindow {
         else if (c === "absente") { x.polices = { atkinson: false, opendyslexic: false }; x.lecteur = { disponible: false, actif: false }; }
         else if (c === "erreur") { message = "erreur"; x.texte = "grand"; x.modifie = true; }
         else if (c === "occupe") occupe = true;
+        else if (c === "souris") x.souris = [{ id: "event7", nom: "USB Optical Mouse", vitesse: 0.3, defilement: 1.5, naturel: false, plate: true }];
+        else if (c === "souris2") x.souris = [{ id: "event7", nom: "USB Optical Mouse", vitesse: 0, defilement: 1, naturel: false, plate: false }, { id: "event9", nom: "Bluetooth Mouse M720", vitesse: -0.3, defilement: 2.5, naturel: true, plate: false }];
         e = x;
     }
+    // Une souris : KWin change la valeur tout de suite, kcminputrc la garde (même clés que les Réglages de KDE)
+    function souris(id, reglage, valeur) {
+        if (occupe) return;
+        message = "";
+        if (demo) { const x = Object.assign({}, e); x.souris = e.souris.map(s => { if (s.id !== id) return s; const y = Object.assign({}, s); y[reglage] = reglage === "naturel" || reglage === "plate" ? valeur === "oui" : parseFloat(valeur); return y; }); x.modifie = true; e = x; return; }
+        occupe = true; Systeme.executer("souris", [programme, "souris", id, reglage, valeur]);
+    }
+    function proche(v, liste) { for (const x of liste) if (Math.abs(x - v) < 0.06) return String(x); return ""; }
     function lire() { occupe = true; Systeme.executer("etat", [programme, "etat"]); }
     function regler(nom, valeur) {
         message = "";
@@ -49,7 +59,7 @@ ApplicationWindow {
 
     Component.onCompleted: {
         Systeme.verre(f);
-        if (demo) { cas(demo); if (arg("--capture")) minuteur.start(); if (demo === "bas") bas.start(); } else lire();
+        if (demo) { cas(demo); if (arg("--capture")) minuteur.start(); if (demo === "bas" || demo.startsWith("souris")) bas.start(); } else lire();
     }
     // Une commande rapide ne doit rien faire clignoter : l'attente ne se montre qu'au bout d'un moment
     property bool lent: false
@@ -62,7 +72,7 @@ ApplicationWindow {
         target: Systeme
         function onFini(id, code, sortie) {
             f.occupe = false;
-            if (id !== "etat" && id !== "regler" && id !== "defaut") return;
+            if (id !== "etat" && id !== "regler" && id !== "defaut" && id !== "souris") return;
             if (code === 4 && id === "regler") { f.message = "absente"; f.lire(); return; }
             if (code !== 0 && id !== "etat") { f.message = "erreur"; f.lire(); return; }
             try { f.e = JSON.parse(sortie); } catch (x) { f.message = "illisible"; }
@@ -84,6 +94,10 @@ ApplicationWindow {
         onToggled: { if (f.occupe) checked = Qt.binding(() => etat); else demande(checked ? "oui" : "non"); }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
+    readonly property var vitesses: [{ v: "-0.6", label: t("Very slow", "Très lent", "とても遅い"), lettres: "1" }, { v: "-0.3", label: t("Slow", "Lent", "遅い"), lettres: "2" }, { v: "0", label: t("Normal", "Normal", "ふつう"), lettres: "3" },
+                                     { v: "0.3", label: t("Fast", "Rapide", "速い"), lettres: "4" }, { v: "0.6", label: t("Very fast", "Très rapide", "とても速い"), lettres: "5" }]
+    readonly property var defilements: [{ v: "0.5", label: t("Very slow", "Très lent", "とても遅い"), lettres: "1" }, { v: "0.75", label: t("Slow", "Lent", "遅い"), lettres: "2" }, { v: "1", label: t("Normal", "Normal", "ふつう"), lettres: "3" },
+                                        { v: "1.5", label: t("Fast", "Rapide", "速い"), lettres: "4" }, { v: "2.5", label: t("Very fast", "Très rapide", "とても速い"), lettres: "5" }]
     component Touche: Row {
         property string touches
         property string effet
@@ -158,6 +172,27 @@ ApplicationWindow {
                                 Text { width: parent.width; text: modelData.n; horizontalAlignment: Text.AlignHCenter; color: f.doux; font { pixelSize: 12; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
                             }
                         }
+                    }
+                }
+            }
+
+            Repeater { model: f.e ? f.e.souris : []
+                Column { id: sm; required property var modelData; width: pile.width; spacing: 10
+                    Rubrique { text: f.e.souris.length > 1 ? sm.modelData.nom : f.t("Mouse", "Souris", "マウス"); width: parent.width; elide: Text.ElideRight }
+                    Groupe { pal: f.pal; width: parent.width
+                        Reglage { id: rv; titre: f.t("Pointer speed", "Vitesse du pointeur", "ポインターの速さ")
+                            detail: f.t("How far the pointer goes when you move the mouse", "Jusqu’où va le pointeur quand tu bouges la souris", "マウスを動かしたときのポインターの進み方")
+                            Choix { largeur: 88; sujet: rv.titre; courant: f.proche(sm.modelData.vitesse, [-0.6, -0.3, 0, 0.3, 0.6]); options: f.vitesses; onChoisi: v => f.souris(sm.modelData.id, "vitesse", v) } }
+                        Reglage { id: rs; titre: f.t("Scroll speed", "Vitesse de défilement", "スクロールの速さ")
+                            detail: f.t("How fast pages move with the wheel", "À quelle vitesse les pages avancent avec la molette", "ホイールでページが動く速さ")
+                            Choix { largeur: 88; sujet: rs.titre; courant: f.proche(sm.modelData.defilement, [0.5, 0.75, 1, 1.5, 2.5]); options: f.defilements; onChoisi: v => f.souris(sm.modelData.id, "defilement", v) } }
+                        Reglage { id: rn; glyphe: "souris"; teinte: "bleu"; titre: f.t("Natural scrolling", "Défilement naturel", "ナチュラルスクロール")
+                            detail: f.t("The page follows your finger, like on a phone", "La page suit le doigt, comme sur un téléphone", "スマートフォンのように、ページが指に付いてきます")
+                            Bascule { etat: sm.modelData.naturel; Accessible.name: rn.titre; onDemande: v => f.souris(sm.modelData.id, "naturel", v) } }
+                        Reglage { id: rj; glyphe: "manette"; teinte: "violet"; titre: f.t("Gaming pointer", "Pointeur « jeu »", "ゲーム用ポインター")
+                            detail: f.t("No acceleration: the pointer moves exactly like your hand", "Sans accélération : le pointeur suit ta main au millimètre", "加速なし。ポインターが手の動きどおりに動きます")
+                            info: f.t("Best for games and precise work. Turn it off if the pointer feels slow on a big screen.", "Idéal pour les jeux et les travaux précis. Désactive-le si le pointeur te semble lent sur un grand écran.", "ゲームや細かい作業に向いています。大きな画面でポインターが遅く感じるときはオフにしてください。")
+                            Bascule { etat: sm.modelData.plate; Accessible.name: rj.titre; onDemande: v => f.souris(sm.modelData.id, "plate", v) } }
                     }
                 }
             }

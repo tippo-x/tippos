@@ -34,6 +34,16 @@ open(p, "w", encoding="utf-8").write("".join("[%s]\\n%s\\n" % (n, "".join(x + "\
 "dbus-send": 'import os, sys\nopen(os.environ["LOG"], "a").write("dbus-send " + " ".join(sys.argv[1:]) + "\\n")\n',
 "systemctl": 'import os, sys\nopen(os.environ["LOG"], "a").write("systemctl " + " ".join(sys.argv[1:]) + "\\n")\n',
 "fc-list": 'import os\nprint("Inter\\nNoto Sans")\nif os.environ.get("POLICES_LISIBLES"): print("Atkinson Hyperlegible Next,Atkinson Hyperlegible Next Medium\\nOpenDyslexic")\n',
+"busctl": '''import json, os, sys
+a = [x for x in sys.argv[1:] if not x.startswith("--")]; f = os.environ["SOURIS_ETAT"]
+if not os.path.exists(f): sys.exit(1)
+s = json.load(open(f))
+def v(x): return {"type": "b" if isinstance(x, bool) else "s" if isinstance(x, str) else "d" if isinstance(x, float) else "u", "data": x}
+if a[0] == "get-property": print(json.dumps({"type": "as", "data": list(s)}))
+elif a[0] == "call": print(json.dumps({"type": "a{sv}", "data": [{k: v(x) for k, x in s[a[2].rsplit("/", 1)[1]].items()}]}))
+elif a[0] == "set-property":
+    open(os.environ["LOG"], "a").write("busctl " + " ".join(sys.argv[1:]) + "\\n"); d = s[a[2].rsplit("/", 1)[1]]; x = a[-1]; d[a[4]] = x == "true" if a[-2] == "b" else float(x); json.dump(s, open(f, "w"))
+''',
 "pgrep": 'import os, sys\nsys.exit(0 if os.path.exists(os.environ["ORCA_ACTIF"]) else 1)\n',
 "orca": 'import os, sys\nopen(os.environ["LOG"], "a").write("orca " + " ".join(sys.argv[1:]) + "\\n")\nif sys.argv[1:] == ["--quit"]:\n    os.path.exists(os.environ["ORCA_ACTIF"]) and os.remove(os.environ["ORCA_ACTIF"])\nelse: open(os.environ["ORCA_ACTIF"], "w").close()\n',
 }
@@ -62,7 +72,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # Le fichier de l'utilisateur a déjà des choses à lui : on doit les retrouver exactement
     ecrire(os.path.join(cfg, "kdeglobals"), "[General]\nfixed=Hack,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n[KDE]\nAnimationDurationFactor=0.5\n")
     ecrire(os.path.join(cfg, "kwinrc"), "[Plugins]\nzoomEnabled=true\nglassEnabled=true\n")
-    env = {**os.environ, "HOME": home, "XDG_CONFIG_HOME": cfg, "XDG_CONFIG_DIRS": sysd, "XDG_STATE_HOME": etat_d, "LOG": log, "ORCA_ACTIF": orca,
+    env = {**os.environ, "HOME": home, "XDG_CONFIG_HOME": cfg, "XDG_CONFIG_DIRS": sysd, "XDG_STATE_HOME": etat_d, "LOG": log, "ORCA_ACTIF": orca, "SOURIS_ETAT": os.path.join(tmp, "souris.json"),
            "PATH": bin_d + os.pathsep + os.environ.get("PATH", "")}
     env.pop("POLICES_LISIBLES", None)
     open(log, "w").close()
@@ -132,6 +142,34 @@ with tempfile.TemporaryDirectory() as tmp:
     # 9. Mauvaises demandes : refusées proprement, rien d'écrit
     for mauvais in (("regler", "inconnu", "x"), ("regler", "texte", "gigantesque"), ("regler", "texte"), ("n'importe quoi",), ()):
         c, o, err = lancer(*mauvais); assert c == 2 and o == "" and err.strip(), (mauvais, c)
+
+    # 9b. Souris : KWin change à chaud (D-Bus), kcminputrc garde (mêmes clés que les Réglages de KDE), « defaut » rend tout
+    assert ok("etat")["souris"] == []                                   # pas de KWin : pas de souris, pas d'erreur
+    def kwin(): return json.load(open(env["SOURIS_ETAT"]))
+    base = {"name": "Souris d'essai", "sysName": "event7", "vendor": 1133, "product": 49271, "pointer": True, "keyboard": False, "touchpad": False, "supportsPointerAcceleration": True,
+            "pointerAcceleration": 0.0, "defaultPointerAcceleration": 0.0, "scrollFactor": 1.0, "naturalScroll": False, "naturalScrollEnabledByDefault": False,
+            "pointerAccelerationProfileFlat": False, "defaultPointerAccelerationProfileFlat": False}
+    pave = {**base, "name": "Pave", "sysName": "event8", "touchpad": True}
+    json.dump({"event7": base, "event8": pave, "event9": {**base, "name": "Clavier", "sysName": "event9", "pointer": False}}, open(env["SOURIS_ETAT"], "w"))
+    e = ok("etat"); assert [s["id"] for s in e["souris"]] == ["event7"] and e["souris"][0]["nom"] == "Souris d'essai"     # ni pavé tactile ni clavier
+    G = "Libinput][1133][49271][Souris d'essai"
+    ok("souris", "event7", "vitesse", "0.3"); ok("souris", "event7", "defilement", "2.5"); ok("souris", "event7", "naturel", "oui"); e = ok("souris", "event7", "plate", "oui")
+    assert kwin()["event7"]["pointerAcceleration"] == 0.3 and kwin()["event7"]["scrollFactor"] == 2.5 and kwin()["event7"]["naturalScroll"] is True and kwin()["event7"]["pointerAccelerationProfileFlat"] is True
+    s = e["souris"][0]; assert (s["vitesse"], s["defilement"], s["naturel"], s["plate"]) == (0.3, 2.5, True, True) and e["modifie"] is True
+    m = ini(os.path.join(cfg, "kcminputrc"))[G]; assert m == {"PointerAcceleration": "0.3", "ScrollFactor": "2.5", "NaturalScroll": "true", "PointerAccelerationProfile": "1"}, m
+    assert "--group Libinput --group 1133 --group 49271 --group Souris d'essai --key ScrollFactor --notify 2.5" in journal()
+    assert ok("souris", "event7", "plate", "non")["souris"][0]["plate"] is False and ini(os.path.join(cfg, "kcminputrc"))[G]["PointerAccelerationProfile"] == "2"
+    for mauvais in (("souris", "event7", "vitesse", "2"), ("souris", "event7", "defilement", "0"), ("souris", "event7", "naturel", "peutetre"), ("souris", "event7", "magie", "1"), ("souris", "../x", "vitesse", "0")):
+        c, o, err = lancer(*mauvais); assert c in (2, 4) and o == "" and err.strip(), (mauvais, c)
+    assert kwin()["event7"]["pointerAcceleration"] == 0.3                                                   # un refus ne touche à rien
+    s = kwin(); s["event7"]["pointerAcceleration"] = 0.0; json.dump(s, open(env["SOURIS_ETAT"], "w"))      # reconnexion : KWin repart de zéro ; kcminputrc, lui, a gardé la valeur
+    assert ok("etat")["souris"][0]["vitesse"] == 0.0 and ini(os.path.join(cfg, "kcminputrc"))[G]["PointerAcceleration"] == "0.3"
+    e = ok("defaut"); k = kwin()["event7"]
+    assert (k["pointerAcceleration"], k["scrollFactor"], k["naturalScroll"], k["pointerAccelerationProfileFlat"]) == (0.0, 1.0, False, False) and e["souris"][0]["defilement"] == 1.0
+    assert G not in ini(os.path.join(cfg, "kcminputrc"))
+    os.remove(env["SOURIS_ETAT"])
+    ok("regler", "lecteur", "oui")
+    open(log, "w").close()
 
     # 10. Tout remettre comme avant : les fichiers retrouvent EXACTEMENT leurs valeurs d'origine, orca est arrêté
     e = ok("defaut")
