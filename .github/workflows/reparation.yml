@@ -1,0 +1,71 @@
+name: Réparation (essais de pannes)
+# Casse volontairement un TippOS installé et vérifie qu'il se répare seul, sans terminal.
+# « image » : l'image d'essai :reparation (= :essai + les fichiers de réparation de cette branche), jamais :latest ni :essai, non signée.
+# « casser » : a = mise à jour dont le bureau ne démarre pas (servie par un registre local, jamais publiée) ; c = réglages du compte cassés.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [reparation]
+    paths: ['essais/reparation.py', 'essais/vm.py', '.github/workflows/reparation.yml', 'system_files/usr/libexec/tippos/sante', 'system_files/usr/libexec/tippos/reparer', 'system_files/usr/libexec/tippos/versions', 'system_files/usr/lib/systemd/system/tippos-sante.*', 'build_files/reparation.sh']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reparation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+      - name: Fabriquer :reparation
+        run: |
+          cat > Containerfile.reparation <<'FIN'
+          FROM ghcr.io/tippo-x/tippos-amd:essai
+          COPY system_files/usr/libexec/tippos/sante system_files/usr/libexec/tippos/reparer system_files/usr/libexec/tippos/versions /usr/libexec/tippos/
+          COPY system_files/usr/lib/systemd/system/tippos-sante.service system_files/usr/lib/systemd/system/tippos-sante.path /usr/lib/systemd/system/
+          COPY system_files/etc/xdg/autostart/tippos-sante-avis.desktop /etc/xdg/autostart/
+          COPY build_files/reparation.sh /tmp/reparation.sh
+          RUN bash /tmp/reparation.sh && rm /tmp/reparation.sh && bootc container lint
+          FIN
+          sudo podman build -f Containerfile.reparation -t ghcr.io/tippo-x/tippos-amd:reparation .
+      - name: Publier :reparation
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: echo "$GH_TOKEN" | sudo podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin && sudo podman push ghcr.io/tippo-x/tippos-amd:reparation
+
+  casser:
+    needs: image
+    name: scénario ${{ matrix.scenario }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { scenario: [a, c] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+      - name: Préparer la machine virtuelle
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf && sudo chmod 666 /dev/kvm
+      - name: Écrire :reparation sur un disque
+        run: sudo bash iso/tests/regard/disque.sh ghcr.io/tippo-x/tippos-amd:reparation /tmp/disque/tippos.raw && sudo chown "$USER" /tmp/disque/tippos.raw && df -h /
+      - name: Fabriquer la mise à jour défectueuse (registre local, jamais publié)
+        if: matrix.scenario == 'a'
+        run: |
+          printf 'FROM ghcr.io/tippo-x/tippos-amd:reparation\nRUN printf "#!/bin/sh\\nexit 1\\n" > /usr/bin/startplasma-wayland && chmod 0755 /usr/bin/startplasma-wayland\n' > Containerfile.casse
+          sudo podman build -f Containerfile.casse -t localhost:5000/tippos:casse .
+          sudo podman run -d --name registre -p 5000:5000 docker.io/library/registry:2 && sleep 5
+          sudo podman push --tls-verify=false localhost:5000/tippos:casse && df -h /
+      - name: Casser, regarder si ça se répare
+        run: python3 -B essais/reparation.py --disque /tmp/disque/tippos.raw --sortie captures --scenario ${{ matrix.scenario }}
+      - name: Résumé
+        if: always()
+        run: |
+          { echo "## Réparation, scénario ${{ matrix.scenario }}"; echo; sed 's/^/- /' captures/verdict.txt; } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "reparation-${{ matrix.scenario }}", path: captures, retention-days: 7 }

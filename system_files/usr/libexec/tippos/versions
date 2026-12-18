@@ -5,8 +5,10 @@
   versions retour   bootc rollback : la version d'avant démarrera au prochain redémarrage. Les mises à jour automatiques du système s'arrêtent
                     ensuite PAUSE jours, sinon la nuit suivante réinstallerait la version qu'on vient de quitter ; `maj` les reprend tout de suite
   versions jeu      tippos-amd-secureboot, Secure Boot coupé : passe à tippos-amd (bootc switch signé), actif au prochain redémarrage ; jamais dans l'autre sens
+  versions espace   libère de la place sans toucher aux fichiers de personne : journaux, rapports de plantage, applis Flatpak devenues inutiles, anciennes images du système
+  versions flatpak  répare les applis Flatpak du système (fichiers abîmés, installations interrompues)
   versions auto     mise à jour automatique de la nuit (uupd.service) : tout, ou tout sauf le système pendant cette pause"""
-import datetime, json, os, pwd, re, subprocess, sys
+import datetime, glob, json, os, pwd, re, shutil, subprocess, sys
 BOOTC = "/usr/bin/bootc"; UUPD = ["/usr/bin/uupd", "--log-level=debug", "--json"]; MEMO = "/var/lib/tippos/retour-le"; PAUSE = 14
 RESEAU = re.compile(r"resolve|connect|network|dns|timed? ?out|unreachable|Temporary failure|dial tcp|no route", re.I)
 
@@ -32,10 +34,15 @@ def reprendre():
     try: os.remove(MEMO)
     except OSError: pass
 
+def retour_auto():
+    """Date du dernier retour fait tout seul par la santé du démarrage (usr/libexec/tippos/sante), ou None."""
+    try: return json.load(open("/var/lib/tippos/sante.json")).get("retour_auto") or None
+    except (OSError, ValueError, AttributeError): return None
+
 def etat():
     r = subprocess.run([BOOTC, "status", "--json"], capture_output=True, text=True)
     if r.returncode: sys.exit(2)
-    try: print(json.dumps({**analyser(r.stdout), "pause": pause()}))
+    try: print(json.dumps({**analyser(r.stdout), "pause": pause(), "retour_auto": retour_auto()}))
     except ValueError: sys.exit(2)
 
 def maj():
@@ -52,6 +59,16 @@ def comptes():
         try: subprocess.run(["/usr/sbin/runuser", "-u", p.pw_name, "--", "/usr/libexec/tippos/preparer-session", "retour"], env={"HOME": p.pw_dir, "PATH": "/usr/bin:/usr/sbin", "LANG": "C.UTF-8"}, cwd="/",
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
         except (OSError, subprocess.SubprocessError): pass
+
+def espace():
+    """Chaque étape peut échouer sans gêner les autres. Rien de ce que la personne a écrit n'est touché."""
+    for c in (["/usr/bin/journalctl", "--vacuum-size=100M"], ["/usr/bin/flatpak", "uninstall", "--system", "--unused", "-y", "--noninteractive"]):
+        subprocess.run(c, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
+    for d in ("/var/lib/systemd/coredump", "/var/tmp", "/var/cache/libdnf5"):
+        for f in glob.glob(d + "/*"):
+            try: shutil.rmtree(f) if os.path.isdir(f) and not os.path.islink(f) else os.remove(f)
+            except OSError: pass
+    if os.path.exists("/usr/bin/ostree"): subprocess.run(["/usr/bin/ostree", "admin", "cleanup"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
 
 def secure_boot_actif():
     try:
@@ -78,6 +95,8 @@ def main(argv):
             with open(MEMO, "w") as o: o.write(datetime.date.today().isoformat())
             comptes()
     elif c == "jeu": sys.exit(jeu())
+    elif c == "espace": espace()
+    elif c == "flatpak": sys.exit(subprocess.run(["/usr/bin/flatpak", "repair", "--system"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode and 1)
     elif c == "auto": os.execv(UUPD[0], UUPD + (["--disable-module-system"] if pause() else []))
     else: sys.exit(__doc__)
 if __name__ == "__main__": main(sys.argv)

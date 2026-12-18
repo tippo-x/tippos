@@ -30,7 +30,7 @@ jobs:
         if: inputs.complete
         uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
       - name: Tester l'installateur (choix du disque, recette, comptes)
-        run: for t in moteur relais pin versions confort jeux aide monpc sauvegarde atelier raccourcis demarrage mouvement mesures clavier_ecran poids racine accessibilite; do python3 -B iso/tests/test_$t.py || exit 1; done
+        run: for t in moteur relais pin versions confort jeux aide monpc sauvegarde atelier raccourcis demarrage mouvement mesures clavier_ecran poids racine accessibilite sante; do python3 -B iso/tests/test_$t.py || exit 1; done
       - name: Fabriquer l'ISO
         run: mkdir -p sortie && sudo podman run --rm --privileged -e SYSTEMES="${{ inputs.complete && 'tippos-amd tippos tippos-nvidia-ancien' || '' }}" -e LISTE_APPLIS="${{ inputs.complete && '/tippos/applis.txt' || '' }}" -v "$PWD/system_files/usr/share/tippos:/tippos:ro" -v "$PWD/cosign.pub:/cosign.pub:ro" -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/fonts:/polices:ro" -v "$PWD/sortie:/sortie" "registry.fedoraproject.org/fedora:$FEDORA" bash /iso/fabriquer.sh "$FEDORA" /sortie
       - name: Garder l'ISO de test

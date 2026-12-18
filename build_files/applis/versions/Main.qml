@@ -5,7 +5,7 @@ import QtQuick.Controls.Basic
 ApplicationWindow {
     id: f
     visible: true
-    width: 660; height: 400; minimumWidth: 540; minimumHeight: 400
+    width: 660; height: 560; minimumWidth: 540; minimumHeight: 400
     title: t("TippOS versions", "Versions de TippOS", "TippOS のバージョン")
     SystemPalette { id: systeme }
     readonly property var pal: ({ texte: systeme.windowText, accent: "#4f7cff", fond: systeme.window, ok: systeme.window.hslLightness < .5 ? "#3ddc97" : "#0b7a4b", alerte: systeme.window.hslLightness < .5 ? "#ff7b7b" : "#c22f2f" })
@@ -23,6 +23,9 @@ ApplicationWindow {
     property bool confirmer: false
     property string message: ""          // "", "ajour", "pret", "retour", "reseau", "erreur", "illisible"
     property string fait: ""             // "maj" | "retour" : ce qui vient d'être fait
+    property string depanne: ""          // dépannage : "" | "apparence" | "annule" | "applis" | "place" | "echec:<quoi>" (ce qui vient d'être fait)
+    property string enCours: ""          // dépannage en train de tourner : "apparence" | "annule" | "applis" | "place"
+    function reparer(quoi) { depanne = ""; enCours = quoi; Systeme.executer("dep-" + quoi, ["/usr/libexec/tippos/reparer", quoi === "annule" ? "annuler" : quoi]); }
 
     // Ce qu'on lit d'abord : la date. Le numéro de fabrication reste en petit.
     function jour(d) { return l === 1 ? d.toLocaleDateString(Qt.locale(), "d MMMM yyyy").replace(/^1 /, "1er ") : l === 2 ? d.toLocaleDateString(Qt.locale(), "yyyy年M月d日") : d.toLocaleDateString(Qt.locale("en_US"), "MMMM d, yyyy"); }
@@ -50,7 +53,7 @@ ApplicationWindow {
     readonly property var exAttente: ({ version: "43.20261217.0", date: "2026-12-17T04:10:00Z" })
     readonly property var exAvant: ({ version: "43.20261203.0", date: "2026-12-03T04:09:00Z" })
     function cas(c) {
-        const x = { en_cours: exEnCours, attente: null, avant: exAvant, retour_prevu: false }; message = ""; confirmer = false; occupe = false; fait = "";
+        const x = { en_cours: exEnCours, attente: null, avant: exAvant, retour_prevu: false }; message = ""; confirmer = false; occupe = false; fait = ""; depanne = ""; enCours = "";
         if (c === "attente") { x.attente = exAttente; message = "pret"; fait = "maj"; }
         else if (c === "seule") x.avant = null;
         else if (c === "ajour") message = "ajour";
@@ -59,6 +62,9 @@ ApplicationWindow {
         else if (c === "pause") x.pause = "2026-12-31";
         else if (c === "reseau") message = "reseau";
         else if (c === "erreur") message = "illisible";
+        else if (c === "auto") x.retour_auto = "2026-12-17T04:32:00";
+        else if (c === "apparence") depanne = "apparence";
+        else if (c === "depanne") enCours = "applis";
         else if (c === "occupe") occupe = true;
         e = c === "erreur" ? null : x;
     }
@@ -76,6 +82,12 @@ ApplicationWindow {
                 if (code === 5) { f.message = "reseau"; return; }
                 if (code !== 0) { f.message = "erreur"; return; }
                 f.fait = "maj"; f.lire();
+            } else if (id.startsWith("dep-")) {
+                const q = id.slice(4);
+                if (code !== 0) { f.enCours = ""; f.depanne = "echec:" + (q === "annule" ? "annule" : q.replace(/-s$/, "")); return; }
+                if (q === "applis") { f.enCours = "applis"; Systeme.executer("dep-applis-s", ["pkexec", "/usr/libexec/tippos/versions", "flatpak"]); return; }
+                if (q === "place") { f.enCours = "place"; Systeme.executer("dep-place-s", ["pkexec", "/usr/libexec/tippos/versions", "espace"]); return; }
+                f.enCours = ""; f.depanne = q.replace(/-s$/, "");
             } else if (id === "retour") {
                 if (code !== 0) { f.message = "erreur"; return; }
                 f.fait = "retour"; f.lire();
@@ -84,6 +96,7 @@ ApplicationWindow {
     }
     function chercher() { message = ""; fait = ""; occupe = true; Systeme.executer("maj", ["pkexec", "/usr/libexec/tippos/versions", "maj"]); }
     function revenir() { confirmer = false; message = ""; fait = "rb"; occupe = true; Systeme.executer("retour", ["pkexec", "/usr/libexec/tippos/versions", "retour"]); }
+    function fermerSession() { Systeme.detacher(["busctl", "--user", "call", "org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown", "logout"]); }
     function redemarrer() { Systeme.detacher(["systemctl", "reboot"]); }
 
     Defilement {
@@ -93,6 +106,11 @@ ApplicationWindow {
 
         Intertitre { pal: f.pal; text: f.prochaine && !f.occupe ? f.t("At the next restart", "Au prochain redémarrage", "次回の再起動時") : f.t("Update", "Mise à jour", "アップデート") }
         Groupe { pal: f.pal; width: parent.width
+            // La machine est revenue seule à la version d'avant : on le dit en premier
+            Ligne { pal: f.pal; visible: !!f.e && !!f.e.retour_auto && !f.occupe; glyphe: "retour"; teinte: "violet"
+                titre: f.t("Back on the previous version", "Retour à la version d’avant", "前のバージョンに戻りました")
+                detail: f.t("The new version didn’t start properly, so TippOS went back by itself.", "La nouvelle version ne démarrait pas bien : TippOS est revenu seul en arrière.", "新しいバージョンがうまく起動しなかったため、自動で戻しました。")
+                info: f.t("Your files didn’t move. Automatic updates are paused for two weeks.", "Tes fichiers n’ont pas bougé. Les mises à jour automatiques sont en pause deux semaines.", "ファイルはそのままです。自動更新は2週間停止します。") }
             // Prête : il ne reste qu'à redémarrer
             Ligne { pal: f.pal; visible: !!f.prochaine && !f.occupe; glyphe: f.e && f.e.retour_prevu ? "retour" : "telecharger"; teinte: f.e && f.e.retour_prevu ? "violet" : "bleu"
                 titre: f.nom(f.prochaine); info: [f.detail("", f.prochaine), f.precis(f.prochaine)].filter(x => x).join(". ")
@@ -142,6 +160,38 @@ ApplicationWindow {
                 titre: f.e && f.e.avant ? f.nom(f.e.avant) : f.e ? f.t("No previous version yet", "Pas encore de version d’avant", "前のバージョンはまだありません") : f.t("Previous version", "Version d’avant", "前のバージョン")
                 detail: f.e && f.e.avant ? f.detail(f.t("previous", "celle d’avant", "前のバージョン"), f.e.avant) : f.e ? f.t("It appears after the first update.", "Elle apparaît après la première mise à jour.", "最初の更新のあとに表示されます。") : "…"
                 Bouton { pal: f.pal; visible: !!f.e && !!f.e.avant; enabled: !f.occupe; text: f.t("Go back…", "Revenir…", "戻す…"); Accessible.name: f.t("Go back to this version", "Revenir à cette version", "このバージョンに戻す"); onClicked: f.confirmer = true } }
+        }
+
+        Intertitre { pal: f.pal; text: f.t("If something is wrong", "Si quelque chose ne va pas", "うまく動かないとき") }
+        Groupe { pal: f.pal; width: parent.width
+            Ligne { pal: f.pal; glyphe: "reglages"; teinte: "bleu"
+                titre: f.depanne === "apparence" ? f.t("Done: log out to see it", "C’est fait : ferme ta session pour le voir", "完了：ログアウトすると反映されます")
+                    : f.depanne === "annule" ? f.t("Your old look is back", "Ton ancienne apparence est revenue", "以前の外観に戻しました")
+                    : f.depanne === "echec:apparence" || f.depanne === "echec:annule" ? f.t("That didn’t work", "Ça n’a pas marché", "うまくいきませんでした")
+                    : f.t("Reset the look", "Remettre l’apparence par défaut", "外観を初期状態に戻す")
+                detail: f.depanne === "apparence" ? f.t("Your files didn’t move. Your old settings are kept aside.", "Tes fichiers n’ont pas bougé. Tes anciens réglages sont gardés de côté.", "ファイルはそのままです。以前の設定は保管しています。")
+                    : f.depanne === "annule" ? f.t("Log out and back in to see it.", "Ferme ta session et rouvre-la pour le voir.", "ログアウトして入り直すと反映されます。")
+                    : f.t("For when the desktop looks broken or won’t start. Files stay.", "Quand le bureau est cassé ou ne démarre plus. Tes fichiers restent.", "デスクトップが壊れたとき用です。ファイルは残ります。")
+                info: f.t("Panels, theme and shortcuts go back to TippOS’s. Nothing is deleted.", "Barres, thème et raccourcis reprennent ceux de TippOS. Rien n’est supprimé.", "パネル、テーマ、ショートカットは TippOS の初期状態に戻ります。何も削除されません。")
+                Bouton { pal: f.pal; visible: f.depanne === "apparence" || f.depanne === "annule"; principal: true; text: f.t("Log out", "Fermer la session", "ログアウト"); onClicked: f.fermerSession() }
+                Bouton { pal: f.pal; visible: f.depanne !== "apparence" && f.depanne !== "annule"; enabled: f.enCours === ""; text: f.t("Reset…", "Remettre…", "戻す…")
+                    Accessible.name: f.t("Reset the look to default", "Remettre l’apparence par défaut", "外観を初期状態に戻す"); onClicked: f.reparer("apparence") }
+            }
+            Ligne { pal: f.pal; visible: f.depanne === "apparence" || f.depanne === "annule" || f.depanne === "" && f.enCours === ""; glyphe: "retour"; teinte: "violet"
+                titre: f.t("Take my old look back", "Reprendre mon ancienne apparence", "以前の外観に戻す")
+                detail: f.t("Puts back the settings that were set aside.", "Remet les réglages qui avaient été rangés de côté.", "保管していた設定を元に戻します。")
+                Bouton { pal: f.pal; enabled: f.enCours === ""; text: f.t("Take back", "Reprendre", "戻す"); onClicked: f.reparer("annule") } }
+            Ligne { pal: f.pal; glyphe: "cube"; teinte: "orange"
+                titre: f.enCours === "applis" ? f.t("Repairing the apps…", "Réparation des applis…", "アプリを修復しています…") : f.depanne === "applis" ? f.t("Apps repaired", "Applis réparées", "アプリを修復しました")
+                    : f.depanne === "echec:applis" ? f.t("That didn’t work", "Ça n’a pas marché", "うまくいきませんでした") : f.t("Repair the apps", "Réparer les applis", "アプリを修復")
+                detail: f.depanne === "echec:applis" ? f.t("Check your Internet connection and try again.", "Vérifie ta connexion et réessaie.", "接続を確認してもう一度お試しください。")
+                    : f.t("When an app won’t open or is half installed.", "Quand une appli ne s’ouvre plus ou est mal installée.", "アプリが開かない、またはインストールが中途半端なとき。")
+                Bouton { pal: f.pal; enabled: f.enCours === ""; text: f.t("Repair", "Réparer", "修復"); onClicked: f.reparer("applis") } }
+            Ligne { pal: f.pal; glyphe: "disque"; teinte: "lagon"
+                titre: f.enCours === "place" ? f.t("Making room…", "Je libère de la place…", "空き容量を作っています…") : f.depanne === "place" ? f.t("Room made", "Place libérée", "空き容量を作りました")
+                    : f.depanne === "echec:place" ? f.t("That didn’t work", "Ça n’a pas marché", "うまくいきませんでした") : f.t("Free up space", "Libérer de la place", "空き容量を増やす")
+                detail: f.t("Empties caches, logs and unused apps. Your files stay.", "Vide les caches, les journaux et les applis inutilisées. Tes fichiers restent.", "キャッシュ、ログ、未使用のアプリを整理します。ファイルは残ります。")
+                Bouton { pal: f.pal; enabled: f.enCours === ""; text: f.t("Free up", "Libérer", "整理"); onClicked: f.reparer("place") } }
         }
     }
 

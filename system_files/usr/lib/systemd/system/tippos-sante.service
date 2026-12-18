@@ -1,0 +1,10 @@
+[Unit]
+Description=Santé du démarrage de TippOS (retour automatique si le bureau ne s'ouvre pas)
+After=local-fs.target
+
+[Service]
+ExecStart=/usr/libexec/tippos/sante guet
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

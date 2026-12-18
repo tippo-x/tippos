@@ -328,7 +328,7 @@ def juger_espace(libre, total):
     if not total: return ctl("espace", "inconnu", "sans_mesure")
     go, pct = libre / 1e9, libre * 100 / total
     etat = "probleme" if go < 2 or (pct < 3 and go < 5) else "regarder" if go < 10 or (pct < 5 and go < 30) else "ok"
-    return ctl("espace", etat, "plein" if etat != "ok" else "bon", {"libre_go": round(go, 1), "total_go": round(total / 1e9), "pct": round(pct)}, "fichiers" if etat != "ok" else None)
+    return ctl("espace", etat, "plein" if etat != "ok" else "bon", {"libre_go": round(go, 1), "total_go": round(total / 1e9), "pct": round(pct)}, "liberer" if etat != "ok" else None)
 
 def analyser_bootc(texte):
     """Sortie JSON de `bootc status --json` -> {version, en_attente} ou None."""

@@ -1,0 +1,173 @@
+#!/usr/bin/python3 -I
+"""Santé du démarrage, en administrateur (tippos-sante.service). Surveille que le bureau s'ouvre, et répare seul quand il ne s'ouvre pas.
+  sante guet     surveille les sessions (à chaque ouverture ou fermeture de session, et au démarrage). Le bureau est « prêt » quand la session crée /run/user/<uid>/tippos-bureau-pret ET que plasmashell tourne
+  sante avis     (compte de la personne, à l'ouverture de session) dit en une notification ce qui a été réparé tout seul
+Ce qui est fait, dans l'ordre, quand des sessions s'ouvrent puis se referment sans que le bureau soit prêt :
+  1. disque presque plein : on libère de la place (caches, journaux) avant tout ;
+  2. 2e échec du même compte : ses réglages de bureau sont rangés de côté (rien n'est effacé), TippOS remet les siens ;
+  3. 3e échec de suite, sur une version qui n'a encore jamais marché : retour à la version d'avant (sa date est celle de la dernière version dont le bureau s'est ouvert), puis redémarrage.
+Une version dont le bureau s'est ouvert une fois devient « bonne » : jamais de retour automatique depuis une version bonne (un autre problème ne se règle pas en changeant de version)."""
+import ctypes, glob, importlib.machinery, importlib.util, json, os, pwd, select, shutil, struct, subprocess, sys, time
+
+ETAT = "/var/lib/tippos/sante.json"; SESSIONS = "/run/systemd/sessions"; LIBEXEC = "/usr/libexec/tippos"
+SEUIL_REGLAGES = 2; SEUIL_RETOUR = 3; ATTENTE = 300; DUREE = 1800; PLACE_MINI = 400 * 2**20
+
+# ─── Décisions : pures, essayées dans iso/tests/test_sante.py ───
+def reussite(e, digest):
+    """Le bureau s'est ouvert : cette version est bonne, les échecs repartent de zéro."""
+    e.update(bon=digest, echecs=0, comptes={}, remis=[]); return e
+
+def echec(e, user, digest, avant):
+    """Une session s'est fermée sans bureau. Rend 'retour', 'reglages' ou None."""
+    e["echecs"] = e.get("echecs", 0) + 1; c = e.setdefault("comptes", {}); remis = e.setdefault("remis", [])
+    if user: c[user] = c.get(user, 0) + 1
+    if e["echecs"] >= SEUIL_RETOUR and e.get("bon") and digest != e["bon"] and avant == e["bon"]: return "retour"
+    if user and c[user] >= SEUIL_REGLAGES and user not in remis: remis.append(user); return "reglages"
+    return None
+
+def lire_session(texte):
+    """Contenu d'un fichier de /run/systemd/sessions → (uid, nom) d'une session de personne (pas l'écran de connexion), sinon None."""
+    d = dict(l.split("=", 1) for l in texte.splitlines() if "=" in l)
+    if d.get("CLASS") != "user" or d.get("REMOTE") == "1" or not d.get("UID", "").isdigit(): return None
+    return int(d["UID"]), d.get("USER", "")
+
+def graphique(texte):
+    d = dict(l.split("=", 1) for l in texte.splitlines() if "=" in l); return d.get("CLASS") in ("user", "greeter") and d.get("REMOTE") != "1"
+
+# ─── Système ───
+def charger():
+    try: return json.load(open(ETAT))
+    except (OSError, ValueError): return {}
+def ecrire(e):
+    os.makedirs(os.path.dirname(ETAT), exist_ok=True); open(ETAT + ".tmp", "w").write(json.dumps(e)); os.chmod(ETAT + ".tmp", 0o644); os.replace(ETAT + ".tmp", ETAT)
+
+def versions():
+    f = f"{LIBEXEC}/versions"; l = importlib.machinery.SourceFileLoader("versions", f); m = importlib.util.module_from_spec(importlib.util.spec_from_loader("versions", l)); l.exec_module(m); return m
+def hote():
+    """(empreinte de la version en cours, empreinte de la version d'avant) ; ('', '') hors bootc."""
+    try:
+        r = subprocess.run(["/usr/bin/bootc", "status", "--json"], capture_output=True, text=True, timeout=60); s = versions().analyser(r.stdout)
+        return (s["en_cours"] or {}).get("empreinte", ""), (s["avant"] or {}).get("empreinte", "")
+    except Exception: return "", ""
+
+def valide(nom): return bool(nom) and not nom.startswith(".") and not nom.endswith((".ref", ".tmp"))
+def evenements(tampon):
+    """Octets lus sur un descripteur inotify → [(masque, nom)]."""
+    r, i = [], 0
+    while i + 16 <= len(tampon):
+        _, m, _, n = struct.unpack_from("iIII", tampon, i); r.append((m, tampon[i + 16:i + 16 + n].split(b"\0")[0].decode(errors="replace"))); i += 16 + n
+    return r
+ARRIVE, PART = 0x100 | 0x80, 0x200 | 0x40          # IN_CREATE | IN_MOVED_TO, IN_DELETE | IN_MOVED_FROM
+def inotify():
+    """Les sessions qui ne durent qu'une seconde (le bureau plante tout de suite) échappent à un coup d'œil toutes les 5 s : on réagit à leur fichier."""
+    libc = ctypes.CDLL(None, use_errno=True); fd = libc.inotify_init1(os.O_NONBLOCK)
+    return fd if fd >= 0 and libc.inotify_add_watch(fd, SESSIONS.encode(), ARRIVE | PART | 0x8) >= 0 else None
+
+def classer(nom):
+    """('user', uid, nom) | ('autre',) | None si le fichier a déjà disparu (session morte en un éclair)."""
+    try: t = open(f"{SESSIONS}/{nom}").read()
+    except OSError: return None
+    s = lire_session(t); return ("user", *s) if s else ("autre",)
+
+def sessions():
+    r = {}
+    for f in glob.glob(f"{SESSIONS}/*"):
+        if not valide(os.path.basename(f)): continue
+        try: s = lire_session(open(f).read())
+        except OSError: continue
+        if s: r[os.path.basename(f)] = s
+    return r
+def bureau_vivant(uid):
+    """Le témoin du bureau (tippos-bureau-pret) ne suffit pas : il est posé dès que la session KDE est lancée, même si plasmashell est tombé. On veut aussi plasmashell, au nom de cette personne."""
+    if not os.path.exists(f"/run/user/{uid}/tippos-bureau-pret"): return False
+    for d in glob.glob("/proc/[0-9]*"):
+        try:
+            if os.stat(d).st_uid == uid and open(f"{d}/comm").read().strip() == "plasmashell": return True
+        except OSError: pass
+    return False
+
+def ecran_vu():
+    for f in glob.glob(f"{SESSIONS}/*"):
+        try:
+            if not f.endswith(".ref") and graphique(open(f).read()): return True
+        except OSError: pass
+    return False
+
+def place_libre():
+    try: return shutil.disk_usage("/var").free
+    except OSError: return 2**40
+def liberer():
+    try: subprocess.run([f"{LIBEXEC}/versions", "espace"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
+    except (OSError, subprocess.SubprocessError): pass
+
+def agir(a, e, user):
+    if a == "reglages":
+        try:
+            p = pwd.getpwnam(user)
+            r = subprocess.run(["/usr/sbin/runuser", "-u", user, "--", f"{LIBEXEC}/reparer", "apparence"], env={"HOME": p.pw_dir, "PATH": "/usr/bin:/usr/sbin", "LANG": "C.UTF-8"}, cwd="/",
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            e["reparer"] = f"code {r.returncode} {(r.stdout + r.stderr)[-300:]}"
+            e.setdefault("avis", {})[user] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        except (KeyError, OSError, subprocess.SubprocessError): pass
+    elif a == "retour":
+        if subprocess.run([f"{LIBEXEC}/versions", "retour"], stdout=subprocess.DEVNULL).returncode == 0:
+            e["retour_auto"] = time.strftime("%Y-%m-%dT%H:%M:%S"); ecrire(e); subprocess.run(["/usr/bin/systemctl", "reboot"])
+    ecrire(e)
+
+def guet():
+    e = charger(); digest, avant = hote()
+    if not digest: return                                            # pas une image bootc (essai à la main) : rien à surveiller
+    if not e.get("bon"): e["bon"] = digest; ecrire(e)                # première fois sur ce disque : on ne sait rien d'avant
+    try: demarre = open("/proc/sys/kernel/random/boot_id").read().strip()
+    except OSError: demarre = ""
+    if place_libre() < PLACE_MINI: liberer()
+    suivis, finis, fin, t_boot = {}, set(), time.monotonic() + DUREE, time.monotonic() - float(open("/proc/uptime").read().split()[0]); fd = inotify()
+    while time.monotonic() < fin:
+        arrivent = set()
+        if fd is not None:
+            if select.select([fd], [], [], 5)[0]:
+                try: arrivent = {n for m, n in evenements(os.read(fd, 65536)) if m & ARRIVE and valide(n)}
+                except OSError: pass
+        else: time.sleep(5)
+        vues = sessions(); e = charger() if not suivis else e
+        for i in arrivent | set(vues):
+            if i in finis or i in suivis: continue
+            c = classer(i) if i not in vues else ("user", *vues[i])
+            if c is None: suivis[i] = {"uid": None, "user": "", "t0": time.monotonic(), "compte": False}          # morte avant d'être lue : une session de personne qui n'a pas tenu
+            elif c[0] == "user": suivis[i] = {"uid": c[1], "user": c[2], "t0": time.monotonic(), "compte": False}
+            else: finis.add(i)
+        for i, s in list(suivis.items()):
+            if s["uid"] is not None and time.monotonic() - s["t0"] >= 10 and bureau_vivant(s["uid"]):
+                e = reussite(e, digest); finis.add(i); del suivis[i]; ecrire(e); continue
+            if i not in vues and s["uid"] is None and time.monotonic() - s["t0"] < 2: continue          # laisse à la session le temps d'être lue
+            if i not in vues or (time.monotonic() - s["t0"] > ATTENTE and not s["compte"]):
+                if i in vues: s["compte"] = True
+                else: finis.add(i); del suivis[i]
+                if place_libre() < PLACE_MINI: liberer()
+                agir(echec(e, s["user"], digest, avant), e, s["user"])
+        if not vues and not suivis and e.get("boot_vu") != demarre and time.monotonic() - t_boot > ATTENTE and not ecran_vu():
+            e["boot_vu"] = demarre; agir(echec(e, "", digest, avant), e, "")          # ni écran de connexion ni session : la partie graphique ne démarre pas
+        if not suivis and (vues or ecran_vu()) and time.monotonic() - t_boot > ATTENTE: return        # rien d'autre à surveiller
+
+def avis():
+    """Une notification, une fois, pour ce que la machine a réparé seule."""
+    e = charger(); nom = pwd.getpwuid(os.getuid()).pw_name; memo = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos", "avis-sante")
+    try: vu = open(memo).read().strip()
+    except OSError: vu = ""
+    l = (os.environ.get("LANG") or "en")[:2]
+    R = {"fr": ("TippOS est revenu à la version d’avant", "La nouvelle version ne démarrait pas bien. Tes fichiers n’ont pas bougé. Ouvre Versions pour en savoir plus."),
+         "ja": ("前のバージョンに戻しました", "新しいバージョンがうまく起動しなかったため、自動で戻しました。ファイルはそのままです。"),
+         "en": ("TippOS went back to the previous version", "The new version didn’t start properly. Your files didn’t move. Open Versions to learn more.")}
+    A = {"fr": ("Ton apparence a été remise par défaut", "Ta session ne démarrait pas. Tes réglages d’avant sont gardés de côté, et tes fichiers n’ont pas bougé."),
+         "ja": ("外観を初期状態に戻しました", "セッションが起動しなかったため、以前の設定は保管したまま初期状態に戻しました。ファイルはそのままです。"),
+         "en": ("Your look was reset to default", "Your session wouldn’t start. Your old settings are kept aside and your files didn’t move.")}
+    for cle, quand, T in (("retour_auto", e.get("retour_auto", ""), R), ("avis", e.get("avis", {}).get(nom, ""), A)):
+        if quand and quand > vu:
+            t = T.get(l, T["en"]); os.makedirs(os.path.dirname(memo), exist_ok=True); open(memo, "w").write(quand)
+            subprocess.run(["notify-send", "-a", "TippOS", "-i", "tippos", t[0], t[1]]); return
+
+if __name__ == "__main__":
+    c = sys.argv[1] if len(sys.argv) == 2 else ""
+    if c == "guet": guet()
+    elif c == "avis": avis()
+    else: sys.exit(__doc__)
