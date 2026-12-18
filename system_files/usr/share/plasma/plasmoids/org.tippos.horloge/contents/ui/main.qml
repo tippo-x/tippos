@@ -21,7 +21,10 @@ PlasmoidItem {
     // L'horloge de Plasma : se réveille à la minute exacte, suit les changements d'heure, de fuseau et la sortie de veille
     PlasmaClock.Clock { id: horloge }
     readonly property date maintenant: horloge.dateTime
-    toolTipMainText: maintenant.toLocaleDateString(loc, Locale.LongFormat); toolTipSubText: ""
+    toolTipMainText: maintenant.toLocaleDateString(loc, Locale.LongFormat); toolTipSubText: F.heure(maintenant, loc)
+    // Le lecteur d'écran dit la date ET l'heure (le conteneur de la barre reprend ce nom, pas celui du bouton)
+    readonly property string annonce: toolTipMainText + ", " + toolTipSubText
+    Accessible.role: Accessible.Button; Accessible.name: annonce
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action { text: appli.t("Date and time settings", "Régler la date et l’heure", "日付と時刻の設定"); icon.name: "preferences-system-time"; onTriggered: appli.reglages() }
@@ -41,7 +44,9 @@ PlasmoidItem {
         onPressed: etait = appli.expanded
         onClicked: appli.expanded = !etait
         Accessible.role: Accessible.Button
-        Accessible.name: jour.text + " " + ligne.text
+        Accessible.name: appli.annonce
+        Accessible.description: appli.t("Opens the calendar", "Ouvre le calendrier", "カレンダーを開く")
+        Accessible.onPressAction: appli.expanded = !appli.expanded
         Rectangle {
             anchors { fill: parent; topMargin: 4; bottomMargin: 4; leftMargin: 1; rightMargin: 1 }
             radius: 8; color: Kirigami.Theme.textColor

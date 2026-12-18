@@ -72,6 +72,13 @@ changer(f"{T}/qml/Task.qml",
     }
     // L'aperçu ne se remplit que s'il est permis au moment où la souris arrive ; le silence levé juste après, il s'ouvrait sans contenu
     onActiveChanged: if (active && containsMouse) task.updateMainItemBindings()
+    // Accessibilité : la loupe remplace la surbrillance ; au clavier, rien n'indiquait donc l'icône choisie. Anneau net, contrasté en clair comme en sombre (aucune animation).
+    Rectangle {
+        z: 20; anchors { fill: parent; margins: 2 }
+        visible: task.activeFocus && !task.inPopup
+        radius: 12; color: "transparent"
+        border { width: 2; color: Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb" }
+    }
 """),
  ("property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect", "property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect && !(task.tasksRoot.tipposLoupe && !task.inPopup)"),
  ('''            id: icon

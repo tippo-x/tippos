@@ -150,7 +150,7 @@ T.Button {
             anchors { fill: parent; margins: 1 }
             radius: height / 2
             color: Qt.alpha(Kirigami.Theme.textColor, (b.nu ? 0 : .10) + (b.down || b.checked ? .12 : b.hovered ? .08 : 0))
-            border { width: b.visualFocus ? 2 : 0; color: "#6a8dff" }
+            border { width: b.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") }
         }
     }
     contentItem: Item { TipTrace { anchors.centerIn: parent; nom: b.icon.name; taille: b.taille; opacity: b.nu && !b.hovered && !b.visualFocus && !b.checked ? .45 : 1 } }
@@ -220,7 +220,7 @@ T.Switch {
     Accessible.name: titre
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
-    background: Rectangle { radius: 14; color: Qt.alpha(Kirigami.Theme.textColor, s.down ? .10 : s.hovered ? .05 : 0); border { width: s.visualFocus ? 2 : 0; color: "#6a8dff" } }
+    background: Rectangle { radius: 14; color: Qt.alpha(Kirigami.Theme.textColor, s.down ? .10 : s.hovered ? .05 : 0); border { width: s.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
     contentItem: Item {
         Column {
             id: textes
@@ -288,7 +288,7 @@ T.TabButton {
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     Accessible.name: text
-    background: Rectangle { radius: height / 2; color: "transparent"; border { width: t.visualFocus ? 2 : 0; color: "#6a8dff" } }
+    background: Rectangle { radius: height / 2; color: "transparent"; border { width: t.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
     contentItem: TipTexte { text: t.text; px: 13.5; font.weight: 600; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; elide: Text.ElideRight; opacity: t.checked ? 1 : t.hovered ? .85 : .7 }
 }
 '''
@@ -324,6 +324,10 @@ T.Button {
     width: 28; height: parent ? parent.height : 32
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
+    Accessible.name: text !== "" ? text : i18nd("plasma_applet_org.kde.plasma.volume", "Mute")
+    Accessible.checkable: true; Accessible.checked: b.checked
+    Keys.onReturnPressed: click()
+    Keys.onEnterPressed: click()
     background: null
     contentItem: Item { TipTrace { x: 7; anchors.verticalCenter: parent.verticalCenter; nom: b.icon.name; taille: 16; couleur: "white"; opacity: b.hovered || b.visualFocus ? 1 : .92 } }
 }
@@ -414,7 +418,7 @@ T.Button {
     focusPolicy: Qt.TabFocus
     Accessible.name: text
     Keys.onReturnPressed: click()
-    background: Rectangle { radius: height / 2; color: Qt.alpha(Kirigami.Theme.textColor, b.down ? .22 : b.hovered ? .17 : .10); border { width: b.visualFocus ? 2 : 0; color: "#6a8dff" } }
+    background: Rectangle { radius: height / 2; color: Qt.alpha(Kirigami.Theme.textColor, b.down ? .22 : b.hovered ? .17 : .10); border { width: b.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
     contentItem: TipTexte { id: nom; text: b.text.replace(/&(?=\\S)/g, ""); px: 13.5; font.weight: 600; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight }
 }
 '''
@@ -429,7 +433,7 @@ T.Button {
     focusPolicy: Qt.TabFocus
     Accessible.name: text
     Keys.onReturnPressed: click()
-    background: Rectangle { radius: 10; color: Qt.alpha(Kirigami.Theme.textColor, b.down ? .13 : b.hovered || b.visualFocus ? .08 : 0) }
+    background: Rectangle { radius: 10; color: Qt.alpha(Kirigami.Theme.textColor, b.down ? .13 : b.hovered || b.visualFocus ? .08 : 0); border { width: b.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
     contentItem: Item {
         TipTrace { id: p; x: 13; anchors.verticalCenter: parent.verticalCenter; nom: b.icon.name; taille: 18; opacity: .75 }
         TipTexte { anchors { left: p.right; leftMargin: 17; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } text: b.text; px: 14; elide: Text.ElideRight }
@@ -560,6 +564,8 @@ def zone(S):
     changer(f"{Q}/PlasmoidPopupsContainer.qml", ("const isTransitionEnabled = systemTrayState.expanded;", "const isTransitionEnabled = false; // TippOS"))
     # « Fermer la fenêtre contextuelle » s'affichait par-dessus le panneau à peine ouvert
     changer(f"{Q}/ExpanderArrow.qml", ("    activeFocusOnTab: true\n", "    activeFocusOnTab: true\n    active: !systemTrayState.expanded // TippOS\n"))
+    # « Réseaux » (et chaque applet) était deux arrêts de tabulation : l'icône de la zone et l'applet qu'elle contient. L'icône reste le seul arrêt, dans la grille comme dans la barre.
+    changer(f"{Q}/PlasmoidItem.qml", ("        target: plasmoidContainer.applet?.compactRepresentationItem ?? null\n        when: plasmoidContainer?.applet && plasmoidContainer.inHiddenLayout\n", "        target: plasmoidContainer.applet?.compactRepresentationItem ?? null\n        when: plasmoidContainer?.applet // TippOS\n"))
     exiger(f"{Q}/HiddenItemsView.qml", "ItemLoader hiddenModel itemCount layout")
     ecrire(f"{Q}/HiddenItemsView.qml", ZONE_GRILLE)
     changer(f"{Q}/main.qml",
@@ -1155,7 +1161,7 @@ CURSEUR = '''    // TippOS : piste de 24 px, pictogramme dans la partie remplie,
             height: 24; radius: 12
             color: "white"; opacity: .22
         }
-        Rectangle { anchors { fill: parent; margins: -3 } radius: 15; color: "transparent"; border { width: 2; color: "#6a8dff" } visible: control.visualFocus }
+        Rectangle { anchors { fill: parent; margins: -3 } radius: 15; color: "transparent"; border { width: 2; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } visible: control.visualFocus }
     }
     handle: Item {
         x: control.leftPadding + control.visualPosition * (control.availableWidth - width)
@@ -1288,7 +1294,7 @@ BATTERIE = '''PlasmaComponents3.ItemDelegate {
     text: batteryPrettyName
     padding: 16; topPadding: 14; bottomPadding: 14
     Accessible.description: `${percent.text} ${etatTexte.text}`
-    background: TipCarte { border { width: root.activeFocus ? 2 : 0; color: "#6a8dff" } }
+    background: TipCarte { border { width: root.activeFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
 
     // TippOS : une carte par batterie. Celle de l'ordinateur montre son chiffre en grand, les autres leur nom.
     contentItem: ColumnLayout {

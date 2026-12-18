@@ -34,6 +34,16 @@ for f in (R / "build_files").rglob("*.qml"):
     for i, l in enumerate(lire(f).split("\n"), 1):
         if re.search(r"Text \{|couleurDetail|placeholderTextColor", l) and re.search(r"Qt\.alpha\([\w.]*texte, \.[0-6]\d*\)", l):
             echecs.append(f"{f.relative_to(R)}:{i} : texte secondaire trop pâle en thème clair (utiliser la variante hslLightness)")
+# Lot 3 : Dock, panneaux, horloge
+dock = lire(R / "build_files/dock.py")
+if "task.activeFocus && !task.inPopup" not in dock: echecs.append("dock.py : pas d'anneau de focus au clavier sur les icônes du Dock")
+pan = lire(R / "build_files/panneaux.py")
+if "plasmoidContainer.applet // TippOS" not in pan and "plasmoidContainer?.applet // TippOS" not in pan: echecs.append("panneaux.py : « Réseaux » reste deux arrêts de tabulation")
+if re.search(r'visualFocus \? 2 : 0; color: "#6a8dff"', pan) or re.search(r'activeFocus \? 2 : 0; color: "#6a8dff"', pan): echecs.append("panneaux.py : anneau de focus #6a8dff seul, trop pâle en thème clair")
+if 'Accessible.name: text !== "" ? text : i18nd("plasma_applet_org.kde.plasma.volume"' not in pan: echecs.append("panneaux.py : bouton muet du son sans nom")
+if pan.count("border { width: b.visualFocus ? 2 : 0; color: (Kirigami") < 3: echecs.append("panneaux.py : boutons sans anneau de focus lisible")
+h = lire(P / "org.tippos.horloge/contents/ui/main.qml")
+if "annonce: toolTipMainText" not in h or h.count("Accessible.name: appli.annonce") < 1 or "toolTipSubText: F.heure" not in h: echecs.append("horloge : l'annonce doit donner la date et l'heure")
 if echecs:
     print("\n".join(echecs)); sys.exit(1)
 print("accessibilité : ok")
