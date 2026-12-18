@@ -104,8 +104,9 @@ def agir(a, e, user):
     if a == "reglages":
         try:
             p = pwd.getpwnam(user)
-            subprocess.run(["/usr/sbin/runuser", "-u", user, "--", f"{LIBEXEC}/reparer", "apparence"], env={"HOME": p.pw_dir, "PATH": "/usr/bin:/usr/sbin", "LANG": "C.UTF-8"}, cwd="/",
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+            r = subprocess.run(["/usr/sbin/runuser", "-u", user, "--", f"{LIBEXEC}/reparer", "apparence"], env={"HOME": p.pw_dir, "PATH": "/usr/bin:/usr/sbin", "LANG": "C.UTF-8"}, cwd="/",
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            e["reparer"] = f"code {r.returncode} {(r.stdout + r.stderr)[-300:]}"
             e.setdefault("avis", {})[user] = time.strftime("%Y-%m-%dT%H:%M:%S")
         except (KeyError, OSError, subprocess.SubprocessError): pass
     elif a == "retour":

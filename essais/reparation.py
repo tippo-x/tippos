@@ -91,7 +91,7 @@ def scenario_c():
 try: {"a": scenario_a, "c": scenario_c}[o.scenario](); code = 0
 except Exception as e:
     traceback.print_exc(); noter(f"ÉCHEC : {e}"); code = 1
-    try: vm.capture("echec"); open(f"{o.sortie}/journal.txt", "w").write(vm.sh(f"cat {ETAT}; systemctl status tippos-sante --no-pager | tail -n 20; loginctl list-sessions; journalctl -b -u tippos-sante -u plasmalogin --no-pager | tail -n 120", 60) or "muet")
+    try: vm.capture("echec"); open(f"{o.sortie}/journal.txt", "w").write(vm.sh(f"cat {ETAT}; systemctl status tippos-sante --no-pager | tail -n 20; loginctl list-sessions; journalctl -b -u tippos-sante -u plasmalogin --no-pager | tail -n 120; ls -laR {HOME}/.config/plasma-workspace {HOME}/.local/share/tippos 2>&1 | head -n 40; journalctl -b _UID=$(id -u {COMPTE}) --no-pager | tail -n 60", 60) or "muet")
     except Exception: pass
 noter("RÉUSSI" if code == 0 else "ÉCHEC")
 vm.arreter(); sys.exit(code)
