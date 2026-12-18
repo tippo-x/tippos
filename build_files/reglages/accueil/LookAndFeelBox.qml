@@ -20,7 +20,8 @@ T.AbstractButton {
     readonly property string nomTheme: metaData.name
     // Les thèmes TippOS ont leur dessin ; les autres montrent leur propre image
     readonly property bool sombre: packageId === "org.tippos.dark"
-    readonly property bool dessine: automatique || packageId === "org.tippos.light"
+    // Dessinés, pas lus sur le disque : décoder une image de 4K charge tous les lecteurs d'images (HEIF, vidéo…) et retarde l'ouverture de Réglages
+    readonly property bool dessine: automatique || packageId === "org.tippos.light" || sombre
 
     signal accepted(id: string)
 
@@ -50,7 +51,7 @@ T.AbstractButton {
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeWidth: -1
-                fillGradient: root.automatique ? moitie : clair
+                fillGradient: root.automatique ? moitie : root.sombre ? nuit : clair
                 PathRectangle { width: image.width; height: image.height; radius: 12 * root.echelle }
             }
         }
@@ -61,6 +62,14 @@ T.AbstractButton {
             GradientStop { position: 0; color: "#dfe8ff" }
             GradientStop { position: .6; color: "#b7c8ff" }
             GradientStop { position: 1; color: "#f3c9e6" }
+        }
+        LinearGradient {
+            id: nuit // 135 degrés
+            readonly property real d: (image.width + image.height) / 4
+            x1: image.width / 2 - d; y1: image.height / 2 - d; x2: image.width / 2 + d; y2: image.height / 2 + d
+            GradientStop { position: 0; color: "#2b2f78" }
+            GradientStop { position: .6; color: "#1c1c50" }
+            GradientStop { position: 1; color: "#3a2468" }
         }
         LinearGradient {
             id: moitie // 110 degrés
@@ -78,7 +87,7 @@ T.AbstractButton {
             color: "transparent"
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: 400
-            source: root.sombre ? "file:///usr/share/wallpapers/TippOS/contents/images_dark/3840x2160.jpg" : root.dessine ? "" : metaData.preview
+            source: root.dessine ? "" : metaData.preview
         }
         Rectangle {
             anchors.fill: parent
