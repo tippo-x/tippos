@@ -48,6 +48,21 @@ fn cookie() -> Vec<u8> {
     c
 }
 
+/// Corps d'une réponse « informations de sortie ».
+fn analyse(r: &[u8]) -> Option<(String, u32, bool, Vec<u32>)> {
+    let mut l = Lecteur(r);
+    let nom = l.chaine()??; l.u32()?; l.chaine()?; // nom, rang, description
+    l.saute(b'a', 6)?;
+    let n = l.nombre_de_voies(b'm')?; l.0 = l.0.get(n..)?; // plan des voies
+    l.u32()?; // module
+    let n = l.nombre_de_voies(b'v')?;
+    let v: Vec<u32> = (0..n).map(|i| l.0.get(4 * i..4 * i + 4).map(|a| u32::from_be_bytes(a.try_into().unwrap_or_default()))).collect::<Option<_>>()?;
+    l.0 = l.0.get(4 * n..)?;
+    let muet = l.booleen()?;
+    let moyenne = if v.is_empty() { 0 } else { v.iter().map(|x| *x as u64).sum::<u64>() / v.len() as u64 };
+    Some((nom, ((moyenne * 100 + NORME as u64 / 2) / NORME as u64) as u32, muet, v))
+}
+
 impl Pulse {
     pub fn connecter() -> Option<Pulse> {
         let chemin = match std::env::var("PULSE_SERVER") { Ok(s) if s.starts_with("unix:") => s[5..].to_owned(), _ => format!("{}/pulse/native", std::env::var("XDG_RUNTIME_DIR").ok()?) };
@@ -108,7 +123,7 @@ impl Pulse {
         (l.u32()? == EVENEMENT).then(|| { l.u32(); l.0.to_vec() })
     }
     pub fn abonner(&mut self) -> Option<()> { self.appeler(ABONNER, |m| u32_(m, MASQUE_SORTIE_SERVEUR)).map(|_| ()) }
-    /// Nom de la sortie par défaut.
+    /// Nom de la sortie par défaut, d'après les informations du serveur.
     fn sortie(&mut self) -> Option<String> {
         let r = self.appeler(INFO_SERVEUR, |_| {})?;
         let mut l = Lecteur(&r);
@@ -116,44 +131,37 @@ impl Pulse {
         l.saute(b'a', 6)?; // format d'échantillon
         l.chaine()?
     }
-    /// Volume moyen en pour cent (1 = 1 %), état muet, et volumes par voie.
-    fn etat(&mut self, nom: &str) -> Option<(u32, bool, Vec<u32>)> {
+    /// Nom, volume moyen en pour cent, état muet et volumes par voie (65536 = 100 %) d'une sortie.
+    fn etat(&mut self, nom: &str) -> Option<(String, u32, bool, Vec<u32>)> {
         let r = self.appeler(INFO_SORTIE, |m| { u32_(m, INVALIDE); texte(m, nom) })?;
-        let mut l = Lecteur(&r);
-        l.chaine()?; l.u32()?; l.chaine()?; // nom, rang, description
-        l.saute(b'a', 6)?;
-        let n = l.nombre_de_voies(b'm')?; l.0 = l.0.get(n..)?; // plan des voies
-        l.u32()?; // module
-        let n = l.nombre_de_voies(b'v')?;
-        let v: Vec<u32> = (0..n).map(|i| l.0.get(4 * i..4 * i + 4).map(|a| u32::from_be_bytes(a.try_into().unwrap_or_default()))).collect::<Option<_>>()?;
-        l.0 = l.0.get(4 * n..)?;
-        let muet = l.booleen()?;
-        let moyenne = if v.is_empty() { 0 } else { v.iter().map(|x| *x as u64).sum::<u64>() / v.len() as u64 };
-        Some((((moyenne * 100 + NORME as u64 / 2) / NORME as u64) as u32, muet, v))
+        let e = analyse(&r);
+        if e.is_none() && std::env::var_os("TIPPOS_JOURNAL").is_some() { eprintln!("son : réponse non comprise ({} octets) : {}", r.len(), r.iter().map(|o| format!("{o:02x}")).collect::<String>()) }
+        e
     }
-    pub fn lire_volume(&mut self) -> Option<(u32, bool)> {
+    /// La sortie par défaut : le serveur résout « @DEFAULT_SINK@ » ; sinon on demande son nom d'abord.
+    fn sortie_etat(&mut self) -> Option<(String, u32, bool, Vec<u32>)> {
+        let direct = self.etat("@DEFAULT_SINK@");
+        if direct.is_some() { return direct }
         let nom = self.sortie()?;
-        self.etat(&nom).map(|(p, m, _)| (p, m))
+        self.etat(&nom)
     }
+    pub fn lire_volume(&mut self) -> Option<(u32, bool)> { self.sortie_etat().map(|(_, p, m, _)| (p, m)) }
     /// Ajoute `delta` pour cent à chaque voie, entre 0 et 100 %.
     pub fn changer_volume(&mut self, delta: i32) -> Option<()> {
-        let nom = self.sortie()?;
-        let (_, _, v) = self.etat(&nom)?;
+        let (nom, _, _, v) = self.sortie_etat()?;
         let pas = delta as i64 * NORME as i64 / 100;
         let v: Vec<u32> = v.iter().map(|x| (*x as i64 + pas).clamp(0, NORME as i64) as u32).collect();
         self.appeler(REGLER_VOLUME, |m| { u32_(m, INVALIDE); texte(m, &nom); m.push(b'v'); m.push(v.len() as u8); for x in &v { m.extend(x.to_be_bytes()) } }).map(|_| ())
     }
     pub fn basculer_muet(&mut self) -> Option<()> {
-        let nom = self.sortie()?;
-        let (_, muet, _) = self.etat(&nom)?;
+        let (nom, _, muet, _) = self.sortie_etat()?;
         self.appeler(REGLER_MUET, |m| { u32_(m, INVALIDE); texte(m, &nom); m.push(if muet { b'0' } else { b'1' }) }).map(|_| ())
     }
     /// Reste à l'écoute : `f` reçoit le volume à chaque changement. Rend la main quand la connexion tombe.
     pub fn ecouter(mut self, mut f: impl FnMut(Option<(u32, bool)>)) {
         if self.abonner().is_none() { return }
         let _ = self.s.set_read_timeout(None); // le fil dort ici jusqu'au prochain événement
-        let Some(v) = self.lire_volume() else { return }; // réponse non comprise : on laisse la main à `pactl`
-        f(Some(v));
+        f(self.lire_volume()); // même sans sortie : l'icône garde son état par défaut jusqu'à l'apparition d'une sortie
         loop {
             let Some(c) = self.lire() else { return };
             if Pulse::corps_evenement(&c).is_some_and(|b| self.evenement(&b)) { self.change = true }

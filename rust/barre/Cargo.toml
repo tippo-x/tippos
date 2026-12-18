@@ -19,7 +19,7 @@ wayland-client = "=0.31.15"
 wayland-protocols = { version = "=0.32.13", features = ["client", "staging", "unstable"] }
 wayland-protocols-plasma = { version = "=0.3.12", features = ["client"] }
 wayland-protocols-wlr = { version = "=0.3.12", features = ["client"] }
-zbus = "=5.19.0" # D-Bus : icônes des applis (StatusNotifierItem), batterie, réseau ; déjà dans l'arbre par AccessKit
+zbus = { version = "=5.19.0", default-features = false, features = ["tokio", "blocking-api"] } # D-Bus : icônes des applis (StatusNotifierItem), batterie, réseau ; exécuteur tokio, sans les fils des bibliothèques async-io et blocking
 
 [features]
 acces = ["dep:accesskit", "dep:accesskit_unix"] # liaison avec le lecteur d'écran, pour en mesurer le prix

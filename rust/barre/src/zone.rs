@@ -1,6 +1,6 @@
-//! La zone d'icônes : hôte StatusNotifierItem, menus dbusmenu, batterie (UPower), réseau (NetworkManager) et son (pactl).
-//! Tout se passe dans deux fils qui dorment sur un message D-Bus ou une ligne de `pactl subscribe` ; le fil principal n'est réveillé que par un octet sur une paire de sockets.
-use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::unix::net::UnixStream, process::{Command, Stdio}, sync::{Arc, Mutex, OnceLock, mpsc}, thread};
+//! La zone d'icônes : hôte StatusNotifierItem, menus dbusmenu, batterie (UPower), réseau (NetworkManager) et son (protocole natif de PulseAudio).
+//! Tout se passe dans deux fils qui dorment sur un message D-Bus ou un message du serveur de son ; le fil principal n'est réveillé que par un octet sur une paire de sockets.
+use std::{collections::HashMap, io::Write, os::unix::net::UnixStream, sync::{Arc, Mutex, OnceLock, mpsc}, thread, time::Duration};
 use crate::son::Pulse;
 use zbus::{blocking::{Connection, MessageIterator}, message::Type as Genre, proxy::CacheProperties, zvariant::{OwnedObjectPath, OwnedValue, Value}};
 
@@ -163,24 +163,14 @@ fn reseau(c: &Connection) -> Reseau {
     })();
     Reseau::SansFil(force.unwrap_or(100))
 }
-fn pactl(args: &[&str]) -> String {
-    Command::new("pactl").args(args).env("LC_ALL", "C").stdin(Stdio::null()).stderr(Stdio::null()).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
-}
-fn son() -> Option<(u32, bool)> {
-    let v = pactl(&["get-sink-volume", "@DEFAULT_SINK@"]);
-    let pct = v.split('/').find_map(|s| s.trim().strip_suffix('%')?.trim().parse::<u32>().ok())?;
-    Some((pct, pactl(&["get-sink-mute", "@DEFAULT_SINK@"]).contains("yes")))
-}
+/// Le son par le protocole natif de PulseAudio (que PipeWire parle aussi) : aucun processus fils. Une seule connexion dort sur `read` ; si le serveur part, on retente avec une attente croissante (5 s à 60 s).
 fn surveiller_son(e: Partage, r: Arc<UnixStream>) {
-    let mise_a_jour = |s: Option<(u32, bool)>| { if journal() { eprintln!("son : {s:?}") } if e.lock().is_ok_and(|e| e.son != s) { changer(&e, &r, |e| e.son = s) } };
-    // Protocole natif de PulseAudio (PipeWire le parle) : aucun processus fils. `pactl` ne sert que si la connexion échoue.
-    if let Some(p) = Pulse::connecter() { p.ecouter(mise_a_jour); if journal() { eprintln!("son : connexion native perdue, repli sur pactl") } } else if journal() { eprintln!("son : pas de connexion native, repli sur pactl") }
-    let mise_a_jour = |s: Option<(u32, bool)>| { if e.lock().is_ok_and(|e| e.son != s) { changer(&e, &r, |e| e.son = s) } };
-    mise_a_jour(son());
-    let Ok(mut enfant) = Command::new("pactl").arg("subscribe").env("LC_ALL", "C").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return };
-    let Some(sortie) = enfant.stdout.take() else { return };
-    for l in BufReader::new(sortie).lines().map_while(Result::ok) {
-        if l.contains(" on sink #") || l.ends_with(" on server") { mise_a_jour(son()) }
+    let mut attente = 5;
+    loop {
+        let mise_a_jour = |s: Option<(u32, bool)>| { if journal() { eprintln!("son : {s:?}") } if e.lock().is_ok_and(|e| e.son != s) { changer(&e, &r, |e| e.son = s) } };
+        if let Some(p) = Pulse::connecter() { attente = 5; p.ecouter(mise_a_jour); if journal() { eprintln!("son : connexion perdue") } } else if journal() { eprintln!("son : pas de serveur de son") }
+        thread::sleep(Duration::from_secs(attente));
+        attente = (attente * 2).min(60);
     }
 }
 
@@ -333,19 +323,10 @@ impl Zone {
         self.agir(move |c| if let Some(p) = proxy_menu(c, &b, &m) { let _ = p.event(id, "clicked", &Value::from(0i32), 0); });
     }
     pub fn volume(&self, delta: i32) {
-        let d = format!("{delta:+}%");
-        let _ = thread::Builder::new().stack_size(256 << 10).spawn(move || {
-            if Pulse::connecter().and_then(|mut p| p.changer_volume(delta)).is_none() {
-                let _ = Command::new("pactl").args(["set-sink-volume", "@DEFAULT_SINK@", d.as_str()]).stdin(Stdio::null()).stderr(Stdio::null()).status();
-            }
-        });
+        let _ = thread::Builder::new().stack_size(256 << 10).spawn(move || { Pulse::connecter().and_then(|mut p| p.changer_volume(delta)); });
     }
     pub fn muet(&self) {
-        let _ = thread::Builder::new().stack_size(256 << 10).spawn(move || {
-            if Pulse::connecter().and_then(|mut p| p.basculer_muet()).is_none() {
-                let _ = Command::new("pactl").args(["set-sink-mute", "@DEFAULT_SINK@", "toggle"]).stdin(Stdio::null()).stderr(Stdio::null()).status();
-            }
-        });
+        let _ = thread::Builder::new().stack_size(256 << 10).spawn(move || { Pulse::connecter().and_then(|mut p| p.basculer_muet()); });
     }
 }
 
