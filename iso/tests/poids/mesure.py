@@ -49,6 +49,7 @@ def tout():
 LARGEUR, HAUTEUR = 1920, 1080
 OUVERTURES = ("menu", "controle", "calendrier", "boutique", "fichiers", "reglages", "terminal", "jeux", "alt_tab", "vue")
 LIBELLES = {"menu": "le menu (Win)", "controle": "le centre de contrôle", "calendrier": "le calendrier", "boutique": "la Boutique", "fichiers": "Fichiers", "reglages": "Réglages", "terminal": "le terminal", "jeux": "Jeux (appli TippOS)", "alt_tab": "Alt+Tab", "vue": "la vue d'ensemble (Win+W)"}
+if os.environ.get("OUV_ONLY"): OUVERTURES = tuple(x for x in OUVERTURES if x in os.environ["OUV_ONLY"].split(","))          # OUV_ONLY="reglages" : seulement celles-là (essais ciblés)
 PROGRAMMES = {"boutique": "bazaar window", "fichiers": "dolphin --new-window /usr", "reglages": "systemsettings", "terminal": "konsole", "jeux": "tippos-jeux"}
 # OUV_ENV="VAR=valeur" : lance Réglages, le terminal et Jeux avec cette variable (comparer deux réglages sur le même banc)
 if os.environ.get("OUV_ENV"): PROGRAMMES = {k: (f"env {os.environ['OUV_ENV']} {v}" if k in ("jeux", "reglages", "terminal") else v) for k, v in PROGRAMMES.items()}
@@ -93,9 +94,10 @@ def ouvertures():
             if vu is not None and t - dernier > 2 and (rempli or n != "boutique"): break
         return {"vu": vu, "stable": round(dernier, 2) if dernier is not None else None}
     r = {n: {} for n in OUVERTURES}
-    for phase in ("froid", "chaud"):
+    for phase in os.environ.get("OUV_PHASES", "froid,chaud").split(","):               # « sanscache » : comme chaud, mais le cache QML de l'appli est vidé juste avant
         for n in OUVERTURES:
             if time.time() > o.fin: return r
+            if phase == "sanscache" and n in PROGRAMMES: dans_session(f"rm -rf /home/{COMPTE}/.cache/{PROGRAMMES[n].split()[-1]}/qmlcache")
             if phase == "chaud" and n in ("fichiers", "terminal"): arreter(n); time.sleep(2)
             try: r[n][phase] = une(n, 130 if n == "boutique" and phase == "froid" else 60)
             except Echec as e: r[n][phase] = {"vu": None, "stable": None}; print(f"── ouverture {n} : {e}", flush=True)
@@ -133,6 +135,7 @@ def ouvertures_mode():
     vm.sh(f"rm -f {AUTO}")
     for n in range(1, o.tours + 1):
         redemarrer(); connexion(n); bureau_pret(); time.sleep(25); R[f"releve-{n}"] = {"ouvertures": ouvertures()}; garder(f"ouvertures-{n}", R[f"releve-{n}"])
+        if os.environ.get("OUV_DIAG"): poser("/var/tmp/poids/diag.py", open(os.environ["OUV_DIAG"], encoding="utf-8").read()); print("diagnostic :", dans_session("python3 /var/tmp/poids/diag.py", 90), flush=True)
 def releve_mode():
     vm.sh(f"rm -f {AUTO}; systemctl --no-pager list-units 'app-flatpak*'")
     for n in range(1, o.tours + 1):
