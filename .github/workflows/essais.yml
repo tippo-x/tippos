@@ -31,7 +31,7 @@ jobs:
     # Seulement après un push dans ce dépôt : jamais le code d'une copie (fork)
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-26.04
-    timeout-minutes: 75
+    timeout-minutes: 100          # la clé complète (système + applis) a pris 74 min le 18/12
     env:
       FEDORA: "45"
     steps:
