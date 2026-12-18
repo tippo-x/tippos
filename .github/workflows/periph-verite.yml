@@ -9,14 +9,11 @@ jobs:
     steps:
       - run: |
           cat > /tmp/v.sh <<'S'
-          echo "== kwin"; for f in /usr/lib64/libkwin.so* /usr/bin/kwin_wayland /usr/lib64/kwin/*; do [ -f "$f" ] && strings "$f" | grep -E '^(PointerAcc|ScrollFactor|NaturalScroll|Libinput|pointerAcc|scrollFactor|naturalScroll|LeftHanded|PointerAccelerationProfile)' ; done | sort -u | head -40
-          echo "== kcm mouse"; ls /usr/lib64/qt6/plugins/plasma/kcms/systemsettings/ | grep -i -E "mouse|touchpad"; for f in /usr/lib64/qt6/plugins/plasma/kcms/systemsettings/kcm_mouse.so; do strings $f | grep -E '^(PointerAcc|ScrollFactor|NaturalScroll|scrollFactor|pointerAcc)' | sort -u; done
-          echo "== kcminputrc sys"; cat /etc/xdg/kcminputrc 2>/dev/null
-          echo "== fw"; cat /usr/lib/firewalld/zones/FedoraWorkstation.xml; ls /usr/lib/firewalld/services | grep -i kde; firewall-offline-cmd --get-default-zone 2>&1; cat /etc/firewalld/firewalld.conf 2>/dev/null | grep -i -E "default|backend"
-          echo "== kdeconnect"; rpm -q kdeconnect kdeconnectd 2>&1; rpm -ql kdeconnect | grep -E "service|desktop|bin/" | head -20; ls /usr/lib/systemd/user | grep -i connect; ls /usr/lib/systemd/system | grep -i -E "connect|avahi|cups"
-          grep -r -l kdeconnect /usr/libexec/tippos 2>/dev/null; cat /usr/lib/systemd/user/tippos-kdeconnect.* 2>/dev/null
-          echo "== print/scan"; rpm -q cups cups-ipptool cups-browsed avahi sane-airscan sane-backends skanpage ipp-usb system-config-printer; which ippeveprinter ippfind scanimage lpinfo; cat /etc/cups/cups-browsed.conf 2>/dev/null | grep -v '^#' | grep -v '^$'
-          systemctl is-enabled cups-browsed cups.socket cups.path avahi-daemon avahi-daemon.socket 2>&1
-          echo "== qdbus"; which qdbus-qt6 qdbus6 busctl; echo "== monpc scanner"; grep -n -i -E "scan|kdeconnect|telephone" /usr/libexec/tippos/monpc | head -30
+          echo "== kc"; ls /usr/bin | grep -i -E "kdeconnect|skanpage"; ls /usr/share/applications | grep -i -E "connect|skan|simple-scan"; rpm -qa | grep -i -E "kdeconnect|plasma-.*connect"; ls /usr/lib64/qt6/plugins/plasma/kcms/systemsettings/ | grep -i connect; ls /usr/share/dbus-1/services | grep -i connect; cat /usr/share/dbus-1/services/org.kde.kdeconnect.service
+          ls /usr/share/plasma/plasmoids | grep -i connect
+          echo "== flatpak"; flatpak remotes --system 2>&1 | head; grep -n -i "kdeconnect\|avahi" /usr/libexec/tippos/* /usr/lib/systemd/user/*tippos* /usr/lib/systemd/system/*tippos* /etc/systemd/system/*.d/* 2>/dev/null | cut -c1-200 | head -20
+          echo "== ini keys"; strings /usr/lib64/libkwin.so* | grep -i -E "accel|flat" | sort -u | head
+          echo "== sane"; ls /etc/sane.d/dll.d/ 2>/dev/null; cat /etc/sane.d/airscan.conf | grep -v '^#' | head
           S
-          sudo docker pull -q ghcr.io/tippo-x/tippos-amd:essai >/dev/null; sudo docker run --rm -v /tmp/v.sh:/v.sh:ro ghcr.io/tippo-x/tippos-amd:essai bash /v.sh 2>&1 | head -250 # 2
+          sudo docker pull -q ghcr.io/tippo-x/tippos-amd:essai >/dev/null; sudo docker run --rm -v /tmp/v.sh:/v.sh:ro ghcr.io/tippo-x/tippos-amd:essai bash /v.sh 2>&1 | head -250
+# 3
