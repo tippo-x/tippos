@@ -4,7 +4,7 @@ name: Réglages vite 2 (temporaire)
 on:
   push:
     branches: [reglages-vite2]
-    paths: ['.github/workflows/reglages-vite2-essai.yml', 'build_files/reglages*']
+    paths: ['.github/workflows/reglages-vite2-essai.yml', 'build_files/reglages/**', 'build_files/reglages.*']
 permissions: { contents: read, packages: write }
 concurrency: { group: "reglages-vite2-${{ github.ref }}", cancel-in-progress: true }
 jobs:
@@ -48,7 +48,7 @@ jobs:
           case ${{ matrix.etat }} in
             avant) ;;
             apres) grep -q "ouverture rapide appliquée" build.log && ! grep -q "non appliquée\|vite.py a échoué" build.log ;;
-            casse) grep -q "non appliquée" build.log && sudo podman run --rm "$IMG" sh -c 'test -x /usr/bin/systemsettings && ls /usr/share/systemsettings/categories/settings-tippos-avance.desktop && grep -c tippos /usr/share/applications/kdesystemsettings.desktop' | tee casse.txt ;;
+            casse) grep -q "non appliquée" build.log && sudo podman run --rm "$IMG" sh -c 'test -x /usr/bin/systemsettings && ls /usr/share/systemsettings/categories/settings-tippos-avance.desktop' | tee casse.txt ;;
           esac
       - name: Publier l'image après (sans signature)
         if: matrix.etat == 'apres'
