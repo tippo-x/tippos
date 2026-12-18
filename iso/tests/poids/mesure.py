@@ -46,10 +46,95 @@ def tout():
     try: attendre(lambda: vm.sh("cat /var/lib/tippos/applis", 5) in ("1", "2", "3"), 600, "applis de base", 3)
     except Echec as e: print(e, flush=True)
     time.sleep(20); modes[o.mode]()
+LARGEUR, HAUTEUR = 1920, 1080
+OUVERTURES = ("menu", "controle", "calendrier", "boutique", "fichiers", "reglages", "terminal", "jeux", "alt_tab", "vue")
+LIBELLES = {"menu": "le menu (Win)", "controle": "le centre de contrôle", "calendrier": "le calendrier", "boutique": "la Boutique", "fichiers": "Fichiers", "reglages": "Réglages", "terminal": "le terminal", "jeux": "Jeux (appli TippOS)", "alt_tab": "Alt+Tab", "vue": "la vue d'ensemble (Win+W)"}
+PROGRAMMES = {"boutique": "bazaar window", "fichiers": "dolphin --new-window /usr", "reglages": "systemsettings", "terminal": "konsole", "jeux": "tippos-jeux"}
+def ouvertures():
+    """Temps entre l'action et l'écran stable pour chaque ouverture : « vu » = l'écran a changé d'au moins 1 %, « stable » = dernier changement avant 2 s de calme (l'écran est
+    pris toutes les ~0,2 s ; une petite roue qui tourne, moins de 0,08 % de l'écran, ne compte pas). À froid : première ouverture après la connexion ; à chaud : la deuxième."""
+    import numpy as np
+    def image(): l, h, b = vm.pixels(); return np.frombuffer(b, np.uint8).reshape(h, l, 3)[::4, ::4].astype(np.int16) if (l, h) == (LARGEUR, HAUTEUR) else None
+    def evt(*e): vm.qmp("input-send-event", events=list(e))
+    def touche(*k): vm.qmp("send-key", keys=[{"type": "qcode", "data": x} for x in k], **{"hold-time": 60})
+    def alt(bas): evt({"type": "key", "data": {"down": bas, "key": {"type": "qcode", "data": "alt"}}})
+    def lancer_appli(n): vm.envoyer(f"runuser -u {COMPTE} -- env HOME=/home/{COMPTE} XDG_RUNTIME_DIR=/run/user/$(id -u {COMPTE}) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u {COMPTE})/bus WAYLAND_DISPLAY=wayland-0 systemd-run --user --collect --quiet --unit=ouv-{n} {PROGRAMMES[n]}")
+    def clic():
+        evt({"type": "abs", "data": {"axis": "x", "value": (LARGEUR - 45) * 32767 // (LARGEUR - 1)}}, {"type": "abs", "data": {"axis": "y", "value": 17 * 32767 // (HAUTEUR - 1)}}); time.sleep(.25)
+        for bas in (True, False): evt({"type": "btn", "data": {"down": bas, "button": "left"}}); time.sleep(.1)
+    def alt_tab(): alt(True); time.sleep(.08); touche("tab")
+    ACTIONS = {"menu": lambda: touche("meta_l"), "controle": lambda: touche("meta_l", "q"), "calendrier": clic, "alt_tab": alt_tab, "vue": lambda: touche("meta_l", "z")}
+    def arreter(n): dans_session(f"systemctl --user stop ouv-{n}", 20)
+    def fermer(n):
+        if n in ("fichiers", "terminal"): return                      # restent ouverts : Alt+Tab et la vue d'ensemble ont besoin de deux fenêtres
+        if n in PROGRAMMES: arreter(n)
+        elif n == "alt_tab": touche("esc"); alt(False)
+        else: touche("esc")
+    def une(n, maxi):
+        b = None
+        for _ in range(8):                                     # attendre un bureau calme avant de démarrer le chronomètre
+            a = image(); time.sleep(1.2); b = image()
+            if a is not None and b is not None and float((np.abs(a - b).max(2) > 12).mean()) < .0008: break
+        if n == "boutique" and phase == "froid":                  # le catalogue est préparé en arrière-plan quelques minutes après la connexion : on le laisse finir
+            try: attendre(lambda: vm.sh(f"ls /home/{COMPTE}/.cache/io.github.kolunmi.Bazaar/entry-cache", 8), 150, "catalogue de la Boutique préparé", 5)
+            except Echec as e: print(f"── {e} : la Boutique part de zéro", flush=True)
+        base = b if b is not None else a; t0 = time.monotonic(); lancer_appli(n) if n in PROGRAMMES else ACTIONS[n]()
+        vu = dernier = None; prec = base; rempli = False
+        while (t := time.monotonic() - t0) < maxi:
+            i = image()
+            if i is None: continue
+            t = time.monotonic() - t0
+            if vu is None and float((np.abs(i - base).max(2) > 12).mean()) > .01: vu = round(t, 2); dernier = t
+            elif vu is not None and float((np.abs(i - prec).max(2) > 12).mean()) > .0008: dernier = t
+            prec = i
+            if n == "boutique" and not rempli and len(np.unique(i[48:220, 100:380].reshape(-1, 3), axis=0)) > 800: rempli = True; dernier = t
+            if vu is not None and t - dernier > 2 and (rempli or n != "boutique"): break
+        return {"vu": vu, "stable": round(dernier, 2) if dernier is not None else None}
+    r = {n: {} for n in OUVERTURES}
+    for phase in ("froid", "chaud"):
+        for n in OUVERTURES:
+            if time.time() > o.fin: return r
+            if phase == "chaud" and n in ("fichiers", "terminal"): arreter(n); time.sleep(2)
+            try: r[n][phase] = une(n, 130 if n == "boutique" and phase == "froid" else 60)
+            except Echec as e: r[n][phase] = {"vu": None, "stable": None}; print(f"── ouverture {n} : {e}", flush=True)
+            time.sleep(2); fermer(n); time.sleep(3 if n in PROGRAMMES else 1.5)
+            print(f"── {phase} {n} : {r[n][phase]}", flush=True)
+        for n in ("fichiers", "terminal"): arreter(n)
+        time.sleep(3)
+    return r
+def boutique_mode():
+    """Où va le temps de la Boutique : quand la fenêtre apparaît, quand le catalogue s'affiche (lancements successifs, avec et sans catalogue déjà préparé), journal de Bazaar."""
+    import numpy as np
+    vm.sh(f"rm -f {AUTO}"); redemarrer(); connexion(1); bureau_pret(); time.sleep(25); H = f"/home/{COMPTE}"
+    print("aide :", dans_session("bazaar --help-all 2>&1 | head -40; ls /etc/xdg/autostart | grep -i baz; grep -l -i bazaar /usr/share/dbus-1/services/* /usr/share/applications/*.desktop 2>/dev/null; flatpak remotes --system -d | cut -c1-120", 30), flush=True)
+    def couleurs(): l, h, b = vm.pixels(); return len(np.unique(np.frombuffer(b, np.uint8).reshape(h, l, 3)[190:880:3, 400:1520:3].reshape(-1, 3), axis=0)) if (l, h) == (1920, 1080) else 0
+    def lancement(k):
+        t0 = time.monotonic(); dans_session(f"systemd-run --user --collect --quiet --unit=diag-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20); suite = []; fen = plein = c0 = None
+        while time.monotonic() - t0 < 200:
+            c = couleurs(); t = round(time.monotonic() - t0, 1); suite.append((t, c)); c0 = c0 or c
+            if fen is None and abs(c - c0) > 200: fen = t
+            if fen and plein is None and c > 3500 and abs(c - c0) > 200: plein = t
+            if plein and t > plein + 3: break
+        print(f"── lancement {k} : fenêtre à {fen} s, catalogue à {plein} s ; couleurs : {suite[::8]}", flush=True)
+        print((dans_session(f"journalctl --user -u diag-{k} --no-pager -o short-monotonic | cut -d']' -f2- | grep -aiv 'portal setting\\|watch_\\|_g_io_module\\|dconf\\|argv\\|gvfs\\|Vulkan\\|MESA\\|radv\\|using fuse\\|px_\\|config-\\|Active config' | cut -c30-210 | head -60", 60) or "")[:7000], flush=True)
+        print("cache :", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar/* /var/lib/flatpak/appstream 2>&1 | head", 20), flush=True); vm.capture(f"boutique-{k}"); dans_session(f"systemctl --user stop diag-{k}", 20); time.sleep(4)
+    poser("/var/tmp/poids/prechauffe", open(f"{ICI}/../../../system_files/usr/libexec/tippos/boutique-prechauffe", encoding="utf-8").read()) if os.path.exists(f"{ICI}/../../../system_files/usr/libexec/tippos/boutique-prechauffe") else None
+    print("service dbus :", vm.sh("cat /usr/share/dbus-1/services/io.github.kolunmi.Bazaar.service; pgrep -ax bazaar"), flush=True)
+    t0 = time.monotonic(); print("préchauffe :", dans_session("env TIPPOS_PRECHAUFFE_ATTENTE=1 /var/tmp/poids/prechauffe", 30), flush=True)
+    for _ in range(40):
+        time.sleep(5); n = dans_session("bash -c 'stat -c %s ~/.cache/io.github.kolunmi.Bazaar/entry-cache 2>&1; systemctl --user is-active tippos-boutique-prechauffe 2>&1'", 15); print(f"   {time.monotonic() - t0:.0f} s :", (n or "").replace("\n", " | "), flush=True)
+        if "inactive" in (n or "") and time.monotonic() - t0 > 25: break
+        if time.monotonic() - t0 > 240: break
+    print("préchauffe finie en", f"{time.monotonic() - t0:.0f} s ;", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar/*; pgrep -ax bazaar; journalctl _SYSTEMD_USER_UNIT=tippos-boutique-prechauffe --no-pager | tail -5 | cut -c1-200"), flush=True)
+    lancement(1); lancement(2)
+def ouvertures_mode():
+    vm.sh(f"rm -f {AUTO}")
+    for n in range(1, o.tours + 1):
+        redemarrer(); connexion(n); bureau_pret(); time.sleep(25); R[f"releve-{n}"] = {"ouvertures": ouvertures()}; garder(f"ouvertures-{n}", R[f"releve-{n}"])
 def releve_mode():
     vm.sh(f"rm -f {AUTO}; systemctl --no-pager list-units 'app-flatpak*'")
     for n in range(1, o.tours + 1):
-        redemarrer(); t = connexion(n); bureau_pret(); d = releve("etat", 120); d["entree"] = t; garder(f"releve-{n}", d); vm.capture(f"bureau-{n}"); R[f"releve-{n}"] = d
+        redemarrer(); t = connexion(n); bureau_pret(); d = releve("etat", 120); d["entree"] = t; garder(f"releve-{n}", d); vm.capture(f"bureau-{n}"); d["ouvertures"] = ouvertures() if os.environ.get("OUVERTURES", "1") != "0" else {}; garder(f"releve-{n}", d); R[f"releve-{n}"] = d
         print(f"── relevé {n} : {d['systeme']['utilise'] // 1024} Mo utilisés, processeur {d['cpu_pct']} %, {d['contextes_s']} réveils/s", flush=True)
     s = releve("scripts", delai=600); garder("scripts", s); R["scripts"] = s
 def comparer(variantes, poser_variante, programme):
@@ -156,11 +241,12 @@ def attente():
             # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
             vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
-modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
+modes = {"releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": boutique_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
 
 def bilan():
     L = []; med = statistics.median
-    if rs := [R[k] for k in R if k.startswith("releve-")]:
+    if o.mode == "ouvertures": rs = [R[k] for k in R if k.startswith("releve-")]; L += ["| Quoi | " + " | ".join(f"n° {i + 1}" for i in range(len(rs))) + " |", "|---" * (len(rs) + 1) + "|"] + [f"| Ouvrir {LIBELLES[n]} à {ph} (s) | " + " | ".join(str((d["ouvertures"].get(n, {}).get(ph) or {}).get("stable")) for d in rs) + " |" for n in OUVERTURES for ph in ("froid", "chaud")]
+    elif rs := [R[k] for k in R if k.startswith("releve-")]:
         L += ["| Quoi | " + " | ".join(f"n° {i + 1}" for i in range(len(rs))) + " |", "|---" * (len(rs) + 1) + "|"]
         def ligne(n, f):
             try: L.append(f"| {n} | " + " | ".join(str(f(d)) for d in rs) + " |")
@@ -171,6 +257,9 @@ def bilan():
         ligne("Entrée → KWin lancé (s)", lambda d: round(s(u(d, "plasma-kwin_wayland.service")["ExecMainStartTimestampMonotonic"]) - d["entree"], 2)); ligne("→ KWin prêt", lambda d: round(s(u(d, "plasma-kwin_wayland.service")["ActiveEnterTimestampMonotonic"]) - d["entree"], 2))
         ligne("→ plasmashell lancé", lambda d: round(s(u(d, "plasma-plasmashell.service")["ExecMainStartTimestampMonotonic"]) - d["entree"], 2)); ligne("→ plasmashell actif", lambda d: round(s(u(d, "plasma-plasmashell.service")["ActiveEnterTimestampMonotonic"]) - d["entree"], 2))
         ligne("→ écran d'attente parti", lambda d: round(float(re.search(r"\[ *([\d.]+)\][^\n]*bureau prêt", d["dehors"]["journal"])[1]) - d["entree"], 2))
+        for n in OUVERTURES:
+            for ph in ("froid", "chaud"):
+                if any(d.get("ouvertures") for d in rs): ligne(f"Ouvrir {LIBELLES[n]} à {ph} (s)", lambda d: d["ouvertures"][n][ph]["stable"] or "—")
         g = {}
         for d in rs:
             t = {}

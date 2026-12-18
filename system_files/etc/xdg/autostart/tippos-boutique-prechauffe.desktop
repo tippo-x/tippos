@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TippOS : catalogue de la Boutique
+Exec=/usr/libexec/tippos/boutique-prechauffe
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-KDE-StartupNotify=false
