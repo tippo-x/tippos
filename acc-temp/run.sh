@@ -11,9 +11,9 @@ sleep 2
 (/usr/libexec/at-spi2-registryd --use-gnome-session >/tmp/reg.log 2>&1 &)
 sleep 1
 dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus org.a11y.Bus.GetAddress 2>&1 | tail -2
-ls /usr/libexec | grep -i at-spi
+export AT_SPI_BUS_ADDRESS=$(dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus org.a11y.Bus.GetAddress | sed -n 's/.*string "\(.*\)"/\1/p'); echo ADDR=$AT_SPI_BUS_ADDRESS
 for p in "$@"; do (QML_XHR_ALLOW_FILE_READ=1 plasmawindowed "$p" >/tmp/pw-$p.log 2>&1 &) ; done
-python3 /acc/dump.py '*' 14
+sleep 10; pgrep -a plasmawindowed | cut -c1-80; python3 /acc/dump.py '*' 6 2>&1 | tail -n 150
 for f in /tmp/pw-*.log /tmp/reg.log; do echo "## $f"; tail -n 6 $f; done
 EOT
 dbus-run-session -- bash /tmp/in.sh "$@" > "$OUT" 2>&1
