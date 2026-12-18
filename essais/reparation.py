@@ -19,6 +19,7 @@ echo important > {HOME}/Documents/lettre.txt; chown {COMPTE}:{COMPTE} {HOME}/Doc
 echo fr:oss > /etc/tippos/clavier; printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > {AUTO}; restorecon -R /etc/plasmalogin.conf.d /etc/tippos {HOME}; id {COMPTE}"""
 def noter(t): print(t, flush=True); open(f"{o.sortie}/verdict.txt", "a").write(t + "\n")
 def oui(c, d=8): return vm.sh(f"{{ {c}; }} >/dev/null 2>&1 && echo oui", d) == "oui"
+def oublier(): vm.sh(f"rm -f /run/user/$(id -u {COMPTE})/tippos-bureau-pret", 8)          # le gestionnaire de session du compte survit à une session ratée : sans cela, le témoin de la précédente ferait croire que le bureau est prêt
 def pret(): return oui(f"test -e /run/user/$(id -u {COMPTE})/tippos-bureau-pret")
 def etat():
     try: return json.loads(vm.sh(f"cat {ETAT}", 10) or "{}")
@@ -43,7 +44,7 @@ def demarrage_sain():
 
 def echouer(n, delai=50):
     """La personne essaie de se connecter une fois de plus (ici : la connexion automatique est relancée) ; la session doit rater."""
-    vm.sh("systemctl restart plasmalogin", 60); time.sleep(delai)
+    oublier(); vm.sh("systemctl restart plasmalogin", 60); time.sleep(delai)
     if pret(): raise Echec("la casse n'a pas pris : le bureau s'est ouvert quand même")
     noter(f"   essai raté {n} (attendu) : échecs notés = {etat().get('echecs')}")
 
@@ -72,8 +73,7 @@ def scenario_c():
     vm.sh(f"install -d -o {COMPTE} -g {COMPTE} {HOME}/.config/plasma-workspace/env; printf 'export QT_QPA_PLATFORM=inexistant\\n' > {HOME}/.config/plasma-workspace/env/zz-casse.sh; chown {COMPTE}:{COMPTE} {HOME}/.config/plasma-workspace/env/zz-casse.sh; restorecon -R {HOME}/.config", 10)
     noter("2. réglages du compte cassés (variable qui empêche Plasma de démarrer)")
     for n in range(1, 5):
-        if n == 1: vm.sh("systemctl restart plasmalogin", 60); time.sleep(50)
-        else: vm.sh("systemctl restart plasmalogin", 60); time.sleep(45)
+        oublier(); vm.sh("systemctl restart plasmalogin", 60); time.sleep(50 if n == 1 else 45)
         if pret():
             if n == 1: raise Echec("la casse n'a pas pris : le bureau s'est ouvert quand même")
             break

@@ -7,7 +7,7 @@ Ce qui est fait, dans l'ordre, quand des sessions s'ouvrent puis se referment sa
   2. 2e échec du même compte : ses réglages de bureau sont rangés de côté (rien n'est effacé), TippOS remet les siens ;
   3. 3e échec de suite, sur une version qui n'a encore jamais marché : retour à la version d'avant (sa date est celle de la dernière version dont le bureau s'est ouvert), puis redémarrage.
 Une version dont le bureau s'est ouvert une fois devient « bonne » : jamais de retour automatique depuis une version bonne (un autre problème ne se règle pas en changeant de version)."""
-import glob, importlib.machinery, importlib.util, json, os, pwd, shutil, subprocess, sys, time
+import ctypes, glob, importlib.machinery, importlib.util, json, os, pwd, select, shutil, struct, subprocess, sys, time
 
 ETAT = "/var/lib/tippos/sante.json"; SESSIONS = "/run/systemd/sessions"; LIBEXEC = "/usr/libexec/tippos"
 SEUIL_REGLAGES = 2; SEUIL_RETOUR = 3; ATTENTE = 300; DUREE = 1800; PLACE_MINI = 400 * 2**20
@@ -50,10 +50,29 @@ def hote():
         return (s["en_cours"] or {}).get("empreinte", ""), (s["avant"] or {}).get("empreinte", "")
     except Exception: return "", ""
 
+def valide(nom): return bool(nom) and not nom.startswith(".") and not nom.endswith((".ref", ".tmp"))
+def evenements(tampon):
+    """Octets lus sur un descripteur inotify → [(masque, nom)]."""
+    r, i = [], 0
+    while i + 16 <= len(tampon):
+        _, m, _, n = struct.unpack_from("iIII", tampon, i); r.append((m, tampon[i + 16:i + 16 + n].split(b"\0")[0].decode(errors="replace"))); i += 16 + n
+    return r
+ARRIVE, PART = 0x100 | 0x80, 0x200 | 0x40          # IN_CREATE | IN_MOVED_TO, IN_DELETE | IN_MOVED_FROM
+def inotify():
+    """Les sessions qui ne durent qu'une seconde (le bureau plante tout de suite) échappent à un coup d'œil toutes les 5 s : on réagit à leur fichier."""
+    libc = ctypes.CDLL(None, use_errno=True); fd = libc.inotify_init1(os.O_NONBLOCK)
+    return fd if fd >= 0 and libc.inotify_add_watch(fd, SESSIONS.encode(), ARRIVE | PART | 0x8) >= 0 else None
+
+def classer(nom):
+    """('user', uid, nom) | ('autre',) | None si le fichier a déjà disparu (session morte en un éclair)."""
+    try: t = open(f"{SESSIONS}/{nom}").read()
+    except OSError: return None
+    s = lire_session(t); return ("user", *s) if s else ("autre",)
+
 def sessions():
     r = {}
     for f in glob.glob(f"{SESSIONS}/*"):
-        if f.endswith(".ref"): continue
+        if not valide(os.path.basename(f)): continue
         try: s = lire_session(open(f).read())
         except OSError: continue
         if s: r[os.path.basename(f)] = s
@@ -92,14 +111,25 @@ def guet():
     try: demarre = open("/proc/sys/kernel/random/boot_id").read().strip()
     except OSError: demarre = ""
     if place_libre() < PLACE_MINI: liberer()
-    suivis, finis, fin, t_boot = {}, set(), time.monotonic() + DUREE, time.monotonic() - float(open("/proc/uptime").read().split()[0])
+    suivis, finis, fin, t_boot = {}, set(), time.monotonic() + DUREE, time.monotonic() - float(open("/proc/uptime").read().split()[0]); fd = inotify()
     while time.monotonic() < fin:
+        arrivent = set()
+        if fd is not None:
+            if select.select([fd], [], [], 5)[0]:
+                try: arrivent = {n for m, n in evenements(os.read(fd, 65536)) if m & ARRIVE and valide(n)}
+                except OSError: pass
+        else: time.sleep(5)
         vues = sessions(); e = charger() if not suivis else e
-        for i, (uid, user) in vues.items():
-            if i not in finis: suivis.setdefault(i, {"uid": uid, "user": user, "t0": time.monotonic(), "compte": False})
+        for i in arrivent | set(vues):
+            if i in finis or i in suivis: continue
+            c = classer(i) if i not in vues else ("user", *vues[i])
+            if c is None: suivis[i] = {"uid": None, "user": "", "t0": time.monotonic(), "compte": False}          # morte avant d'être lue : une session de personne qui n'a pas tenu
+            elif c[0] == "user": suivis[i] = {"uid": c[1], "user": c[2], "t0": time.monotonic(), "compte": False}
+            else: finis.add(i)
         for i, s in list(suivis.items()):
-            if os.path.exists(f"/run/user/{s['uid']}/tippos-bureau-pret"):
+            if s["uid"] is not None and os.path.exists(f"/run/user/{s['uid']}/tippos-bureau-pret"):
                 e = reussite(e, digest); finis.add(i); del suivis[i]; ecrire(e); continue
+            if i not in vues and s["uid"] is None and time.monotonic() - s["t0"] < 2: continue          # laisse à la session le temps d'être lue
             if i not in vues or (time.monotonic() - s["t0"] > ATTENTE and not s["compte"]):
                 if i in vues: s["compte"] = True
                 else: finis.add(i); del suivis[i]
@@ -108,7 +138,6 @@ def guet():
         if not vues and not suivis and e.get("boot_vu") != demarre and time.monotonic() - t_boot > ATTENTE and not ecran_vu():
             e["boot_vu"] = demarre; agir(echec(e, "", digest, avant), e, "")          # ni écran de connexion ni session : la partie graphique ne démarre pas
         if not suivis and (vues or ecran_vu()) and time.monotonic() - t_boot > ATTENTE: return        # rien d'autre à surveiller
-        time.sleep(5)
 
 def avis():
     """Une notification, une fois, pour ce que la machine a réparé seule."""

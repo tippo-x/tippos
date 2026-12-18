@@ -44,4 +44,9 @@ with tempfile.TemporaryDirectory() as h:
     assert len(os.listdir(f"{h}/.local/share/tippos/reglages-avant")) == 1
     assert R.annuler() == 0 and open(f"{h}/.config/kdeglobals", encoding="utf-8").read() == "k" and open(f"{h}/.config/plasma-org.kde.plasma.desktop-appletsrc", encoding="utf-8").read() == "abîmé"
     assert len(os.listdir(f"{h}/.local/share/tippos/reglages-avant")) == 0          # rien d aujourd hui à ranger ici : le dossier repris est vidé
+import struct
+b = struct.pack("iIII", 1, S.ARRIVE & 0x100, 0, 16) + b"3\0" * 0 + b"x" * 0
+n = b"4\0" + b"\0" * 14; ev = struct.pack("iIII", 1, 0x80, 0, 16) + n + struct.pack("iIII", 1, 0x200, 0, 16) + b"c1\0" + b"\0" * 13
+assert S.evenements(ev) == [(0x80, "4"), (0x200, "c1")]
+assert S.valide("4") and not S.valide("4.ref") and not S.valide(".#4abc")
 print("test_sante : ok")
