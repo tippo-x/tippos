@@ -410,13 +410,13 @@ ApplicationWindow {
                     detail: f.telMsg === "ouvert" ? f.t("Open the app on your phone and pick this computer.", "Ouvre l’appli sur ton téléphone et choisis cet ordinateur.", "スマートフォンのアプリを開いて、このPCを選んでください。")
                           : f.telMsg === "absent" ? f.t("KDE Connect is not installed on this computer.", "KDE Connect n’est pas installé sur cet ordinateur.", "このPCにはKDE Connectがありません。")
                           : f.t("Share files, notifications and the clipboard with your phone.", "Partage fichiers, notifications et presse-papiers avec ton téléphone.", "ファイル、通知、クリップボードをスマートフォンと共有します。")
-                    couleurDetail: f.telMsg === "absent" ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
+                    couleurDetail: f.telMsg === "absent" ? f.pal.alerte : Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78)
                     info: f.t("KDE Connect starts only when you click, and it needs the app on your phone. Nothing runs in the background before.", "KDE Connect ne démarre que quand tu cliques, et il faut l’appli sur ton téléphone. Rien ne tourne en arrière-plan avant.", "KDE Connectはクリックしたときだけ起動します。スマートフォン側にもアプリが必要です。それまでバックグラウンドでは何も動きません。")
                     Bouton { pal: f.pal; principal: f.telMsg === ""; text: f.t("Link a phone", "Associer un téléphone", "スマートフォンを接続"); onClicked: f.telephone() } }
                 Ligne { id: ls; visible: f.scanners.length > 0; pal: f.pal; glyphe: "scanner"; teinte: "orange"; titre: f.t("Scanner", "Scanner", "スキャナー")
                     detail: f.scanEtat === "erreur" ? f.t("Skanpage could not be installed. Check your connection and try again.", "Skanpage n’a pas pu être installé. Vérifie ta connexion et réessaie.", "Skanpageをインストールできませんでした。接続を確認してもう一度お試しください。")
                           : f.scanners[0] + (f.scanners.length > 1 ? f.t(" and ", " et ", "、ほか") + (f.scanners.length - 1) + f.t(" more", " autre" + (f.scanners.length > 2 ? "s" : ""), "台") : "")
-                    couleurDetail: f.scanEtat === "erreur" ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
+                    couleurDetail: f.scanEtat === "erreur" ? f.pal.alerte : Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78)
                     info: f.skanpage ? "" : f.t("Skanpage is a free app to scan. It is downloaded once, and your scanner needs no driver.", "Skanpage est une appli libre pour numériser. Elle se télécharge une fois, et ton scanner n’a besoin d’aucun pilote.", "Skanpageはスキャン用の無料アプリです。一度だけダウンロードされ、スキャナー用のドライバーは不要です。")
                     Bouton { pal: f.pal; principal: true; enabled: f.scanEtat !== "installe"
                         text: f.scanEtat === "installe" ? f.t("Installing…", "Installation…", "インストール中…") : f.skanpage ? f.t("Scan", "Numériser", "スキャン") : f.t("Get Skanpage", "Installer Skanpage", "Skanpageを入手")
