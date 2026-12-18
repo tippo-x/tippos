@@ -19,7 +19,7 @@ echo important > {HOME}/Documents/lettre.txt; chown {COMPTE}:{COMPTE} {HOME}/Doc
 echo fr:oss > /etc/tippos/clavier; printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > {AUTO}; restorecon -R /etc/plasmalogin.conf.d /etc/tippos {HOME}; id {COMPTE}"""
 def noter(t): print(t, flush=True); open(f"{o.sortie}/verdict.txt", "a").write(t + "\n")
 def oui(c, d=8): return vm.sh(f"{{ {c}; }} >/dev/null 2>&1 && echo oui", d) == "oui"
-def oublier(): vm.sh(f"rm -f /run/user/$(id -u {COMPTE})/tippos-bureau-pret", 8)          # le gestionnaire de session du compte survit à une session ratée : sans cela, le témoin de la précédente ferait croire que le bureau est prêt
+def oublier(): vm.sh(f"loginctl terminate-user {COMPTE}; sleep 3; rm -f /run/user/$(id -u {COMPTE})/tippos-bureau-pret", 8)          # le gestionnaire de session du compte survit à une session ratée : sans cela, le témoin de la précédente ferait croire que le bureau est prêt
 def pret(): return oui(f"test -e /run/user/$(id -u {COMPTE})/tippos-bureau-pret && pgrep -u {COMPTE} -x plasmashell")
 def etat():
     try: return json.loads(vm.sh(f"cat {ETAT}", 10) or "{}")
