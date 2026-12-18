@@ -49,6 +49,9 @@ def migrer():
     open(temoin, "w").write("bureau repris" if ancien else "compte neuf")
 try: migrer()
 except (OSError, ValueError): pass                                   # ne jamais empêcher l'ouverture de la session ; ValueError : fichier qui n'est pas en UTF-8
+# Barres des écrans suivants posées par une version d'avant : refaites une fois (routage de Win, Win+A, Win+X vers l'écran de la souris)
+try: subprocess.run(["/usr/libexec/tippos/migrer-ecrans"], timeout=10)
+except (OSError, subprocess.SubprocessError): pass
 
 # L'horloge de KDE laisse sa place à celle de TippOS, une seule fois (1.6) : remise à la main ensuite, celle de KDE reste.
 # Elle reste aussi si la personne l'avait réglée pour montrer ce que la nôtre ne montre pas : d'autres fuseaux, les secondes, 12 ou 24 h, les numéros de semaine, un autre calendrier.
