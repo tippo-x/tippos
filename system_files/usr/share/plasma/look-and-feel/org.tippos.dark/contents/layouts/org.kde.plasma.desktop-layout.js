@@ -14,7 +14,7 @@ barre.height = 2 * Math.round(gridUnit * 2.125 / 2);
 barre.floating = false;
 barre.opacity = "translucent";
 var menu = barre.addWidget("org.tippos.menu");
-menu.globalShortcut = "Meta+Ctrl+Alt+F10";          // Win+X : posé par le script de KWin tippos_ecran_actif (écran de la souris)
+menu.globalShortcut = "Meta+X";
 barre.addWidget("org.kde.plasma.panelspacer");
 var zone = barre.addWidget("org.kde.plasma.systemtray");          // l'essentiel : réseau, son, saisie ; le reste est dans le centre de contrôle ou sous la flèche
 zone.currentConfigGroup = ["General"];
@@ -22,7 +22,7 @@ zone.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.bri
 zone.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume"]);
 zone.writeConfig("iconSpacing", 3);
 var controle = barre.addWidget("org.tippos.controle");
-controle.globalShortcut = "Meta+Ctrl+Alt+F9";          // Win+A : idem
+controle.globalShortcut = "Meta+A";
 var heure = barre.addWidget("org.tippos.horloge");
 
 // ---- Dock : bouton Démarrer, applis, corbeille ----

@@ -14,7 +14,6 @@ loginEnabled=false
 logoutEnabled=false
 maximizeEnabled=false
 tippos_rangerEnabled=true
-tippos_ecran_actifEnabled=true
 # Assombrissait le Dock et la barre dès qu'un de leurs panneaux s'ouvrait
 dialogparentEnabled=false
 squashEnabled=false

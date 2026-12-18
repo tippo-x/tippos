@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+"""Une fois par compte : demande à barres-ecrans de refaire, à la prochaine session à deux écrans, les barres du haut des écrans suivants
+(posées par une version plus ancienne : sans lanceur pour la touche Win, zone d'icônes différente de celle de l'écran principal).
+Les barres que la personne a faites elle-même sont aussi refaites : sans effet avec un seul écran. Ne touche à rien d'autre."""
+import os
+E = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "tippos"); T = f"{E}/ecrans-migre"
+try:
+    if not os.path.exists(T):
+        os.makedirs(E, exist_ok=True); open(f"{E}/ecrans-refaire", "w").close(); open(T, "w").close()
+except OSError: pass

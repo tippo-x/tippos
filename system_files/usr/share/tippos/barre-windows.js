@@ -26,6 +26,6 @@ zone.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.bri
 zone.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume"]);
 zone.writeConfig("iconSpacing", 3);
 var controle = barre.addWidget("org.tippos.controle");
-controle.globalShortcut = "Meta+Ctrl+Alt+F9";          // Win+A : idem
+controle.globalShortcut = "Meta+A";
 var heure = barre.addWidget("org.tippos.horloge");
 barre.addWidget("org.kde.plasma.showdesktop");
