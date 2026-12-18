@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - id: l
         run: |
-          read -r c m < .github/demo-cas
+          read -r c m _ < .github/demo-cas
           echo "cas=${{ inputs.cas }}" | grep -q '=.' && { c=${{ inputs.cas }}; m=${{ inputs.mode }}; }
           echo "cas=$c" >> "$GITHUB_OUTPUT"; echo "mode=$m" >> "$GITHUB_OUTPUT"; echo "cas=$c mode=$m"
   candidat:
