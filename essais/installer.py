@@ -30,7 +30,7 @@ def code():
         if len({b - a for a, b in zip(n, n[1:])}) > 2: return [f"{CHIFFRE[o.clavier]}{x}" for x in n]
 pin, faux = code(), code()
 while faux == pin: faux = code()
-VARIANTE = "tippos-amd"          # dans une machine virtuelle, l'installateur ne choisit que celle-là
+VARIANTE = "tippos-amd-secureboot" if o.secure_boot else "tippos-amd"          # dans une machine virtuelle, l'installateur ne choisit qu'entre ces deux-là
 vm = VM(o.travail, o.sortie, o.secure_boot); vm.debit_cle = o.debit; sans_reseau = o.complete and o.coupure; disque = f"{o.travail}/tippos.raw"; subprocess.run(["truncate", "-s", "64G", disque], check=True)
 disques = [(disque, "DisqueVide")] + ([(o.voisin, "DisqueWindows")] if o.voisin else [])
 etapes, constats = [], []
@@ -243,8 +243,7 @@ def utiliser():
             if "SecureBoot enabled" not in r or "[integrity]" not in r: raise Echec("Secure Boot n'est pas actif dans le système installé")
             if "ogc" in r: raise Echec("le noyau de Bazzite tourne : Secure Boot l'aurait refusé")
             if "ublue" in r.lower(): raise Echec("une clé a été enregistrée dans le PC")
-    if o.image in ("latest", "essai"):          # une image d'essai sans signature (étiquette de branche) ne peut pas être suivie « signée »
-      with etape("Mises à jour signées", vital=False):
+    with etape("Mises à jour signées", vital=False):
         r = note("Mise à jour : rien de neuf", "bootc upgrade --check; echo code $?; ostree refs --repo=/ostree/repo | grep -c ostree/container/blob; ostree refs --repo=/ostree/repo --list ostree/container/image; cat /ostree/deploy/*/deploy/*.origin", 120)
         if "code 0" not in r: raise Echec("bootc upgrade --check échoue")
         if f"docker://ghcr.io/tippo-x/" not in r.replace("ostree-image-signed:docker:", "docker:") or "oci:" in r.split("container-image-reference")[-1]: raise Echec("le système installé ne suit pas ghcr.io")

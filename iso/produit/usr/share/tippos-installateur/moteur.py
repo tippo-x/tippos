@@ -4,7 +4,7 @@ import json, os, re, shlex, subprocess, time, urllib.request
 
 REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9
 def _etiquette(c=None):
-    """Étiquette de l'image à installer : « latest » ; pour les essais automatiques seulement, « essai » ou tippos.etiquette=<nom> (image d'une branche, sans signature)."""
+    """Étiquette de l'image à installer : « latest » ; pour les essais automatiques seulement, « essai » ou tippos.etiquette=<nom> (image d'une branche, signée comme les autres)."""
     m = open("/proc/cmdline").read().split() if c is None else c.split()
     for x in m:
         if x.startswith("tippos.etiquette=") and re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,40}", x.split("=", 1)[1]): return x.split("=", 1)[1]
@@ -64,10 +64,11 @@ def taille_lisible(o, langue):
     return f"{o / 10**12:.1f}".rstrip("0").rstrip(".").replace(".", "," if langue in ("fr", "es", "de") else ".") + f" {u[0]}" if o >= 995 * 10**9 else f"{round(o / 10**9)} {u[1]}"
 
 # ───────────── Carte graphique → image ─────────────
-def variante(racine="/sys/bus/pci/devices", virtuelle=None):
-    """Même règle que /usr/libexec/tippos/variante dans TippOS."""
+def variante(racine="/sys/bus/pci/devices", virtuelle=None, verrou=None):
+    """Même règle que /usr/libexec/tippos/variante dans TippOS. `verrou` : Secure Boot activé → AMD et Intel prennent tippos-amd-secureboot (noyau signé par Fedora)."""
+    if verrou is None: verrou = secure_boot()
     if virtuelle is None: virtuelle = subprocess.run(["systemd-detect-virt", "-q"]).returncode == 0
-    v = "tippos-amd"
+    v = "tippos-amd-secureboot" if verrou else "tippos-amd"
     if virtuelle: return v
     for d in sorted(os.listdir(racine)) if os.path.isdir(racine) else []:
         l = lambda f: open(f"{racine}/{d}/{f}").read().strip()
@@ -210,7 +211,7 @@ echo '{c['disposition']}:{c.get('variante', '')}' > /etc/tippos/clavier
 # La clé d'installation démarre sur la console 2 pour cacher ses messages ; Anaconda recopiait ce réglage sur le PC : du texte au démarrage à la place du logo
 sed -i '/^options /s/ console=tty2//g' /boot/loader/entries/*.conf
 # Les mises à jour devront porter la signature TippOS
-bootc switch --mutate-in-place {'--enforce-container-sigpolicy ' if ETIQUETTE in ('latest', 'essai') else ''}--transport registry {image}
+bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry {image}
 # Pas de menu noir à chaque démarrage : Échap (ou Maj) au tout début le fait apparaître, pour revenir à la version d'avant.
 # Secure Boot réactivé plus tard : le noyau serait refusé. Le menu de démarrage rouvre alors les réglages du PC, jamais d'écran d'enregistrement de clé
 [ -d /boot/efi/EFI ] && cat > /boot/grub2/custom.cfg <<'FIN'
@@ -267,8 +268,8 @@ def secure_boot():
         with open("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", "rb") as f: return f.read()[-1:] == b"\x01"
     except OSError: return "enabled" in sortie("mokutil", "--sb-state")
 def bloque_par_secure_boot(image):
-    """Le noyau de tippos-amd est signé par Fedora : Secure Boot l'accepte sans clé. Celui des variantes NVIDIA (Bazzite) est refusé : seules elles demandent de couper Secure Boot."""
-    return image != "tippos-amd" and secure_boot()
+    """Le noyau de tippos-amd-secureboot est signé par Fedora : Secure Boot l'accepte sans clé. Celui de tippos-amd et des variantes NVIDIA (Bazzite) est refusé ; AMD et Intel prennent l'image signée, seule NVIDIA demande de couper Secure Boot."""
+    return image not in ("tippos-amd", "tippos-amd-secureboot") and secure_boot()
 def ouvrir_reglages():
     """Redémarre dans les réglages du PC (BIOS / UEFI). Si la carte mère ne sait pas le faire, redémarre simplement."""
     if subprocess.run(["systemctl", "--no-wall", "reboot", "--firmware-setup"]).returncode: sortie("systemctl", "--no-wall", "reboot")

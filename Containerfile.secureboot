@@ -1,4 +1,4 @@
-# tippos-amd (AMD et Intel) : l'image de « Containerfile », avec le noyau signé par Fedora à la place de celui de Bazzite. Les variantes NVIDIA n'en dépendent pas.
+# Quatrième image, tippos-amd-secureboot : celle de « Containerfile », avec le noyau signé par Fedora. Les trois autres n'en dépendent pas.
 ARG IMAGE
 ARG NOYAU
 FROM scratch AS ctx

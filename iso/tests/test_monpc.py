@@ -150,6 +150,9 @@ assert M.juger_espace(500e9, 1000e9)["etat"] == "ok" and M.juger_espace(8e9, 100
 assert M.juger_espace(5e9, 32e9)["etat"] == "regarder" and M.juger_espace(0, 0)["etat"] == "inconnu"
 assert M.secure_boot(True, b"\x06\x00\x00\x00\x01")["code"] == "actif" and M.secure_boot(True, b"\x06\x00\x00\x00\x00")["etat"] == "ok"      # désactivé n'est pas une panne
 assert M.secure_boot(False, None)["etat"] == "absent" and M.secure_boot(True, None)["etat"] == "inconnu"
+# Version signée (tippos-amd-secureboot) : le passage à la version jeu n'est proposé que si Secure Boot est coupé, jamais dans l'autre sens
+assert M.secure_boot(True, b"\x06\x00\x00\x00\x00", "tippos-amd-secureboot")["action"] == "passer-jeu" and M.secure_boot(True, b"\x06\x00\x00\x00\x01", "tippos-amd-secureboot")["action"] is None
+assert M.secure_boot(True, b"\x06\x00\x00\x00\x00", "tippos-amd")["action"] is None and M.secure_boot(True, b"\x06\x00\x00\x00\x00")["action"] is None
 BOOTC = json.dumps({"status": {"booted": {"image": {"version": "1.5.0"}}, "staged": {"image": {"version": "1.5.1"}}}})
 assert M.analyser_bootc(BOOTC) == {"version": "1.5.0", "en_attente": True} and M.analyser_bootc("{}") is None and M.analyser_bootc("")is None
 assert M.analyser_bootc(json.dumps({"status": {"booted": {"image": {"version": "1.5.0"}}, "staged": None}}))["en_attente"] is False

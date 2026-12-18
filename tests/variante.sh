@@ -12,11 +12,13 @@ essai() { # image installée, fabricant, carte, Secure Boot, bascule attendue
   local vu; vu=$(sed 's#.*/##; s#:latest##' "$T/bascule" 2>/dev/null || true); [ "$vu" = "$5" ] || { echo "::error::$1, carte $2 $3, Secure Boot $4 : bascule vers « $vu » au lieu de « $5 »"; exit 1; }
 }
 A="0x1002 0x744c"; N="0x10de 0x2684"; V="0x10de 0x1b80"; echo '{}' > "$T/prevu"
-for sb in enabled disabled; do essai tippos-amd $A $sb ""; essai tippos $N $sb ""; essai tippos-nvidia-ancien $V $sb ""; done
-essai tippos-amd $N disabled tippos; essai tippos-amd $V disabled tippos-nvidia-ancien
-essai tippos-amd $N enabled ""; essai tippos-amd $V enabled ""; essai tippos $V enabled ""      # Secure Boot : jamais vers un noyau refusé
-essai tippos $A disabled tippos-amd; essai tippos $A enabled tippos-amd; essai tippos $V disabled tippos-nvidia-ancien
+for sb in enabled disabled; do
+  essai tippos-amd $A $sb ""; essai tippos-amd-secureboot $A $sb ""; essai tippos $N $sb ""; essai tippos-nvidia-ancien $V $sb ""
+done
+essai tippos-amd $N disabled tippos; essai tippos-amd-secureboot $N disabled tippos; essai tippos-amd-secureboot $V disabled tippos-nvidia-ancien
+essai tippos-amd-secureboot $N enabled ""; essai tippos-amd-secureboot $V enabled ""; essai tippos $V enabled ""
+essai tippos $A disabled tippos-amd; essai tippos $A enabled tippos-amd-secureboot; essai tippos $V disabled tippos-nvidia-ancien
 echo '{"image":"ghcr.io/tippo-x/tippos-amd:latest"}' > "$T/prevu"; essai tippos $A disabled ""; echo '{}' > "$T/prevu"
-touch "$T/vm"; essai tippos-amd $N disabled ""; rm "$T/vm"
+touch "$T/vm"; essai tippos-amd $N disabled ""; essai tippos-amd-secureboot $A disabled ""; rm "$T/vm"
 touch "$T/etc/tippos/garder-variante"; essai tippos $A disabled ""
 echo "bascule d'image : tout est bon"

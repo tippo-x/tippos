@@ -37,7 +37,7 @@ jobs:
     name: Build and push image
     if: github.event_name != 'pull_request' || github.head_ref != 'installateur'      # déjà fabriquée par le push
     runs-on: ubuntu-26.04
-    # Trois variantes : TippOS choisit la bonne au premier démarrage (/usr/libexec/tippos/variante).
+    # Quatre variantes : l'installateur choisit la bonne, puis TippOS suit la carte graphique (/usr/libexec/tippos/variante).
     strategy:
       fail-fast: false
       matrix:
@@ -46,7 +46,9 @@ jobs:
             base: bazzite-nvidia-open
           - nom: tippos-nvidia-ancien   # NVIDIA plus ancien (GTX 9xx, 10xx)
             base: bazzite-nvidia
-          - nom: tippos-amd             # AMD et Intel : noyau de Fedora, signé, donc accepté par Secure Boot sans clé à enregistrer
+          - nom: tippos-amd             # AMD et Intel
+            base: bazzite
+          - nom: tippos-amd-secureboot  # AMD et Intel, Secure Boot activé : même image, noyau de Fedora (signé) à la place de celui de Bazzite
             base: bazzite
             noyau: ghcr.io/ublue-os/akmods:main-45   # pour la même version de Fedora que la base
     env:
@@ -106,6 +108,7 @@ jobs:
         run: bash tests/noyau-signe.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "${{ matrix.noyau }}"
 
       - name: Bascule d'image (faux PC)
+        if: matrix.nom == 'tippos'
         run: bash tests/variante.sh
 
       # Cette image démarre avec Secure Boot activé, sans clé à enregistrer ; le noyau de Bazzite (image témoin) est refusé

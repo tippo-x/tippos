@@ -1,0 +1,84 @@
+---
+name: Secure Boot (essai temporaire)
+# Fabrique tippos-amd et tippos-amd-secureboot sous l'étiquette :secureboot (signées par la clé du dépôt), puis installe chacune dans une VM : Secure Boot activé (-secureboot) et désactivé (tippos-amd).
+on:
+  push:
+    branches: [secureboot]
+    paths: ['.github/workflows/secureboot-essai.yml', 'essais/**', 'iso/**', 'build_files/noyau-signe.sh', 'build_files/verifier-noyau.sh', 'Containerfile.secureboot', 'tests/**']
+permissions: { contents: read, packages: write, id-token: write }
+concurrency: { group: secureboot-essai, cancel-in-progress: true }
+env: { IMAGE_REGISTRY: ghcr.io/tippo-x }
+jobs:
+  image:
+    name: image-${{ matrix.nom }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: tippos-amd }
+          - { nom: tippos-amd-secureboot, noyau: "ghcr.io/ublue-os/akmods:main-45" }
+    env: { BASE: "ghcr.io/ublue-os/bazzite:stable" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 #v4.0.0
+      - name: Fabriquer l'image
+        run: just build ${{ matrix.nom }} secureboot
+      - name: Poser le noyau signé par Fedora
+        if: matrix.noyau
+        run: bash tests/noyau-signe.sh localhost/${{ matrix.nom }}:secureboot "${{ matrix.noyau }}"
+      - name: Démarrer avec Secure Boot (noyau de Fedora accepté, celui de Bazzite refusé)
+        if: matrix.noyau
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf mtools dosfstools cpio
+          sudo chmod 666 /dev/kvm
+          bash tests/secure-boot.sh localhost/${{ matrix.nom }}:secureboot "$BASE" "$RUNNER_TEMP/journaux"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with: { cosign-release: 'v3.1.4' }
+      - name: Publier (zstd) et signer
+        env: { COSIGN_PRIVATE_KEY: "${{ secrets.SIGNING_SECRET }}", COSIGN_EXPERIMENTAL: "false" }
+        run: |
+          set -eux
+          podman push --compression-format zstd --compression-level 10 --force-compression --digestfile=/tmp/d localhost/${{ matrix.nom }}:secureboot ghcr.io/tippo-x/${{ matrix.nom }}:secureboot
+          cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY ghcr.io/tippo-x/${{ matrix.nom }}@$(cat /tmp/d)
+          bash essais/publique.sh ${{ matrix.nom }} secureboot
+  iso:
+    needs: image
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fabriquer l'ISO (installe :secureboot, étiquette posée sur la ligne de commande du noyau)
+        run: mkdir -p sortie && sudo podman run --rm --privileged -v "$PWD/system_files/usr/share/tippos:/tippos:ro" -v "$PWD/cosign.pub:/cosign.pub:ro" -v "$PWD/iso:/iso:ro" -v "$PWD/system_files/usr/share/fonts:/polices:ro" -v "$PWD/sortie:/sortie" registry.fedoraproject.org/fedora:45 bash /iso/fabriquer.sh 45 /sortie tippos.etiquette=secureboot && sudo find sortie -name '*.iso' -exec mv {} sortie/TippOS-installation.iso \;
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: iso-secureboot, path: sortie/TippOS-installation.iso, compression-level: 0, retention-days: 1 }
+  installer:
+    needs: iso
+    name: ${{ matrix.nom }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: secure-boot-actif, options: "--secure-boot", titre: "Secure Boot activé (tippos-amd-secureboot)" }
+          - { nom: secure-boot-coupe, options: "", titre: "Secure Boot désactivé (tippos-amd)" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+      - name: Préparer la machine virtuelle
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf ntfs-3g dosfstools gdisk
+          sudo chmod 666 /dev/kvm; ls /usr/share/OVMF
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: iso-secureboot, path: iso-essais }
+      - name: Installer, redémarrer, se connecter
+        run: python3 -B essais/installer.py --iso iso-essais/TippOS-installation.iso --sortie captures --image secureboot --clavier fr --titre "${{ matrix.titre }}" ${{ matrix.options }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "captures-${{ matrix.nom }}", path: captures, retention-days: 5 }

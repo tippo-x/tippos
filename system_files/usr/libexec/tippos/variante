@@ -1,22 +1,26 @@
 #!/usr/bin/bash
 # Choisir l'image TippOS faite pour la carte graphique de ce PC. Vérifié une fois par jour au plus ; sans effet si c'est déjà la bonne.
-#   NVIDIA depuis Turing (GTX 16xx, RTX : identifiant PCI >= 0x1e00) -> tippos (pilote ouvert)
-#   NVIDIA plus ancien                                                -> tippos-nvidia-ancien
-#   AMD, Intel, machine virtuelle                                     -> tippos-amd
-# Jamais de passage vers une image qui ne démarrerait pas : les images NVIDIA gardent le noyau de Bazzite, que Secure Boot activé refuse.
+#   NVIDIA depuis Turing (GTX 16xx, RTX : identifiant PCI ≥ 0x1e00) → tippos (pilote ouvert)
+#   NVIDIA plus ancien                                            → tippos-nvidia-ancien
+#   AMD, Intel                                                    → tippos-amd, ou tippos-amd-secureboot si Secure Boot est activé
+# Jamais de passage à une image qui ne démarrerait pas : Secure Boot activé, seul le noyau de tippos-amd-secureboot est accepté.
 set -euo pipefail
 R=${1:-}                                                # racine, pour les essais (tests/variante.sh)
 [ -e "$R/etc/tippos/garder-variante" ] && exit 0        # choix manuel respecté
 systemd-detect-virt -q && exit 0                        # une VM garde l'image avec laquelle elle a été installée
-voulue=tippos-amd
+voulue=tippos-amd; actuelle=$(<"$R/usr/share/tippos/variante")
 for d in "$R"/sys/bus/pci/devices/*; do
   [[ $(<"$d/class") == 0x03* && $(<"$d/vendor") == 0x10de ]] || continue
   if (( $(<"$d/device") >= 0x1e00 )); then voulue=tippos; break; else voulue=tippos-nvidia-ancien; fi
 done
-[ "$voulue" = "$(<"$R/usr/share/tippos/variante")" ] && exit 0
-if [ "$voulue" != tippos-amd ] && [[ $(mokutil --sb-state 2>/dev/null) == *enabled* ]]; then
-  echo "Secure Boot refuserait le noyau de $voulue : l'image actuelle reste en place tant qu'il est activé"; exit 0
+if [ "$voulue" = tippos-amd ]; then
+  # Secure Boot éteint depuis l'installation : on garde l'image qui l'accepte, il pourra être réactivé
+  case "$actuelle" in tippos-amd | tippos-amd-secureboot) exit 0 ;; esac
+  [[ $(mokutil --sb-state 2>/dev/null) == *enabled* ]] && voulue=tippos-amd-secureboot
+elif [[ $(mokutil --sb-state 2>/dev/null) == *enabled* ]]; then
+  echo "Secure Boot refuserait le noyau de $voulue : $actuelle reste en place tant qu'il est activé"; exit 0
 fi
+[ "$voulue" = "$actuelle" ] && exit 0
 cible=ghcr.io/tippo-x/$voulue:latest
 bootc status --json | grep -q "\"$cible\"" && exit 0    # déjà prévu pour le prochain démarrage
 echo "Passage à $voulue"; bootc switch "$cible"         # actif au prochain redémarrage, l'ancienne version reste en secours

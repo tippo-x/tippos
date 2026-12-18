@@ -1,5 +1,5 @@
 #!/bin/bash
-# Image tippos-amd (AMD et Intel), posée par-dessus celle de build.sh (Containerfile.secureboot) : le noyau de Bazzite est signé par Universal Blue, que Secure Boot ne connaît pas. On le remplace par celui de Fedora,
+# Image tippos-amd-secureboot, posée par-dessus celle de build.sh (Containerfile.secureboot) : le noyau de Bazzite est signé par Universal Blue, que Secure Boot ne connaît pas. On le remplace par celui de Fedora,
 # signé par Fedora donc accepté par shim, sans aucune clé à enregistrer.   noyau-signe.sh <contenu de ghcr.io/ublue-os/akmods:main-XX>
 set -euxo pipefail
 N=$1; M=/usr/lib/modules; ANCIEN=$(basename "$(dirname $M/*/vmlinuz)"); F=$(rpm -E %fedora)
@@ -48,5 +48,6 @@ grep -rhvE '^\s*([#;]|$)' /usr/lib/modules-load.d /etc/modules-load.d | sort -u 
 # Image de démarrage : mêmes réglages que build.sh
 export DRACUT_NO_XATTR=1; mkdir -p "$(realpath -m /root)"
 dracut --force --no-hostonly --reproducible --zstd --kver "$KV" --add "ostree fido2" "$M/$KV/initramfs.img"; chmod 0600 "$M/$KV/initramfs.img"
+A=/etc/xdg/kcm-about-distrorc; sed -i 's/^\(Variant=[^ ]*\) · .*/\1 · AMD · Intel, Secure Boot/' $A; grep -q '^Variant=.*Secure Boot$' $A || echouer "Nom de l'image absent de la page « À propos »"
 rm -rf /var/cache/* /var/log/* /var/lib/dnf 2>/dev/null || true
 echo "Noyau $ANCIEN → $KV. Retirés : ${RETIRER[*]}"

@@ -27,6 +27,7 @@ ApplicationWindow {
     // essayer
     property bool joue: false
     property string cote: ""
+    property string jeuMsg: ""                   // "", "ok" (version jeu prête au redémarrage), "erreur"
     property string sonMsg: ""                   // "", "ok", "erreur"
     property bool ecoute: false
     property bool microOccupe: false
@@ -155,6 +156,7 @@ ApplicationWindow {
         "maj.attente": ["An update is ready. It will apply when you restart.", "Une mise à jour est prête. Elle s’appliquera au redémarrage.", "アップデートの準備ができています。再起動すると適用されます。"],
         "maj.illisible": ["I can’t tell if an update is waiting.", "Je ne peux pas savoir si une mise à jour attend.", "アップデートがあるかどうか判断できません。"],
         "secureboot.actif": ["Secure Boot is on.", "Secure Boot est activé.", "セキュアブートはオンです。"],
+        "secureboot.inactif-jeu": ["Secure Boot is off, so the full gaming version of TippOS can run (Xbox wireless dongle, racing wheels, handheld consoles). Switch to it: it starts at the next restart, and the current version stays as a fallback.", "Secure Boot est désactivé : la version jeu complète de TippOS peut démarrer (dongle Xbox sans fil, volants, consoles portables). Passe dessus : elle démarre au prochain redémarrage, et la version actuelle reste en secours.", "Secure Boot がオフなので、ゲーム向けの完全版 TippOS（Xbox ワイヤレスアダプター、レーシングホイール、携帯ゲーム機）が使えます。切り替えると次回の再起動から始まり、今の版は予備として残ります。"],
         "secureboot.inactif": ["Secure Boot is off. Nothing wrong with that.", "Secure Boot est désactivé. Il n’y a rien d’anormal.", "セキュアブートはオフです。問題ありません。"],
         "secureboot.bios": ["This PC starts in classic BIOS mode: Secure Boot doesn’t exist there.", "Ce PC démarre en mode BIOS classique : Secure Boot n’existe pas.", "このPCは従来のBIOSモードで起動します。セキュアブートはありません。"],
         "secureboot.illisible": ["I can’t read the Secure Boot state.", "Je n’arrive pas à lire l’état de Secure Boot.", "セキュアブートの状態を読み取れません。"],
@@ -177,7 +179,7 @@ ApplicationWindow {
         "temperatures.bon": ["Normal", "Normales", "正常"], "temperatures.aucun_capteur": ["Can’t be read on this PC", "Illisibles sur ce PC", "このPCでは読み取れません"],
         "batterie.bonne": ["In good shape, %1% worn", "En bon état, usée à %1 %", "良好（劣化 %1%）"], "batterie.invisible": ["Not found", "Introuvable", "見つかりません"], "batterie.aucune": ["None, normal for a desktop PC", "Aucune, normal pour un PC de bureau", "なし（デスクトップPCでは正常）"], "batterie.sans_mesure": ["Doesn’t report its wear", "Ne donne pas son usure", "劣化度の報告なし"],
         "maj.rien": ["Nothing is waiting", "Rien en attente", "待機中の更新なし"], "maj.illisible": ["Can’t be checked right now", "Vérification impossible pour l’instant", "現在確認できません"],
-        "secureboot.actif": ["On", "Activé", "オン"], "secureboot.inactif": ["Off, nothing wrong with that", "Désactivé, rien d’anormal", "オフ（問題ありません）"], "secureboot.bios": ["Not available in classic BIOS mode", "N’existe pas en mode BIOS classique", "従来のBIOSモードでは利用不可"], "secureboot.illisible": ["Can’t be read", "Illisible", "読み取れません"],
+        "secureboot.actif": ["On", "Activé", "オン"], "secureboot.inactif-jeu": ["Off: gaming version available", "Désactivé : version jeu disponible", "オフ：ゲーム向け版に切り替え可"], "secureboot.inactif": ["Off, nothing wrong with that", "Désactivé, rien d’anormal", "オフ（問題ありません）"], "secureboot.bios": ["Not available in classic BIOS mode", "N’existe pas en mode BIOS classique", "従来のBIOSモードでは利用不可"], "secureboot.illisible": ["Can’t be read", "Illisible", "読み取れません"],
         "manette.presente": ["Connected", "Branchée", "接続済み"], "manette.aucune": ["None connected", "Aucune branchée", "接続なし"] })
     readonly property var dessins: ({ gpu: ["carte", "violet"], "3d": ["cube", "violet"], son: ["son", "rose"], micro: ["micro", "rose"], webcam: ["camera", "rose"], wifi: ["wifi", "bleu"], bluetooth: ["bluetooth", "bleu"], espace: ["disque", "orange"], disques: ["coeur", "orange"],
         temperatures: ["temperature", "lagon"], batterie: ["batterie", "lagon"], maj: ["telecharger", "bleu"], secureboot: ["cadenas", "nuit"], manette: ["manette", "gris"] })
@@ -210,6 +212,7 @@ ApplicationWindow {
         if (a === "ouvrir:wifi") return t("Network settings", "Réglages du réseau", "ネットワーク設定");
         if (a === "son") return t("Sound settings", "Réglages du son", "サウンド設定");
         if (a === "essayer:webcam") return t("Try it", "Essayer", "試す");
+        if (a === "passer-jeu") return jeuMsg === "ok" ? t("Ready: restart to switch", "Prêt : redémarre pour passer dessus", "準備完了：再起動で切り替わります") : jeuMsg === "erreur" ? t("Couldn’t switch, try again", "Impossible pour l’instant, réessaie", "切り替えられませんでした。もう一度お試しください") : t("Switch to the gaming version", "Passer à la version jeu", "ゲーム向け版に切り替える");
         if (a === "versions") return t("Open Versions", "Ouvrir Versions", "バージョンを開く");
         if (a === "sauvegarde") return t("Open Backup", "Ouvrir Sauvegarde", "バックアップを開く");
         return t("Open my files", "Ouvrir mes fichiers", "ファイルを開く");
@@ -219,6 +222,7 @@ ApplicationWindow {
         if (demo) { if (a === "essayer:webcam") onglet = 1; return; }
         if (a.startsWith("corriger:")) { Systeme.executer("corriger", [outil, "corriger", a.slice(9)]); }
         else if (a === "essayer:webcam") onglet = 1;
+        else if (a === "passer-jeu") { Systeme.executer("jeu", ["pkexec", "/usr/libexec/tippos/versions", "jeu"]); }
         else if (a === "ouvrir:wifi") Systeme.detacher([outil, "ouvrir", "wifi"]);
         else if (a === "son") Systeme.detacher([outil, "ouvrir", "son"]);
         else if (a === "versions") Systeme.detacher([outil, "ouvrir", "versions"]);
@@ -329,6 +333,7 @@ ApplicationWindow {
             if (id === "resume") { try { f.resume = JSON.parse(sortie); } catch (x) {} }
             else if (id === "controles") { try { f.controles = JSON.parse(sortie); } catch (x) {} f.charge = false; }
             else if (id === "corriger") f.lire();
+            else if (id === "jeu") f.jeuMsg = code === 0 ? "ok" : "erreur";
             else if (id === "son") { f.sonMsg = code === 0 && sortie.indexOf("true") >= 0 ? "ok" : "erreur"; if (f.sonMsg === "erreur") { seq.stop(); f.cote = ""; f.joue = false; } }
             else if (id === "micro") {
                 f.microOccupe = false;
