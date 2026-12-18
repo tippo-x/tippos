@@ -99,15 +99,20 @@ def ouvertures():
         time.sleep(3)
     return r
 def boutique_mode():
-    """Où va le temps de la Boutique : journal horodaté de Bazaar (premier lancement, puis deuxième), cache, réseau, appstream, appels système."""
+    """Où va le temps de la Boutique : quand le catalogue s'affiche (premier lancement, puis deuxième), journal de Bazaar sans le bruit, cache, réseau."""
+    import numpy as np
     vm.sh(f"rm -f {AUTO}"); redemarrer(); connexion(1); bureau_pret(); time.sleep(25); H = f"/home/{COMPTE}"
-    print("avant :", vm.sh(f"flatpak remotes --system -d; du -sh /var/lib/flatpak/appstream {H}/.cache 2>&1 | tail -5; ls -la {H}/.cache {H}/.local/share 2>&1|head -30; ping -c1 -W3 flathub.org 2>&1|tail -2; curl -sI -m8 https://dl.flathub.org 2>&1|head -2; which strace ltrace perf", 60), flush=True)
+    print("avant :", vm.sh(f"ls -la /var/lib/flatpak /var/lib/flatpak/repo 2>&1 | head -20; flatpak --version; rpm -q bazaar; curl -s -m8 -o /dev/null -w '%{{time_total}}s %{{http_code}}\\n' https://dl.flathub.org/repo/summary.idx; ls ~/.cache 2>&1; which strace", 60), flush=True)
+    def couleurs(): l, h, b = vm.pixels(); return len(np.unique(np.frombuffer(b, np.uint8).reshape(h, l, 3)[190:880:3, 400:1520:3].reshape(-1, 3), axis=0)) if (l, h) == (1920, 1080) else 0
     for k in (1, 2):
-        dans_session(f"systemd-run --user --collect --quiet --unit=diag-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all -E GSK_RENDERER=cairo bazaar window", 20); fin = time.time() + 170
-        while time.time() < fin and k == 1: time.sleep(10)
-        if k == 2: time.sleep(60)
-        print(f"── lancement {k}, journal :", flush=True); print((dans_session(f"journalctl --user -u diag-{k} --no-pager -o short-monotonic | cut -c1-230 | head -150", 60) or "")[:14000], flush=True)
-        print("réseau :", vm.sh("ss -tnp 2>/dev/null | grep -c ESTAB; ss -tnp | grep bazaar | head", 20), "cache :", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar {H}/.var 2>&1; ls -la {H}/.cache/io.github.kolunmi.Bazaar | head -20", 20), flush=True); vm.capture(f"boutique-{k}"); dans_session(f"systemctl --user stop diag-{k}", 20); time.sleep(4)
+        t0 = time.monotonic(); dans_session(f"systemd-run --user --collect --quiet --unit=diag-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20); suite = []; plein = None
+        while time.monotonic() - t0 < 170:
+            c = couleurs(); suite.append((round(time.monotonic() - t0, 1), c))
+            if c > 2500 and plein is None: plein = suite[-1][0]
+            if plein and time.monotonic() - t0 > plein + 6: break
+        print(f"── lancement {k} : catalogue affiché à {plein} s ; couleurs au fil du temps : {suite[::6]}", flush=True)
+        print((dans_session(f"journalctl --user -u diag-{k} --no-pager -o short-monotonic | grep -av 'portal setting\\|watch_\\|_g_io_module\\|dconf\\|argv\\|gvfs' | cut -c1-200 | head -120", 60) or "")[:12000], flush=True)
+        print("cache :", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar/* {H}/.var 2>&1 | head; ss -tn 2>/dev/null | grep -c ESTAB", 20), flush=True); vm.capture(f"boutique-{k}"); dans_session(f"systemctl --user stop diag-{k}", 20); time.sleep(4)
 def ouvertures_mode():
     vm.sh(f"rm -f {AUTO}")
     for n in range(1, o.tours + 1):
