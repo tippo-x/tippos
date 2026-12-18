@@ -197,15 +197,17 @@ def applis_de_base():
     """Premier démarrage : temps, octets reçus et contenu des applis de base (service tippos-applis). Avec la clé complète, elles doivent être là sans Internet."""
     with etape("Applis de base", vital=False):
         attendu = [l.strip() for l in (vm.sh("grep -vE '^\\s*(#|$)' /usr/share/tippos/applis.txt", 10) or "").splitlines() if l.strip()]
-        try: attendre(lambda: (vm.sh("cat /var/lib/tippos/applis 2>/dev/null", 10) or "").strip() == "1", 420 if sans_reseau else 1800, "applis de base installées", 10)
+        ignore = {"com.google.Chrome"} if sans_reseau else set()          # Chrome télécharge son contenu chez Google : impossible sans Internet
+        presentes = lambda: not [a for a in attendu if a not in ignore and a not in (vm.sh("flatpak list --system --columns=application", 20) or "").split()]
+        try: attendre(lambda: presentes() if sans_reseau else (vm.sh("cat /var/lib/tippos/applis 2>/dev/null", 10) or "").strip() == "1", 420 if sans_reseau else 1800, "applis de base installées", 10); constats.append("applis de base : toutes présentes à " + (vm.sh("cut -d' ' -f1 /proc/uptime") or "?").strip() + " s après le démarrage")
         finally:
             r = note("Applis de base : service, réseau, contenu", "systemctl show tippos-applis -p ActiveState -p Result -p ExecMainStartTimestampMonotonic -p ExecMainExitTimestampMonotonic; echo uptime $(cut -d' ' -f1 /proc/uptime); "
-                     "awk '/:/ && !/lo:/{s+=$2} END {printf \"recu_Mo %d\\n\", s/1e6}' /proc/net/dev; du -sm /var/lib/flatpak; ls -la /var/lib/flatpak/sideload-repos 2>&1; flatpak list --system --columns=application,size; systemctl cat tippos-applis 2>&1 | tail -n 12; ls -la /etc/tippos /etc/systemd/system/tippos-applis.service.d /var/lib/flatpak 2>&1; findmnt -n /var /var/lib/flatpak; journalctl -u tippos-applis --no-pager -o short-monotonic | head -n 40", 60)
+                     "awk '/:/ && !/lo:/{s+=$2} END {printf \"recu_Mo %d\\n\", s/1e6}' /proc/net/dev; du -sm /var/lib/flatpak; ls -la /var/lib/tippos/ /var/lib/flatpak/sideload-repos 2>&1; df -m /var | tail -n 1; flatpak list --system --columns=application,size; systemctl cat tippos-applis 2>&1 | tail -n 12; ls -la /etc/tippos /etc/systemd/system/tippos-applis.service.d /var/lib/flatpak 2>&1; findmnt -n /var /var/lib/flatpak; journalctl -u tippos-applis --no-pager -o short-monotonic | head -n 40", 60)
             m = {k: int(v) for k, v in re.findall(r"ExecMain(Start|Exit)TimestampMonotonic=(\d+)", r)}
             if m.get("Start") and m.get("Exit"): constats.append(f"applis de base : {(m['Exit'] - m['Start']) / 1e6:.0f} s, démarrées à {m['Start'] / 1e6:.0f} s après le démarrage")
             for motif, f in ((r"recu_Mo (\d+)", "reçu par Internet depuis le démarrage"), (r"(\d+)\s+/var/lib/flatpak", "taille de /var/lib/flatpak")):
                 if (x := re.search(motif, r)): constats.append(f"applis de base : {f} : {x[1]} Mo")
-        manque = [a for a in attendu if a not in (vm.sh("flatpak list --system --columns=application", 20) or "").split()]
+        manque = [a for a in attendu if a not in ignore and a not in (vm.sh("flatpak list --system --columns=application", 20) or "").split()]
         if manque and o.complete: raise Echec(f"clé complète : applis absentes au bureau sans Internet : {' '.join(manque)}")
         if manque: constats.append(f"applis absentes : {' '.join(manque)}")
 
