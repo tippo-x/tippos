@@ -181,39 +181,11 @@ charge = bloc("overvieweffect.cpp", c, "    auto delegate = new QQmlComponent(ef
 c = changer("overvieweffect.cpp", c,
     # Rien n'est lu au démarrage de KWin : l'écran, ses modules QML et ses vignettes n'existent qu'à la première ouverture
     (charge, '''    // Vue TippOS : le QML n'est lu qu'à la première ouverture (charger), puis reste en mémoire pour les suivantes.
-    // Pour que cette première ouverture n'attende pas le disque, les fichiers que la vue lira sont posés dans le cache du disque (pas dans KWin) peu après la connexion
-    QTimer::singleShot(20s, this, []() {
-        QThread *fil = QThread::create([]() {
-            const QStringList dossiers = {u"/usr/lib64/qt6/qml/org/kde/kirigami"_s, u"/usr/lib64/qt6/qml/org/kde/plasma"_s, u"/usr/lib64/qt6/qml/org/kde/milou"_s, u"/usr/lib64/qt6/qml/org/kde/kwin"_s,
-                                          u"/usr/lib64/qt6/qml/org/kde/ksvg"_s, u"/usr/lib64/qt6/qml/org/kde/kcmutils"_s, u"/usr/lib64/qt6/qml/org/kde/kitemmodels"_s, u"/usr/lib64/qt6/qml/org/kde/config"_s,
-                                          u"/usr/lib64/qt6/plugins/kf6/krunner"_s};
-            const auto chaud = [](const QString &chemin) {
-                const int fd = ::open(QFile::encodeName(chemin).constData(), O_RDONLY | O_CLOEXEC);
-                if (fd >= 0) {
-                    ::posix_fadvise(fd, 0, 0, POSIX_FADV_WILLNEED);
-                    ::close(fd);
-                }
-            };
-            for (const QString &d : dossiers) {
-                QDirIterator it(d, QDir::Files, QDirIterator::Subdirectories);
-                while (it.hasNext()) {
-                    chaud(it.next());
-                }
-            }
-            const auto libs = QDir(u"/usr/lib64"_s).entryList({u"libKirigami*"_s, u"libMilou*"_s, u"libPlasmaQuick*"_s, u"libKF6Baloo*"_s, u"libplasma*"_s, u"libKF6Plasma*"_s}, QDir::Files);
-            for (const QString &l : libs) {
-                chaud(u"/usr/lib64/"_s + l);
-            }
-        });
-        QObject::connect(fil, &QThread::finished, fil, &QObject::deleteLater);
-        fil->start(QThread::IdlePriority);
-    });
 '''),
     ("            setRunning(true);\n", "            lancer();\n", 2),
     ("        if (m_overviewState->status() == EffectTogglableState::Status::Inactive) {\n            setRunning(false);\n",
      "        if (m_overviewState->status() == EffectTogglableState::Status::Inactive) {\n            setRunning(false);\n            // Les vignettes et la scène viennent d'être détruites : rendre au système la mémoire qu'elles ont laissée dans le tas de KWin\n            effects->qmlEngine()->collectGarbage();\n            malloc_trim(0);\n"),
-    ("using namespace std::chrono_literals;\n", "using namespace std::chrono_literals;\nusing namespace Qt::StringLiterals;\n"),
-    ("#include <QAction>\n", "#include <QAction>\n#include <QDirIterator>\n#include <QFile>\n#include <QQmlEngine>\n#include <QThread>\n#include <fcntl.h>\n#include <malloc.h>\n#include <unistd.h>\n"),
+    ("#include <QAction>\n", "#include <QAction>\n#include <QQmlEngine>\n#include <malloc.h>\n"),
     ("void OverviewEffect::cycle()\n", '''bool OverviewEffect::voulue() const
 {
     using S = EffectTogglableState::Status;
