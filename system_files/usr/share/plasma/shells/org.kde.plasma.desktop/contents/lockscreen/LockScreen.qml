@@ -1,4 +1,5 @@
 import QtQuick
+import org.kde.kirigami as Kirigami          // même durée que tout le reste (0 si les animations sont réduites)
 
 // Écran de verrouillage. Celui de TippOS d'abord ; s'il ne se charge pas (mise à jour de Plasma…), celui de KDE, laissé intact à côté ;
 // en dernier recours, celui qui est dans le programme. Personne ne reste enfermé dehors.
@@ -20,7 +21,7 @@ Item {
 
     // Le premier dessin arrive en fondu : KWin montre du noir tant que ce programme démarre, et le fond d'écran sautait à l'écran d'un coup
     opacity: 0
-    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
     Component.onCompleted: opacity = 1
 
     Loader {
