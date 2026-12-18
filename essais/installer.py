@@ -19,7 +19,7 @@ PIEGES = {"jp": ["bracket_left"], "fr": ["q", "w"]}
 p = argparse.ArgumentParser(); p.add_argument("--iso", required=True); p.add_argument("--sortie", required=True); p.add_argument("--travail", default="/tmp/essais")
 p.add_argument("--clavier", choices=PIEGES, default="fr"); p.add_argument("--voisin"); p.add_argument("--coupure", action="store_true", help="coupe Internet 4 min pendant le téléchargement"); p.add_argument("--image", default="latest"); p.add_argument("--titre", default="Essai")
 p.add_argument("--complete", action="store_true", help="clé complète : rien ne doit être téléchargé. Avec --coupure, Internet est absent du début de l'installation jusqu'au bureau"); p.add_argument("--debit", type=int, default=0, help="vitesse de lecture de la clé, en Mo/s")
-p.add_argument("--mise-a-jour", default="", help="à la fin, passer à cette étiquette (par exemple « latest ») et redémarrer dessus"); o = p.parse_args()
+p.add_argument("--mise-a-jour", default="", help="à la fin, passer à cette étiquette (par exemple « latest ») et redémarrer dessus"); p.add_argument("--secure-boot", action="store_true", help="micrologiciel d'un PC du commerce : Secure Boot activé, clés Microsoft seules"); o = p.parse_args()
 
 alea = random.SystemRandom(); secret = [alea.choice("bcdefghijklnoprstuvxy") for _ in range(12)]
 for t in PIEGES[o.clavier]: secret.insert(alea.randrange(len(secret)), t)
@@ -30,7 +30,8 @@ def code():
         if len({b - a for a, b in zip(n, n[1:])}) > 2: return [f"{CHIFFRE[o.clavier]}{x}" for x in n]
 pin, faux = code(), code()
 while faux == pin: faux = code()
-vm = VM(o.travail, o.sortie); vm.debit_cle = o.debit; sans_reseau = o.complete and o.coupure; disque = f"{o.travail}/tippos.raw"; subprocess.run(["truncate", "-s", "64G", disque], check=True)
+VARIANTE = "tippos-amd-secureboot" if o.secure_boot else "tippos-amd"          # dans une machine virtuelle, l'installateur ne choisit qu'entre ces deux-là
+vm = VM(o.travail, o.sortie, o.secure_boot); vm.debit_cle = o.debit; sans_reseau = o.complete and o.coupure; disque = f"{o.travail}/tippos.raw"; subprocess.run(["truncate", "-s", "64G", disque], check=True)
 disques = [(disque, "DisqueVide")] + ([(o.voisin, "DisqueWindows")] if o.voisin else [])
 etapes, constats = [], []
 
@@ -234,6 +235,14 @@ def utiliser():
     with etape("Image installée", vital=False):
         r = vm.sh("bootc status --json 2>/dev/null") or "{}"; image = json.loads(r)["status"]["booted"]["image"]; print(f"   {image['image']['image']} {image['imageDigest']}", flush=True)
         if not image["image"]["image"].endswith(f":{o.image}"): raise Echec(f"c'est {image['image']['image']} qui est installée, pas la version « {o.image} »")
+        v = vm.sh("cat /usr/share/tippos/variante; uname -r"); print(f"   {v}", flush=True)
+        if (v or "?").split()[0] != VARIANTE or f"/{VARIANTE}:" not in image["image"]["image"]: raise Echec(f"variante {v} au lieu de {VARIANTE}")
+    if o.secure_boot:
+        with etape("Secure Boot actif, aucune clé ajoutée", vital=False):
+            r = note("Secure Boot", "mokutil --sb-state; mokutil --list-enrolled --short; mokutil --list-new; cat /sys/kernel/security/lockdown; uname -r; systemctl status tippos-variante --no-pager | tail -n 5")
+            if "SecureBoot enabled" not in r or "[integrity]" not in r: raise Echec("Secure Boot n'est pas actif dans le système installé")
+            if "ogc" in r: raise Echec("le noyau de Bazzite tourne : Secure Boot l'aurait refusé")
+            if "ublue" in r.lower(): raise Echec("une clé a été enregistrée dans le PC")
     with etape("Mises à jour signées", vital=False):
         r = note("Mise à jour : rien de neuf", "bootc upgrade --check; echo code $?; ostree refs --repo=/ostree/repo | grep -c ostree/container/blob; ostree refs --repo=/ostree/repo --list ostree/container/image; cat /ostree/deploy/*/deploy/*.origin", 120)
         if "code 0" not in r: raise Echec("bootc upgrade --check échoue")

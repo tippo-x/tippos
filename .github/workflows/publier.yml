@@ -10,7 +10,7 @@ on:
       variantes:
         description: "JSON : variantes à essayer ; mode « bureau » = session Plasma ouverte, « texte » = système + écran de connexion (NVIDIA : pas de carte)"
         type: string
-        default: '[{"nom":"tippos-amd","mode":"bureau"},{"nom":"tippos","mode":"texte"},{"nom":"tippos-nvidia-ancien","mode":"texte"}]'
+        default: '[{"nom":"tippos-amd","mode":"bureau"},{"nom":"tippos-amd-secureboot","mode":"bureau"},{"nom":"tippos","mode":"texte"},{"nom":"tippos-nvidia-ancien","mode":"texte"}]'
       prefixe_issue: { description: "Début du titre de l'issue d'alerte", type: string, default: "Publication bloquée" }
 
 permissions: { contents: read }
@@ -55,7 +55,7 @@ jobs:
 
   promouvoir:
     name: Promouvoir (même digest)
-    needs: essai                 # tout ou rien : une variante qui échoue bloque les trois
+    needs: essai                 # tout ou rien : une variante qui échoue bloque les quatre
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions: { contents: read, packages: write }

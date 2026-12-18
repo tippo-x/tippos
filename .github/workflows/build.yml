@@ -37,7 +37,7 @@ jobs:
     name: Build and push image
     if: github.event_name != 'pull_request' || github.head_ref != 'installateur'      # déjà fabriquée par le push
     runs-on: ubuntu-26.04
-    # Trois variantes : TippOS choisit la bonne au premier démarrage (/usr/libexec/tippos/variante).
+    # Quatre variantes : l'installateur choisit la bonne, puis TippOS suit la carte graphique (/usr/libexec/tippos/variante).
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +48,9 @@ jobs:
             base: bazzite-nvidia
           - nom: tippos-amd             # AMD et Intel
             base: bazzite
+          - nom: tippos-amd-secureboot  # AMD et Intel, Secure Boot activé : même image, noyau de Fedora (signé) à la place de celui de Bazzite
+            base: bazzite
+            noyau: ghcr.io/ublue-os/akmods:main-45   # pour la même version de Fedora que la base
     env:
       BASE: ghcr.io/ublue-os/${{ matrix.base }}:stable
 
@@ -99,6 +102,22 @@ jobs:
           just build \
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}
+
+      - name: Poser le noyau signé par Fedora
+        if: matrix.noyau
+        run: bash tests/noyau-signe.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "${{ matrix.noyau }}"
+
+      - name: Bascule d'image (faux PC)
+        if: matrix.nom == 'tippos'
+        run: bash tests/variante.sh
+
+      # Cette image démarre avec Secure Boot activé, sans clé à enregistrer ; le noyau de Bazzite (image témoin) est refusé
+      - name: Démarrer avec Secure Boot
+        if: matrix.noyau
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf mtools dosfstools cpio
+          sudo chmod 666 /dev/kvm
+          bash tests/secure-boot.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "${BASE}" "$RUNNER_TEMP/journaux"
 
       # Découpe l'image en morceaux : une mise à jour ne télécharge que ceux qui changent.
       # Essayé le 2026-12-18 : chunkah (« just rechunk ») ferait des mises à jour 2 fois plus petites, mais le PC doit alors réécrire et ré-étiqueter

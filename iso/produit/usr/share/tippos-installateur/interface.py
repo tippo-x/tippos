@@ -167,7 +167,7 @@ class Installateur(Gtk.ApplicationWindow):
         s.lg, s.nom_langue = lg, nom; s.c.update(locale=f"{locale}.UTF-8", disposition=disposition, variante=variante, seconde=seconde, fuseau=s.fuseau_vu or fuseau)
         vider(s.pages)
         for n in ("secure", "clavier", "internet", "disque", "compte", "resume", "cours", "fini", "erreur"): s.pages.add_named(getattr(s, f"page_{n}")(), n)
-        s.appliquer_clavier(); s.aller("secure" if moteur.secure_boot() else "clavier")
+        s.appliquer_clavier(); s.aller("secure" if moteur.bloque_par_secure_boot(s.c["image"]) else "clavier")
 
     # ─── Cadre commun ───
     def page(s, titre, sous, icone, couleur, *corps, espace=14, attention=False):
@@ -325,8 +325,8 @@ class Installateur(Gtk.ApplicationWindow):
     # ─── Résumé ───
     def page_resume(s):
         s.lignes = Gtk.Grid(column_homogeneous=True, vexpand=False); s.lignes.add_css_class("groupe"); s.texte_danger = etiquette("", "avertissement", valign=CENTRE); s.accord = Gtk.CheckButton(margin_top=px(12)); s.accord.connect("toggled", lambda _: s.verifier())
-        s.signe = boite(valign=DEBUT); s.danger = boite(False, 16, s.signe, boite(True, 0, s.texte_danger, s.accord, hexpand=True, valign=CENTRE), css=("encart", "pose")); s.secteur = etiquette(s.t("batterie"), "consigne", "alerte", visible=False, margin_start=20)
-        return s.page("resume", "resume_s", "resume", "bleu", s.lignes, s.danger, s.secteur, espace=20)
+        s.signe = boite(valign=DEBUT); s.danger = boite(False, 16, s.signe, boite(True, 0, s.texte_danger, s.accord, hexpand=True, valign=CENTRE), css=("encart", "pose")); s.note_sb = etiquette(s.t("secure_note"), "consigne", visible=s.c["image"] == "tippos-amd-secureboot"); s.secteur = etiquette(s.t("batterie"), "consigne", "alerte", visible=False, margin_start=20)
+        return s.page("resume", "resume_s", "resume", "bleu", s.lignes, s.danger, s.note_sb, s.secteur, espace=20)
     def entrer_resume(s):
         d = s.c["disque"]; vider(s.lignes); s.secteur.set_visible(moteur.sur_batterie()); s.accord.set_active(False); f = "/usr/share/zoneinfo/zone1970.tab"
         zones = sorted({l.split("\t")[2].strip() for l in open(f) if l[0] != "#"} | {s.c["fuseau"]}) if os.path.exists(f) else [s.c["fuseau"]]

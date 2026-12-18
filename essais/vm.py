@@ -4,7 +4,7 @@ virtuel : deux réglages systemd passés par SMBIOS (man systemd.system-credenti
 import base64, json, os, re, socket, subprocess, time, uuid
 
 LARGEUR, HAUTEUR = 1920, 1080
-OVMF = "/usr/share/OVMF/OVMF_{}_4M.fd"
+OVMF = "/usr/share/OVMF/OVMF_{}_4M{}.fd"
 SERVICE = """[Unit]
 Description=Console des essais automatiques
 StartLimitIntervalSec=0
@@ -27,18 +27,19 @@ def attendre(condition, delai, quoi, pas=2):
     raise Echec(f"{quoi} : rien après {delai} s")
 
 class VM:
-    def __init__(s, dossier, sortie):
-        s.d, s.sortie, s.p, s.n, s.discret = dossier, sortie, None, 0, False; s.debit_cle = 0          # Mo/s ; 0 : sans limite
+    def __init__(s, dossier, sortie, secure_boot=False):
+        """secure_boot : micrologiciel d'un PC du commerce, Secure Boot activé avec les clés Microsoft et aucune autre."""
+        s.cles = ".ms" if secure_boot else ""; s.d, s.sortie, s.p, s.n, s.discret = dossier, sortie, None, 0, False; s.debit_cle = 0          # Mo/s ; 0 : sans limite
         os.makedirs(dossier, exist_ok=True); os.makedirs(sortie, exist_ok=True)
-        subprocess.run(["cp", OVMF.format("VARS"), f"{dossier}/vars.fd"], check=True)          # mémoire du micrologiciel, gardée d'un démarrage à l'autre
+        subprocess.run(["cp", OVMF.format("VARS", s.cles), f"{dossier}/vars.fd"], check=True)          # mémoire du micrologiciel, gardée d'un démarrage à l'autre
 
     # ─── Marche et arrêt ───
     def demarrer(s, disques, iso=None, ram="8G", coeurs=4, affichage=None):
         """disques : [(fichier, modèle affiché)]. Avec une ISO, la machine démarre dessus et s'éteint au lieu de redémarrer."""
         for f in ("qmp.sock", "agent.sock"):
             if os.path.exists(f"{s.d}/{f}"): os.remove(f"{s.d}/{f}")
-        c = ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-cpu", "host", "-smp", str(coeurs), "-m", ram, "-display", "none", *(["-no-reboot"] if iso else []),
-             "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF.format('CODE')}", "-drive", f"if=pflash,format=raw,file={s.d}/vars.fd",
+        c = ["qemu-system-x86_64", "-machine", "q35,smm=on" if s.cles else "q35", *(["-global", "driver=cfi.pflash01,property=secure,value=on"] if s.cles else []), "-accel", "kvm", "-cpu", "host", "-smp", str(coeurs), "-m", ram, "-display", "none", *(["-no-reboot"] if iso else []),
+             "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF.format('CODE', s.cles)}", "-drive", f"if=pflash,format=raw,file={s.d}/vars.fd",
              "-device", affichage or f"virtio-vga,xres={LARGEUR},yres={HAUTEUR}", "-device", "virtio-scsi-pci,id=scsi",
              "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0", "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "virtio-rng-pci",
              "-audiodev", "none,id=a", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a",

@@ -2,7 +2,14 @@
 Le travail risqué (partitions, démarrage, comptes) est confié à Anaconda, l'installateur de Fedora, piloté par un kickstart."""
 import json, os, re, shlex, subprocess, time, urllib.request
 
-REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9; ETIQUETTE = "essai" if "tippos.essai" in open("/proc/cmdline").read().split() else "latest"          # essais automatiques seulement
+REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9
+def _etiquette(c=None):
+    """Étiquette de l'image à installer : « latest » ; pour les essais automatiques seulement, « essai » ou tippos.etiquette=<nom> (image d'une branche, signée comme les autres)."""
+    m = open("/proc/cmdline").read().split() if c is None else c.split()
+    for x in m:
+        if x.startswith("tippos.etiquette=") and re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,40}", x.split("=", 1)[1]): return x.split("=", 1)[1]
+    return "essai" if "tippos.essai" in m else "latest"
+ETIQUETTE = _etiquette()
 CLE = "/run/install/repo/systeme"          # clé complète : le système est dans la clé (dossier OCI), rien n'est téléchargé
 TRAVAIL = "/run/tippos-installateur"; PAQUETS = "/tmp/packaging.log"
 GPT_WINDOWS = {"de94bba4-06d1-4d40-a16a-bfd50179d6ac"}                       # partition de récupération de Windows
@@ -57,10 +64,11 @@ def taille_lisible(o, langue):
     return f"{o / 10**12:.1f}".rstrip("0").rstrip(".").replace(".", "," if langue in ("fr", "es", "de") else ".") + f" {u[0]}" if o >= 995 * 10**9 else f"{round(o / 10**9)} {u[1]}"
 
 # ───────────── Carte graphique → image ─────────────
-def variante(racine="/sys/bus/pci/devices", virtuelle=None):
-    """Même règle que /usr/libexec/tippos/variante dans TippOS."""
+def variante(racine="/sys/bus/pci/devices", virtuelle=None, verrou=None):
+    """Même règle que /usr/libexec/tippos/variante dans TippOS. `verrou` : Secure Boot activé → AMD et Intel prennent tippos-amd-secureboot (noyau signé par Fedora)."""
+    if verrou is None: verrou = secure_boot()
     if virtuelle is None: virtuelle = subprocess.run(["systemd-detect-virt", "-q"]).returncode == 0
-    v = "tippos-amd"
+    v = "tippos-amd-secureboot" if verrou else "tippos-amd"
     if virtuelle: return v
     for d in sorted(os.listdir(racine)) if os.path.isdir(racine) else []:
         l = lambda f: open(f"{racine}/{d}/{f}").read().strip()
@@ -254,7 +262,14 @@ while [ ! -e {TRAVAIL}/redemarrer ]; do sleep 1; done
 %end
 """
 
-def secure_boot(): return "enabled" in sortie("mokutil", "--sb-state")
+def secure_boot():
+    """Lu directement dans le micrologiciel (mokutil peut manquer dans l'environnement de l'installateur), sinon par mokutil."""
+    try:
+        with open("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", "rb") as f: return f.read()[-1:] == b"\x01"
+    except OSError: return "enabled" in sortie("mokutil", "--sb-state")
+def bloque_par_secure_boot(image):
+    """Le noyau de tippos-amd-secureboot est signé par Fedora : Secure Boot l'accepte sans clé. Celui de tippos-amd et des variantes NVIDIA (Bazzite) est refusé ; AMD et Intel prennent l'image signée, seule NVIDIA demande de couper Secure Boot."""
+    return image not in ("tippos-amd", "tippos-amd-secureboot") and secure_boot()
 def ouvrir_reglages():
     """Redémarre dans les réglages du PC (BIOS / UEFI). Si la carte mère ne sait pas le faire, redémarre simplement."""
     if subprocess.run(["systemctl", "--no-wall", "reboot", "--firmware-setup"]).returncode: sortie("systemctl", "--no-wall", "reboot")
