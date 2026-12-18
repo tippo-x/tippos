@@ -1,17 +1,22 @@
 #!/usr/bin/bash
 # Choisir l'image TippOS faite pour la carte graphique de ce PC. Vérifié une fois par jour au plus ; sans effet si c'est déjà la bonne.
-#   NVIDIA depuis Turing (GTX 16xx, RTX : identifiant PCI ≥ 0x1e00) → tippos (pilote ouvert)
-#   NVIDIA plus ancien                                            → tippos-nvidia-ancien
-#   AMD, Intel, machine virtuelle                                 → tippos-amd
+#   NVIDIA depuis Turing (GTX 16xx, RTX : identifiant PCI >= 0x1e00) -> tippos (pilote ouvert)
+#   NVIDIA plus ancien                                                -> tippos-nvidia-ancien
+#   AMD, Intel, machine virtuelle                                     -> tippos-amd
+# Jamais de passage vers une image qui ne démarrerait pas : les images NVIDIA gardent le noyau de Bazzite, que Secure Boot activé refuse.
 set -euo pipefail
-[ -e /etc/tippos/garder-variante ] && exit 0            # choix manuel respecté
+R=${1:-}                                                # racine, pour les essais (tests/variante.sh)
+[ -e "$R/etc/tippos/garder-variante" ] && exit 0        # choix manuel respecté
 systemd-detect-virt -q && exit 0                        # une VM garde l'image avec laquelle elle a été installée
 voulue=tippos-amd
-for d in /sys/bus/pci/devices/*; do
+for d in "$R"/sys/bus/pci/devices/*; do
   [[ $(<"$d/class") == 0x03* && $(<"$d/vendor") == 0x10de ]] || continue
   if (( $(<"$d/device") >= 0x1e00 )); then voulue=tippos; break; else voulue=tippos-nvidia-ancien; fi
 done
-[ "$voulue" = "$(cat /usr/share/tippos/variante)" ] && exit 0
+[ "$voulue" = "$(<"$R/usr/share/tippos/variante")" ] && exit 0
+if [ "$voulue" != tippos-amd ] && [[ $(mokutil --sb-state 2>/dev/null) == *enabled* ]]; then
+  echo "Secure Boot refuserait le noyau de $voulue : l'image actuelle reste en place tant qu'il est activé"; exit 0
+fi
 cible=ghcr.io/tippo-x/$voulue:latest
 bootc status --json | grep -q "\"$cible\"" && exit 0    # déjà prévu pour le prochain démarrage
 echo "Passage à $voulue"; bootc switch "$cible"         # actif au prochain redémarrage, l'ancienne version reste en secours

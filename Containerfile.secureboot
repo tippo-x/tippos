@@ -1,0 +1,16 @@
+# tippos-amd (AMD et Intel) : l'image de « Containerfile », avec le noyau signé par Fedora à la place de celui de Bazzite. Les variantes NVIDIA n'en dépendent pas.
+ARG IMAGE
+ARG NOYAU
+FROM scratch AS ctx
+COPY build_files/noyau-signe.sh build_files/verifier-noyau.sh /
+
+FROM ${NOYAU} AS noyau
+
+FROM ${IMAGE}
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=noyau,source=/,target=/noyau \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    --mount=type=tmpfs,dst=/tmp \
+    bash /ctx/noyau-signe.sh /noyau && bash /ctx/verifier-noyau.sh
+RUN bootc container lint

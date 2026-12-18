@@ -2,7 +2,14 @@
 Le travail risqué (partitions, démarrage, comptes) est confié à Anaconda, l'installateur de Fedora, piloté par un kickstart."""
 import json, os, re, shlex, subprocess, time, urllib.request
 
-REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9; ETIQUETTE = "essai" if "tippos.essai" in open("/proc/cmdline").read().split() else "latest"          # essais automatiques seulement
+REGISTRE = "ghcr.io"; DEPOT = "tippo-x"; TAILLE_MIN = 60 * 10**9
+def _etiquette(c=None):
+    """Étiquette de l'image à installer : « latest » ; pour les essais automatiques seulement, « essai » ou tippos.etiquette=<nom> (image d'une branche, sans signature)."""
+    m = open("/proc/cmdline").read().split() if c is None else c.split()
+    for x in m:
+        if x.startswith("tippos.etiquette=") and re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,40}", x.split("=", 1)[1]): return x.split("=", 1)[1]
+    return "essai" if "tippos.essai" in m else "latest"
+ETIQUETTE = _etiquette()
 CLE = "/run/install/repo/systeme"          # clé complète : le système est dans la clé (dossier OCI), rien n'est téléchargé
 TRAVAIL = "/run/tippos-installateur"; PAQUETS = "/tmp/packaging.log"
 GPT_WINDOWS = {"de94bba4-06d1-4d40-a16a-bfd50179d6ac"}                       # partition de récupération de Windows
@@ -203,7 +210,7 @@ echo '{c['disposition']}:{c.get('variante', '')}' > /etc/tippos/clavier
 # La clé d'installation démarre sur la console 2 pour cacher ses messages ; Anaconda recopiait ce réglage sur le PC : du texte au démarrage à la place du logo
 sed -i '/^options /s/ console=tty2//g' /boot/loader/entries/*.conf
 # Les mises à jour devront porter la signature TippOS
-bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry {image}
+bootc switch --mutate-in-place {'--enforce-container-sigpolicy ' if ETIQUETTE in ('latest', 'essai') else ''}--transport registry {image}
 # Pas de menu noir à chaque démarrage : Échap (ou Maj) au tout début le fait apparaître, pour revenir à la version d'avant.
 # Secure Boot réactivé plus tard : le noyau serait refusé. Le menu de démarrage rouvre alors les réglages du PC, jamais d'écran d'enregistrement de clé
 [ -d /boot/efi/EFI ] && cat > /boot/grub2/custom.cfg <<'FIN'
@@ -254,7 +261,14 @@ while [ ! -e {TRAVAIL}/redemarrer ]; do sleep 1; done
 %end
 """
 
-def secure_boot(): return "enabled" in sortie("mokutil", "--sb-state")
+def secure_boot():
+    """Lu directement dans le micrologiciel (mokutil peut manquer dans l'environnement de l'installateur), sinon par mokutil."""
+    try:
+        with open("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", "rb") as f: return f.read()[-1:] == b"\x01"
+    except OSError: return "enabled" in sortie("mokutil", "--sb-state")
+def bloque_par_secure_boot(image):
+    """Le noyau de tippos-amd est signé par Fedora : Secure Boot l'accepte sans clé. Celui des variantes NVIDIA (Bazzite) est refusé : seules elles demandent de couper Secure Boot."""
+    return image != "tippos-amd" and secure_boot()
 def ouvrir_reglages():
     """Redémarre dans les réglages du PC (BIOS / UEFI). Si la carte mère ne sait pas le faire, redémarre simplement."""
     if subprocess.run(["systemctl", "--no-wall", "reboot", "--firmware-setup"]).returncode: sortie("systemctl", "--no-wall", "reboot")

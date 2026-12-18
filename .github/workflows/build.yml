@@ -46,8 +46,9 @@ jobs:
             base: bazzite-nvidia-open
           - nom: tippos-nvidia-ancien   # NVIDIA plus ancien (GTX 9xx, 10xx)
             base: bazzite-nvidia
-          - nom: tippos-amd             # AMD et Intel
+          - nom: tippos-amd             # AMD et Intel : noyau de Fedora, signé, donc accepté par Secure Boot sans clé à enregistrer
             base: bazzite
+            noyau: ghcr.io/ublue-os/akmods:main-45   # pour la même version de Fedora que la base
     env:
       BASE: ghcr.io/ublue-os/${{ matrix.base }}:stable
 
@@ -99,6 +100,21 @@ jobs:
           just build \
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}
+
+      - name: Poser le noyau signé par Fedora
+        if: matrix.noyau
+        run: bash tests/noyau-signe.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "${{ matrix.noyau }}"
+
+      - name: Bascule d'image (faux PC)
+        run: bash tests/variante.sh
+
+      # Cette image démarre avec Secure Boot activé, sans clé à enregistrer ; le noyau de Bazzite (image témoin) est refusé
+      - name: Démarrer avec Secure Boot
+        if: matrix.noyau
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf mtools dosfstools cpio
+          sudo chmod 666 /dev/kvm
+          bash tests/secure-boot.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "${BASE}" "$RUNNER_TEMP/journaux"
 
       # Découpe l'image en morceaux : une mise à jour ne télécharge que ceux qui changent.
       # Essayé le 2026-12-18 : chunkah (« just rechunk ») ferait des mises à jour 2 fois plus petites, mais le PC doit alors réécrire et ré-étiqueter
