@@ -348,14 +348,11 @@ ApplicationWindow {
             if (id === "resume") { try { f.resume = JSON.parse(sortie); } catch (x) {} }
             else if (id === "controles") { try { f.controles = JSON.parse(sortie); } catch (x) {} f.charge = false; }
             else if (id === "corriger") f.lire();
-<<<<<<< HEAD
             else if (id === "scanner") { try { const r = JSON.parse(sortie); f.scanners = r.scanners; f.skanpage = r.skanpage; f.scanEtat = ""; } catch (x) { f.scanEtat = ""; } }
             else if (id === "skanpage") { f.scanEtat = code === 0 ? "" : "erreur"; f.skanpage = code === 0 || f.skanpage; }
             else if (id === "telephone") f.telMsg = code === 0 ? "ouvert" : "absent";
-=======
             else if (id === "liberer-u") Systeme.executer("liberer", ["pkexec", "/usr/libexec/tippos/versions", "espace"]);
             else if (id === "liberer") f.lire();
->>>>>>> origin/reparation
             else if (id === "jeu") f.jeuMsg = code === 0 ? "ok" : "erreur";
             else if (id === "son") { f.sonMsg = code === 0 && sortie.indexOf("true") >= 0 ? "ok" : "erreur"; if (f.sonMsg === "erreur") { seq.stop(); f.cote = ""; f.joue = false; } }
             else if (id === "micro") {
