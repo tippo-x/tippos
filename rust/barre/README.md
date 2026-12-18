@@ -2,7 +2,7 @@
 
 Ce programme n'est pas dans l'image. Il sert à répondre à une question : remplacer la barre et le Dock de plasmashell ferait-il vraiment gagner de la mémoire ?
 
-Il fait : barre de 34 px, nom de la fenêtre active, date et heure dans la langue du système, Dock flottant, icônes épinglées du thème TippOS, applis ouvertes, lancement, activation et rangement des fenêtres, loupe au survol, thèmes clair et sombre, échelles fractionnaires, flou et ombres de KWin.
+Il fait : (voir aussi « Zone d'icônes » plus bas) barre de 34 px, nom de la fenêtre active, date et heure dans la langue du système, Dock flottant, icônes épinglées du thème TippOS, applis ouvertes, lancement, activation et rangement des fenêtres, loupe au survol, thèmes clair et sombre, échelles fractionnaires, flou et ombres de KWin.
 
 ## Mesures
 
@@ -59,7 +59,7 @@ Retenu : **wayland-client** (le socle de smithay-client-toolkit), **tiny-skia** 
 
 | Manque | Difficulté |
 |---|---|
-| Zone d'icônes : réseau, son, batterie, icônes des applis (StatusNotifierItem) et leurs menus | Élevée : D-Bus, et chaque panneau KDE (réseau, son, Bluetooth) est à refaire ou à garder dans plasmashell |
+| Panneaux de la zone d'icônes (réseau, son, batterie, Bluetooth) | Élevée : chaque panneau KDE est à refaire ou à garder dans plasmashell ; le clic ouvre pour l'instant la page de réglages (`kcmshell6`) |
 | Centre de contrôle, calendrier, menu du T, menu des applis | Élevée : ce sont eux qui pèsent le plus à refaire ; tant qu'ils restent en QML, plasmashell reste |
 | Lecteur d'écran | Moyenne : AccessKit à brancher, arbre des boutons à décrire, focus à gérer |
 | Clavier : Win+1 à 9, flèches, Entrée, Échap | Moyenne |
@@ -75,3 +75,20 @@ Retenu : **wayland-client** (le socle de smithay-client-toolkit), **tiny-skia** 
 | Grand texte de « Confort », contraste élevé, animations réduites | Facile à moyenne |
 | Écriture de droite à gauche, émojis en couleur dans les titres | Moyenne |
 | Barre masquée en plein écran, barre à la Windows (disposition en bas) | Moyenne |
+
+## Zone d'icônes (branche rust-zone)
+
+Fait, vérifié dans la vraie session (captures et journaux du banc) :
+- **Hôte StatusNotifierItem** (zbus 5.19, déjà dans l'arbre par AccessKit) : s'inscrit auprès de `org.kde.StatusNotifierWatcher`, lit les icônes (nom de thème, dossier `IconThemePath`, ou pixmap ARGB), l'état (Passive sous la flèche, Active, NeedsAttention), suit `NewIcon`, `NewStatus`… et les départs de l'appli. Clic gauche : `Activate` (journal de l'appli d'essai : `Activate(1569,34)`) ; clic du milieu : `SecondaryActivate` ; molette : `Scroll` ; clic droit : menu.
+- **Menu dbusmenu** : une fenêtre `xdg_popup` posée sur la barre avec le flou et l'ombre de KWin ; entrées, séparateurs, désactivées, soulignement du clavier retiré. Le choix envoie `Event(id, "clicked")` (journal : `entrée 1 « clicked »`). Sans menu dbusmenu : `ContextMenu`.
+- **Flèche** : liste des icônes passives, un clic les active.
+- **Icônes système** à droite : batterie (UPower, bus du système), réseau (NetworkManager : filaire, Wi-Fi par force, déconnecté), son (`pactl subscribe`, volume et muet ; molette ±5 %, clic du milieu : muet), flèche, bouton de contrôle. Un clic gauche ouvre la page de réglages `kcmshell6` correspondante, pas le panneau de plasmashell.
+- Aucun `unsafe` ajouté ; le fil principal ne dort que sur KWin, la minute et une paire de sockets réveillée par les deux fils D-Bus et le fil `pactl`.
+- Banc : `essai/session.py` lance `sni_essai` (trois fausses applis : pixmap, icône de thème, une passive ; une avec menu), compare la zone à KDE (`zone-*.png` : KDE, Rust, différence ×4 ; `ecarts.txt`) en sombre, clair, 1,25 et 1,5, et clique dans la barre Rust (`menu-rust.png`, `fleche-rust.png`).
+
+Écarts mesurés avec KDE (première session, avant la correction du bus du système et du bouton de contrôle) : 17,4 à 19,1 sur 255 sur la zone. Ce n'est pas « au pixel près ». Causes vues : l'heure de la barre Rust est 8 px plus large que celle de KDE pour « ven. 18 déc. » (code existant) et la zone est calée sur son bord gauche, donc toutes les icônes sont décalées de 14 px ; le bouton de contrôle était trop grand (corrigé à 16 px) ; les pixmaps sont réduits autrement par Plasma.
+
+Mesures (même méthode : médiane de 3, PSS, avec les trois fausses applis actives des deux côtés) : lancées dans la session `rust-zone` du banc, tableau dans l'artefact `session`, fichier `mesures.md`. **Pas encore reportées ici** : la règle des trois fois moins de mémoire n'est donc pas tranchée par ce document. Le Rust compte aussi le processus `pactl subscribe` (colonne « barre Rust »).
+
+Reste à faire / non prouvé :
+- Observateur `StatusNotifierWatcher` à fournir nous-mêmes quand plasmashell est parti (aujourd'hui on s'inscrit auprès du sien) ; sous-menus (la flèche `›` est dessinée, le clic ne fait rien) ; infobulles (lues, non affichées) ; Échap et clavier dans le menu ; Wi-Fi : la force n'est relue qu'à un changement d'état de NetworkManager ; icônes d'applis avec `IconThemePath` et Steam, Discord, KDE Connect réels non essayés ; pas de batterie dans la machine d'essai (code non exercé) ; clics des panneaux réseau, son, batterie : pages de réglages, pas de panneau.

@@ -4,7 +4,7 @@ name: Barre en Rust (prototype)
 on:
   push: { branches: [rust-barre, rust-zone], paths: ['rust/barre/**', '.github/workflows/rust-barre.yml'] }
 permissions: { contents: read }
-concurrency: { group: "rust-barre-${{ github.ref_name }}", cancel-in-progress: true }
+concurrency: { group: "rust-barre-${{ github.ref_name }}", cancel-in-progress: false }
 jobs:
   construire:
     runs-on: ubuntu-26.04
