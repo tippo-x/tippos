@@ -4,6 +4,7 @@ mod applis;
 mod dessin;
 mod exec;
 mod icones;
+mod panneau;
 mod popup;
 mod son;
 mod wayland;
@@ -67,7 +68,7 @@ struct App {
     a_lancer: Option<Vec<String>>, enfants: Vec<Child>, debut: Instant, images: u64, annonce: bool, journal: bool,
     // Zone d'icônes
     zone: zone::Zone, zone_vue: u64, cache: HashMap<String, Pixmap>, x0: f32, y: f32, survol: Option<usize>, appui_zone: Option<(usize, u32)>,
-    popup: Option<popup::Popup>, sous: Option<popup::Popup>, bulle: Option<popup::Popup>, sur_menu: Option<u8>, attente_menu: Option<(String, f32, u32)>, attente_sous: Option<(String, i32, usize)>, bulle_prevue: Option<Instant>, base: Option<popup::Base>,
+    popup: Option<popup::Popup>, sous: Option<popup::Popup>, bulle: Option<popup::Popup>, sur_menu: Option<u8>, attente_menu: Option<(String, f32, u32)>, attente_sous: Option<(String, i32, usize)>, attente_son: Option<u32>, bulle_prevue: Option<Instant>, base: Option<popup::Base>,
     vues: Option<wp_viewporter::WpViewporter>, flous: Option<flous::ExtBackgroundEffectManagerV1>,
 }
 
@@ -181,7 +182,7 @@ impl App {
             self.logo = dessin::icone(&self.theme, "tippos-start").map(|m| (dessin::tracer_icone(&m, n, n, n as f32 / 2., n as f32 / 2., 22. * s), s));
         }
         if let Some((i, _)) = &self.logo { p.draw_pixmap((14. * s).round() as i32, (5. * s).round() as i32, i.as_ref(), &PixmapPaint::default(), Transform::identity(), None) }
-        let base = (22. * s).round() as i32;
+        let base = (20. * s + 2.).round() as i32; // ligne de base de KDE : 22, 27 et 32 px à 100, 125 et 150 % (mesuré)
         let t = self.texte.ligne_bornee(&self.titre, 14. * s, 600., 320. * s);
         self.texte.ecrire(p, &t, 52. * s, base, c.texte);
         let (jour, heure) = self.heure.rsplit_once('\u{2002}').unwrap_or(("", &self.heure));
@@ -321,7 +322,7 @@ fn main() {
         qh: qh.clone(), g, ombres: o.ombres.clone(), echelle: 1., couleurs: applis::couleurs(), theme: applis::theme_icones(), texte: Texte::new(), logo: None, applis, epingles, cases: vec![], fenetres: HashMap::new(), numero: 0,
         sur: None, x: 0., appui: None, dernier: Instant::now(), reste: 0., titre: String::new(), heure: applis::date(), a_lancer: None, enfants: vec![],
         debut, images: 0, annonce: false, journal: std::env::var_os("TIPPOS_JOURNAL").is_some(),
-        zone: Zone::demarrer(), zone_vue: 0, cache: HashMap::new(), x0: 0., y: 0., survol: None, appui_zone: None, popup: None, sous: None, bulle: None, sur_menu: None, attente_menu: None, attente_sous: None, bulle_prevue: None,
+        zone: Zone::demarrer(), zone_vue: 0, cache: HashMap::new(), x0: 0., y: 0., survol: None, appui_zone: None, popup: None, sous: None, bulle: None, sur_menu: None, attente_menu: None, attente_sous: None, attente_son: None, bulle_prevue: None,
         base: globaux.bind(&qh, 1..=5, ()).ok(), vues: o.vues.clone(), flous: o.flous.clone(),
     };
     // Deux allers-retours : la taille, l'échelle et les fenêtres déjà ouvertes sont connues avant la première image

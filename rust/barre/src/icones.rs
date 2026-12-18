@@ -7,6 +7,15 @@ const PAS: f32 = 34.;
 const TAILLE: f32 = 22.;
 const BARRE: f32 = 34.;
 
+/// Arrondi horizontal et décalage de la zone : `TIPPOS_ZONE_ARRONDI` (r : au plus proche, f : vers le bas, c : vers le haut) et `TIPPOS_ZONE_DEC` (pixels physiques) servent au banc à chercher ce que fait KDE.
+fn arrondir_x(u: f32) -> i32 {
+    static R: std::sync::OnceLock<(char, f32)> = std::sync::OnceLock::new();
+    let (m, d) = *R.get_or_init(|| (std::env::var("TIPPOS_ZONE_ARRONDI").ok().and_then(|s| s.chars().next()).unwrap_or(ARRONDI_X), std::env::var("TIPPOS_ZONE_DEC").ok().and_then(|s| s.parse().ok()).unwrap_or(0.)));
+    let u = u + d;
+    (match m { 'f' => u.floor(), 'c' => u.ceil(), _ => u.round() }) as i32
+}
+const ARRONDI_X: char = 'r';
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Cible { Item(usize), Batterie, Reseau, Son, Fleche, Controle }
 
@@ -17,7 +26,7 @@ pub fn cellules(x0: f32, e: &Etat) -> Vec<(Cible, f32)> {
     for (i, _) in e.items.iter().enumerate().filter(|(_, it)| it.statut != Statut::Passif) { x -= PAS; v.push((Cible::Item(i), x)) }
     v
 }
-fn texte3(en: &'static str, fr: &'static str, ja: &'static str) -> &'static str {
+pub(crate) fn texte3(en: &'static str, fr: &'static str, ja: &'static str) -> &'static str {
     let l = applis::langue();
     if l.starts_with("fr") { fr } else if l.starts_with("ja") { ja } else { en }
 }
@@ -69,7 +78,9 @@ impl App {
                 dessin::plaque(p, ((cx - 16.) * s).round(), (3. * s).round(), (32. * s).round(), (28. * s).round(), 14. * s, c.texte, if appuye { 0.18 } else { 0.12 })
             }
             let Some(cle) = self.preparer(&e, cible, n) else { continue };
-            if let Some(i) = self.cache.get(&cle) { p.draw_pixmap((cx * s - n as f32 / 2.).round() as i32, ((BARRE - taille) / 2. * s).round() as i32, i.as_ref(), &PixmapPaint::default(), Transform::identity(), None) }
+            // KDE (Qt) pose l'icône au pixel entier en arrondissant vers le bas en hauteur (7,5 donne 7, mesuré à 125 %)
+            let y = ((BARRE - taille) / 2. * s + 1e-3).floor() as i32;
+            if let Some(i) = self.cache.get(&cle) { p.draw_pixmap(arrondir_x(cx * s - n as f32 / 2.), y, i.as_ref(), &PixmapPaint::default(), Transform::identity(), None) }
         }
     }
 
@@ -91,7 +102,7 @@ impl App {
             // Les panneaux de KDE (réseau, son, batterie) sont des applets de plasmashell : en attendant, la page de réglages correspondante
             Cible::Reseau if gauche => self.lancer(vec!["kcmshell6".into(), "kcm_networkmanagement".into()]),
             Cible::Batterie if gauche => self.lancer(vec!["kcmshell6".into(), "kcm_powerdevilprofilesconfig".into()]),
-            Cible::Son if gauche => self.lancer(vec!["kcmshell6".into(), "kcm_pulseaudio".into()]),
+            Cible::Son if gauche => { self.attente_son = Some(serial); self.zone.son(zone::CmdSon::Lister) } // le panneau s'ouvre quand la liste des sorties est arrivée
             Cible::Son if bouton == 0x112 => self.zone.muet(),
             Cible::Fleche if gauche => {
                 let lignes: Vec<Ligne> = self.etat().items.iter().enumerate().filter(|(_, it)| it.statut == Statut::Passif).map(|(i, it)| Ligne {
@@ -117,8 +128,10 @@ impl App {
 
     /// Réponse de la zone : changement d'état ou menu prêt.
     pub fn zone_changee(&mut self) {
-        let (v, menu) = { let mut e = self.etat(); (e.version, e.menu_pret.take()) };
+        let (v, menu, sorties) = { let mut e = self.etat(); (e.version, e.menu_pret.take(), std::mem::take(&mut e.sorties_prete)) };
         if v != self.zone_vue { self.barre.a_dessiner = true }
+        if self.panneau_ouvert() { if let Some(p) = self.popup.as_mut() && !p.glissant { p.glisse = None } self.dessiner_panneau() }
+        if sorties && let Some(serial) = self.attente_son.take() { self.ouvrir_panneau_son(serial) }
         let Some((cle, parent, lignes)) = menu else { return };
         let en_lignes = |l: Vec<zone::Entree>| -> Vec<Ligne> { l.into_iter().map(|e| Ligne { texte: e.texte, separateur: e.separateur, actif: e.actif, coche: e.coche, sous: e.sous_menu, action: Action::Menu(e.id) }).collect() };
         if parent != 0 { // sous-menu demandé par le survol d'une ligne

@@ -2,16 +2,16 @@
 use std::{thread, time::Duration};
 #[path = "../exec.rs"]
 mod exec;
-use zbus::blocking::{Connection, MessageIterator};
+use exec::{bloquer, suivant};
+use zbus::{Connection, MessageStream};
 
 fn main() {
-    let _contexte = exec::entrer();
-    let c = Connection::session().expect("bus de session");
-    let flux = MessageIterator::from(c.clone());
-    let _ = c.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "AddMatch", &("type='signal',member='NameOwnerChanged'",));
-    let _ = c.request_name("org.tippos.essai");
-    let _ = thread::Builder::new().name("zone-dbus".into()).spawn(move || for m in flux { let _ = m; });
-    let systeme = Connection::system().ok();
+    let c = bloquer(Connection::session()).expect("bus de session");
+    let mut flux = MessageStream::from(c.clone());
+    let _ = bloquer(c.call_method(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", Some("org.freedesktop.DBus"), "AddMatch", &("type='signal',member='NameOwnerChanged'",)));
+    let _ = bloquer(c.request_name("org.tippos.essai"));
+    let _ = thread::Builder::new().name("zone-dbus".into()).spawn(move || while let Some(m) = bloquer(suivant(&mut flux)) { let _ = m; });
+    let systeme = bloquer(Connection::system()).ok();
     println!("session et système ouverts : {}", systeme.is_some());
     thread::sleep(Duration::from_secs(std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(60)));
 }

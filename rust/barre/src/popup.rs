@@ -11,11 +11,11 @@ pub use xdg_wm_base::XdgWmBase as Base;
 pub enum Action { Rien, Menu(i32), Icone(usize) }
 pub struct Ligne { pub texte: String, pub separateur: bool, pub actif: bool, pub coche: Option<bool>, pub sous: bool, pub action: Action }
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Genre { Menu, Bulle }
+pub enum Genre { Menu, Bulle, Panneau }
 pub struct Popup {
-    pub surface: wl_surface::WlSurface, xdg: xdg_surface::XdgSurface, popup: xdg_popup::XdgPopup, vue: Option<wp_viewport::WpViewport>, flou: Option<flou::ExtBackgroundEffectSurfaceV1>,
-    taille: (u32, u32), pret: bool, pose: bool, tampons: Vec<Tampon>, ombres: Vec<Tampon>, lignes: Vec<Ligne>, pub survol: Option<usize>, pub cle: String,
-    genre: Genre, ouvert: Option<usize>, // ouvert : la ligne dont le sous-menu est affiché
+    pub surface: wl_surface::WlSurface, xdg: xdg_surface::XdgSurface, popup: xdg_popup::XdgPopup, pub(crate) vue: Option<wp_viewport::WpViewport>, pub(crate) flou: Option<flou::ExtBackgroundEffectSurfaceV1>,
+    pub(crate) taille: (u32, u32), pub(crate) pret: bool, pub(crate) pose: bool, pub(crate) tampons: Vec<Tampon>, pub(crate) ombres: Vec<Tampon>, lignes: Vec<Ligne>, pub survol: Option<usize>, pub cle: String,
+    pub(crate) genre: Genre, ouvert: Option<usize>, pub(crate) glisse: Option<u32>, pub(crate) glissant: bool, // panneau du son : volume en cours de glissement // ouvert : la ligne dont le sous-menu est affiché
 }
 const LIGNE: f32 = 30.;
 const SEPARATEUR: f32 = 9.;
@@ -46,7 +46,7 @@ impl App {
         let lignes = if texte.is_empty() { vec![l(titre)] } else { vec![l(titre), l(texte)] };
         self.poser_popup(2, Genre::Bulle, lignes, String::new(), (cx as i32, 37), 0);
     }
-    fn poser_popup(&mut self, n: u8, genre: Genre, lignes: Vec<Ligne>, cle: String, (ax, ay): (i32, i32), serial: u32) {
+    pub(crate) fn poser_popup(&mut self, n: u8, genre: Genre, lignes: Vec<Ligne>, cle: String, (ax, ay): (i32, i32), serial: u32) {
         self.fermer_niveau(n);
         let (Some(base), Some(siege)) = (self.base.clone(), self.siege.clone()) else { return };
         let (qh, g) = (self.qh.clone(), self.g.clone());
@@ -55,6 +55,7 @@ impl App {
                 let plus_large = lignes.iter().map(|l| self.texte.mettre_en_ligne(&l.texte, 14., 600., false).largeur).fold(0., f32::max);
                 ((plus_large + 2. * MARGE + 2. * 14. + 22.).max(if n == 0 { 200. } else { 160. }).ceil() as u32, (2. * MARGE + lignes.iter().map(hauteur).sum::<f32>()).ceil() as u32)
             }
+            Genre::Panneau => (crate::panneau::LARGEUR as u32, crate::panneau::page(&self.zone.etat.lock().unwrap_or_else(|x| x.into_inner())).hauteur.ceil() as u32),
             Genre::Bulle => {
                 let t = self.texte.mettre_en_ligne(&lignes[0].texte, 14., 650., false).largeur;
                 let s = lignes.get(1).map_or(0., |l| self.texte.mettre_en_ligne(&l.texte, 13., 500., false).largeur);
@@ -77,7 +78,7 @@ impl App {
         pos.destroy();
         let vue = self.vues.as_ref().map(|v| v.get_viewport(&surface, &qh, ()));
         let flou = self.flous.as_ref().map(|f| f.get_background_effect(&surface, &qh, ()));
-        *creneau!(self, n) = Some(Popup { surface, xdg, popup, vue, flou, taille: (l, h), pret: false, pose: false, tampons: vec![], ombres: vec![], lignes, survol: None, cle, genre, ouvert: None });
+        *creneau!(self, n) = Some(Popup { surface, xdg, popup, vue, flou, taille: (l, h), pret: false, pose: false, tampons: vec![], ombres: vec![], lignes, survol: None, cle, genre, ouvert: None, glisse: None, glissant: false });
     }
     pub fn fermer_popup(&mut self) { self.fermer_niveau(0) }
     /// Ferme un niveau et ceux qui en dépendent (un sous-menu avant son menu).
@@ -92,6 +93,7 @@ impl App {
         for t in p.tampons.iter().chain(p.ombres.iter()) { t.wl.destroy() }
     }
     pub fn dessiner_popup(&mut self, n: u8) {
+        if n == 0 && self.panneau_ouvert() { return self.dessiner_panneau() }
         let (s, qh, g, c, ombres) = (self.echelle, self.qh.clone(), self.g.clone(), self.couleurs, self.ombres.clone());
         let Some(p) = creneau!(self, n) else { return };
         if !p.pret { return }
@@ -136,6 +138,7 @@ impl App {
         p.tampons.push(t);
     }
     pub fn survoler_popup(&mut self, n: u8) {
+        if n == 0 && self.panneau_ouvert() { return self.panneau_survol() }
         let y = self.y;
         let Some(p) = creneau!(self, n) else { return };
         let mut haut = MARGE;

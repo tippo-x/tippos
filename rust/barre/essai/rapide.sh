@@ -30,5 +30,12 @@ pactl set-sink-volume essai 25%; sleep 1; pactl set-sink-mute essai 1; sleep 1; 
 echo "pactl : $(pactl get-sink-volume essai | head -1) ; $(pactl get-sink-mute essai)"
 "$P/son_essai" muet; sleep 1; "$P/son_essai" volume -5; sleep 1
 echo "pactl : $(pactl get-sink-volume essai | head -1) ; $(pactl get-sink-mute essai)"
+echo "── Sorties, sortie par défaut et volume absolu (protocole natif, contre pactl)"
+pactl load-module module-null-sink sink_name=autre sink_properties=device.description=Autre >/dev/null; sleep 1
+echo "pactl : $(pactl list short sinks | awk '{print $2}' | tr '\n' ' ')"
+TIPPOS_JOURNAL=1 "$P/son_essai" sorties
+"$P/son_essai" sortie autre; sleep 1; echo "pactl, sortie par défaut : $(pactl get-default-sink)"
+"$P/son_essai" regler 73; sleep 1; echo "pactl : $(pactl get-sink-volume autre | head -1)"
+"$P/son_essai" sortie essai; sleep 1; echo "pactl, sortie par défaut : $(pactl get-default-sink)"
 echo "   réveils du suiveur de son au repos :"; reveils $pid 20
 kill $pid; echo "── journal du suiveur :"; cat son.out

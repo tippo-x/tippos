@@ -2,7 +2,7 @@ name: Barre en Rust (prototype)
 # Compile rust/barre, puis l'essaie et le pèse dans la vraie session, à côté de la barre de KDE. Rien n'entre dans l'image.
 #   message de commit avec [compile] : compilation seule ; avec [mesures] : captures puis mesures, trois fois
 on:
-  push: { branches: [rust-barre, rust-zone, rust-zone2, rust-zone3], paths: ['rust/barre/**', '.github/workflows/rust-barre.yml'] }
+  push: { branches: [rust-barre, rust-zone, rust-zone2, rust-zone3, rust-zone4], paths: ['rust/barre/**', '.github/workflows/rust-barre.yml'] }
 permissions: { contents: read }
 concurrency: { group: "rust-barre-${{ github.ref_name }}", cancel-in-progress: false }
 jobs:

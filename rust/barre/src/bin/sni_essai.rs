@@ -3,7 +3,8 @@
 use std::{collections::HashMap, thread, time::Duration};
 #[path = "../exec.rs"]
 mod exec;
-use zbus::{blocking::Connection, interface, zvariant::{ObjectPath, OwnedValue, StructureBuilder, Value}};
+use exec::bloquer;
+use zbus::{Connection, interface, zvariant::{ObjectPath, OwnedValue, StructureBuilder, Value}};
 
 type Image = (i32, i32, Vec<u8>);
 struct Appli { id: &'static str, statut: &'static str, nom: &'static str, image: Option<Image>, menu: bool }
@@ -72,20 +73,20 @@ impl Menu {
 
 fn main() {
     let _contexte = exec::entrer();
-    let c = Connection::session().expect("bus de session");
+    let c = bloquer(Connection::session()).expect("bus de session");
     let appli = [
         ("/SNI1", Appli { id: "essai-un", statut: "Active", nom: "", image: Some(disque(70, 130, 255)), menu: true }),
         ("/SNI2", Appli { id: "essai-deux", statut: "Active", nom: "audio-volume-high", image: None, menu: false }),
         ("/SNI3", Appli { id: "essai-trois", statut: "Passive", nom: "", image: Some(disque(60, 200, 120)), menu: false }),
     ];
-    for (chemin, a) in appli { c.object_server().at(chemin, a).expect("objet"); }
-    c.object_server().at("/MenuBar", Menu).expect("menu");
+    for (chemin, a) in appli { bloquer(c.object_server().at(chemin, a)).expect("objet"); }
+    bloquer(c.object_server().at("/MenuBar", Menu)).expect("menu");
     loop {
-        let m = c.call_method(Some("org.kde.StatusNotifierWatcher"), "/StatusNotifierWatcher", Some("org.freedesktop.DBus.Properties"), "Get", &("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems"));
+        let m = bloquer(c.call_method(Some("org.kde.StatusNotifierWatcher"), "/StatusNotifierWatcher", Some("org.freedesktop.DBus.Properties"), "Get", &("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")));
         let inscrits: Vec<String> = m.ok().and_then(|m| m.body().deserialize::<OwnedValue>().ok()).and_then(|v| Vec::<String>::try_from(v).ok()).unwrap_or_default();
         for chemin in ["/SNI1", "/SNI2", "/SNI3"] {
             if m_absent(&inscrits, chemin) {
-                let r = c.call_method(Some("org.kde.StatusNotifierWatcher"), "/StatusNotifierWatcher", Some("org.kde.StatusNotifierWatcher"), "RegisterStatusNotifierItem", &(chemin,));
+                let r = bloquer(c.call_method(Some("org.kde.StatusNotifierWatcher"), "/StatusNotifierWatcher", Some("org.kde.StatusNotifierWatcher"), "RegisterStatusNotifierItem", &(chemin,)));
                 if let Err(e) = r { eprintln!("inscription de {chemin} impossible : {e}") }
             }
         }

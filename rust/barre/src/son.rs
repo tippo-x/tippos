@@ -12,9 +12,11 @@ const AUTH: u32 = 8;
 const NOM_CLIENT: u32 = 9;
 const INFO_SERVEUR: u32 = 20;
 const INFO_SORTIE: u32 = 21;
+const INFO_SORTIES: u32 = 22;
 const ABONNER: u32 = 35;
 const REGLER_VOLUME: u32 = 36;
 const REGLER_MUET: u32 = 39;
+const SORTIE_PAR_DEFAUT: u32 = 44;
 const EVENEMENT: u32 = 66;
 const MASQUE_SORTIE_SERVEUR: u32 = 0x0001 | 0x0080;
 
@@ -35,7 +37,40 @@ impl Lecteur<'_> {
     }
     fn saute(&mut self, m: u8, n: usize) -> Option<()> { self.marque(m)?; self.0 = self.0.get(n..)?; Some(()) }
     fn nombre_de_voies(&mut self, m: u8) -> Option<usize> { self.marque(m)?; let n = *self.0.first()? as usize; self.0 = &self.0[1..]; Some(n) }
+    /// Liste de propriétés : (clé, longueur, données) jusqu'à la marque de fin.
+    fn proprietes(&mut self) -> Option<()> {
+        self.marque(b'P')?;
+        loop {
+            match *self.0.first()? {
+                b'N' => { self.0 = &self.0[1..]; return Some(()) }
+                b't' => { self.chaine()?; self.u32()?; self.marque(b'x')?; let (a, r) = self.0.split_first_chunk::<4>()?; self.0 = r.get(u32::from_be_bytes(*a) as usize..)?; }
+                _ => return None,
+            }
+        }
+    }
     fn booleen(&mut self) -> Option<bool> { let b = *self.0.first()?; self.0 = &self.0[1..]; match b { b'1' => Some(true), b'0' => Some(false), _ => None } }
+}
+
+/// Une sortie sonore : nom technique et description lisible.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Sortie { pub nom: String, pub description: String }
+
+/// Une entrée de la liste des sorties, champ par champ comme `sink_fill_tagstruct` de PulseAudio (protocole 35).
+fn entree(l: &mut Lecteur) -> Option<Sortie> {
+    l.u32()?; let nom = l.chaine()??; let description = l.chaine()?.unwrap_or_default();
+    l.saute(b'a', 6)?;
+    let n = l.nombre_de_voies(b'm')?; l.0 = l.0.get(n..)?;
+    l.u32()?;
+    let n = l.nombre_de_voies(b'v')?; l.0 = l.0.get(4 * n..)?;
+    l.booleen()?;
+    l.u32()?; l.chaine()?; // moniteur : rang, nom
+    l.saute(b'U', 8)?; l.chaine()?; l.u32()?; // latence, pilote, drapeaux
+    l.proprietes()?; l.saute(b'U', 8)?;
+    l.saute(b'V', 4)?; l.u32()?; l.u32()?; l.u32()?; // volume de base, état, pas de volume, carte
+    for _ in 0..l.u32()? { l.chaine()?; l.chaine()?; l.u32()?; l.u32()?; l.chaine()?; l.u32()?; } // ports : nom, description, priorité, disponibilité, groupe, type
+    l.chaine()?; // port actif
+    for _ in 0..l.nombre_de_voies(b'B')? { l.marque(b'f')?; l.saute(b'B', 1)?; l.proprietes()?; } // formats
+    Some(Sortie { nom, description })
 }
 
 pub struct Pulse { s: UnixStream, tag: u32, pub change: bool }
@@ -144,6 +179,26 @@ impl Pulse {
         if direct.is_some() { return direct }
         let nom = self.sortie()?;
         self.etat(&nom)
+    }
+    /// Les sorties sonores et le nom de celle par défaut. Si une entrée n'est plus comprise, on garde celles d'avant (la première est toujours lisible).
+    pub fn sorties(&mut self) -> Option<(Vec<Sortie>, String)> {
+        let defaut = self.sortie().unwrap_or_default();
+        let r = self.appeler(INFO_SORTIES, |_| {})?;
+        let (mut l, mut v) = (Lecteur(&r), vec![]);
+        while !l.0.is_empty() {
+            match entree(&mut l) {
+                Some(s) => v.push(s),
+                None => { if std::env::var_os("TIPPOS_JOURNAL").is_some() { eprintln!("son : sortie non comprise après {} entrées : {}", v.len(), l.0.iter().take(200).map(|o| format!("{o:02x}")).collect::<String>()) } break }
+            }
+        }
+        Some((v, defaut))
+    }
+    pub fn definir_sortie(&mut self, nom: &str) -> Option<()> { self.appeler(SORTIE_PAR_DEFAUT, |m| texte(m, nom)).map(|_| ()) }
+    /// Fixe le volume de toutes les voies de la sortie par défaut, en pour cent (0 à 100).
+    pub fn regler_volume(&mut self, pct: u32) -> Option<()> {
+        let (nom, _, _, v) = self.sortie_etat()?;
+        let x = (pct.min(100) as u64 * NORME as u64 / 100) as u32;
+        self.appeler(REGLER_VOLUME, |m| { u32_(m, INVALIDE); texte(m, &nom); m.push(b'v'); m.push(v.len() as u8); for _ in &v { m.extend(x.to_be_bytes()) } }).map(|_| ())
     }
     pub fn lire_volume(&mut self) -> Option<(u32, bool)> { self.sortie_etat().map(|(_, p, m, _)| (p, m)) }
     /// Ajoute `delta` pour cent à chaque voie, entre 0 et 100 %.

@@ -98,6 +98,10 @@ impl Dispatch<wl_pointer::WlPointer, ()> for App {
                 if a.sur == Some(Place::Barre) { a.survoler_barre() }
                 if let Some(n) = a.sur_menu { a.survoler_popup(n) }
             }
+            wl_pointer::Event::Button { button, state, .. } if a.panneau_ouvert() && a.sur_menu == Some(0) => {
+                if button == 0x110 { if state == WEnum::Value(wl_pointer::ButtonState::Pressed) { a.panneau_appui() } else { a.panneau_relache() } }
+            }
+            wl_pointer::Event::Axis { axis: WEnum::Value(wl_pointer::Axis::VerticalScroll), value, .. } if a.panneau_ouvert() && a.sur_menu == Some(0) => a.panneau_molette(value),
             wl_pointer::Event::Button { button, state, .. } if a.sur_menu.is_some() => { if let Some(n) = a.sur_menu && button == 0x110 && state == WEnum::Value(wl_pointer::ButtonState::Released) { a.cliquer_popup(n) } }
             wl_pointer::Event::Button { serial, button, state, .. } if a.sur == Some(Place::Barre) && matches!(button, 0x110 | 0x111 | 0x112) => {
                 let sous = a.cellule_sous();

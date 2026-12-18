@@ -1,8 +1,9 @@
 //! La zone d'icônes : hôte StatusNotifierItem, menus dbusmenu, batterie (UPower), réseau (NetworkManager) et son (protocole natif de PulseAudio).
 //! Tout se passe dans deux fils qui dorment sur un message D-Bus ou un message du serveur de son ; le fil principal n'est réveillé que par un octet sur une paire de sockets.
 use std::{collections::HashMap, io::Write, os::unix::net::UnixStream, sync::{Arc, Mutex, OnceLock, mpsc}, thread, time::Duration};
-use crate::son::Pulse;
-use zbus::{blocking::{Connection, MessageIterator}, message::Type as Genre, proxy::CacheProperties, zvariant::{OwnedObjectPath, OwnedValue, Value}};
+use crate::son::{Pulse, Sortie};
+use crate::exec::{bloquer, suivant};
+use zbus::{Connection, MessageStream, message::Type as Genre, proxy::CacheProperties, zvariant::{OwnedObjectPath, OwnedValue, Value}};
 
 const OBSERVATEUR: &str = "org.kde.StatusNotifierWatcher";
 const BUS: &str = "org.freedesktop.DBus";
@@ -12,7 +13,7 @@ fn journal() -> bool { static J: OnceLock<bool> = OnceLock::new(); *J.get_or_ini
 
 type Pixmap = (i32, i32, Vec<u8>); // largeur, hauteur, ARGB 32 bits dans l'ordre du réseau
 
-#[zbus::proxy(interface = "org.kde.StatusNotifierItem", gen_async = false, blocking_name = "ProxyItem")]
+#[zbus::proxy(interface = "org.kde.StatusNotifierItem")]
 trait Item {
     fn activate(&self, x: i32, y: i32) -> zbus::Result<()>;
     fn secondary_activate(&self, x: i32, y: i32) -> zbus::Result<()>;
@@ -30,12 +31,12 @@ trait Item {
     #[zbus(property)] fn menu(&self) -> zbus::Result<OwnedObjectPath>;
     #[zbus(property)] fn tool_tip(&self) -> zbus::Result<(String, Vec<Pixmap>, String, String)>;
 }
-#[zbus::proxy(interface = "org.kde.StatusNotifierWatcher", default_service = "org.kde.StatusNotifierWatcher", default_path = "/StatusNotifierWatcher", gen_async = false, blocking_name = "ProxyObservateur")]
+#[zbus::proxy(interface = "org.kde.StatusNotifierWatcher", default_service = "org.kde.StatusNotifierWatcher", default_path = "/StatusNotifierWatcher")]
 trait Observateur {
     fn register_status_notifier_host(&self, service: &str) -> zbus::Result<()>;
     #[zbus(property)] fn registered_status_notifier_items(&self) -> zbus::Result<Vec<String>>;
 }
-#[zbus::proxy(interface = "com.canonical.dbusmenu", gen_async = false, blocking_name = "ProxyMenu")]
+#[zbus::proxy(interface = "com.canonical.dbusmenu")]
 trait Menu {
     fn get_layout(&self, parent: i32, profondeur: i32, noms: &[&str]) -> zbus::Result<(u32, (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>))>;
     fn get_group_properties(&self, ids: &[i32], noms: &[&str]) -> zbus::Result<Vec<(i32, HashMap<String, OwnedValue>)>>;
@@ -62,10 +63,32 @@ pub struct Entree { pub id: i32, pub texte: String, pub separateur: bool, pub ac
 pub struct Etat {
     pub version: u64, pub items: Vec<Item>, pub batterie: Option<(u32, bool)>, pub reseau: Reseau, pub son: Option<(u32, bool)>,
     pub menu_pret: Option<(String, i32, Vec<Entree>)>, // icône, ligne parente (0 : le menu lui-même), lignes
+    pub sorties: Vec<Sortie>, pub sortie_defaut: String, pub sorties_prete: bool, // panneau du son : la liste est arrivée
 }
 pub type Partage = Arc<Mutex<Etat>>;
 
-pub struct Zone { pub etat: Partage, pub lecture: UnixStream, conn: Option<Connection>, reveil: Arc<UnixStream> }
+pub struct Zone { pub etat: Partage, pub lecture: UnixStream, conn: Option<Connection>, reveil: Arc<UnixStream>, son_cmd: Mutex<Option<mpsc::Sender<CmdSon>>> }
+/// Ordres au serveur de son venant du panneau.
+pub enum CmdSon { Volume(u32), Muet, Sortie(String), Lister }
+/// Une seule connexion, ouverte au premier ordre et fermée après 30 s sans ordre : rien ne tourne tant que le panneau n'est pas touché.
+fn fil_son(rx: mpsc::Receiver<CmdSon>, e: Partage, r: Arc<UnixStream>) {
+    let Some(mut p) = Pulse::connecter() else { return changer(&e, &r, |e| e.sorties_prete = true) };
+    while let Ok(c) = rx.recv_timeout(Duration::from_secs(30)) {
+        let mut lot = vec![c];
+        lot.extend(rx.try_iter());
+        let dernier = lot.iter().rposition(|c| matches!(c, CmdSon::Volume(_))); // pendant un glissement, seul le dernier volume compte
+        let mut lister = false;
+        for (i, c) in lot.into_iter().enumerate() {
+            match c {
+                CmdSon::Volume(v) => if Some(i) == dernier { p.regler_volume(v); },
+                CmdSon::Muet => { p.basculer_muet(); }
+                CmdSon::Sortie(n) => { p.definir_sortie(&n); lister = true }
+                CmdSon::Lister => lister = true,
+            }
+        }
+        if lister { let (l, d) = p.sorties().unwrap_or_default(); changer(&e, &r, |e| { e.sorties = l; e.sortie_defaut = d; e.sorties_prete = true }) }
+    }
+}
 
 fn changer(e: &Partage, r: &UnixStream, f: impl FnOnce(&mut Etat)) {
     if let Ok(mut e) = e.lock() { f(&mut e); e.version += 1 }
@@ -73,19 +96,19 @@ fn changer(e: &Partage, r: &UnixStream, f: impl FnOnce(&mut Etat)) {
     let _ = w.write(&[1]);
 }
 fn meilleur(mut v: Vec<Pixmap>) -> Option<Pixmap> { v.retain(|p| p.0 > 0 && p.1 > 0 && p.2.len() == (p.0 * p.1 * 4) as usize); v.into_iter().max_by_key(|p| p.0) }
-fn proxy<'a>(c: &Connection, bus: &'a str, chemin: &'a str) -> Option<ProxyItem<'a>> {
-    ProxyItem::builder(c).destination(bus).ok()?.path(chemin).ok()?.cache_properties(CacheProperties::No).build().ok()
+fn proxy<'a>(c: &Connection, bus: &'a str, chemin: &'a str) -> Option<ItemProxy<'a>> {
+    bloquer(ItemProxy::builder(c).destination(bus).ok()?.path(chemin).ok()?.cache_properties(CacheProperties::No).build()).ok()
 }
-fn proxy_menu<'a>(c: &Connection, bus: &'a str, chemin: &'a str) -> Option<ProxyMenu<'a>> {
-    ProxyMenu::builder(c).destination(bus).ok()?.path(chemin).ok()?.cache_properties(CacheProperties::No).build().ok()
+fn proxy_menu<'a>(c: &Connection, bus: &'a str, chemin: &'a str) -> Option<MenuProxy<'a>> {
+    bloquer(MenuProxy::builder(c).destination(bus).ok()?.path(chemin).ok()?.cache_properties(CacheProperties::No).build()).ok()
 }
 fn prop<T: TryFrom<OwnedValue>>(c: &Connection, bus: &str, chemin: &str, interface: &str, nom: &str) -> Option<T> {
-    let m = c.call_method(Some(bus), chemin, Some("org.freedesktop.DBus.Properties"), "Get", &(interface, nom)).ok()?;
+    let m = bloquer(c.call_method(Some(bus), chemin, Some("org.freedesktop.DBus.Properties"), "Get", &(interface, nom))).ok()?;
     let v: OwnedValue = m.body().deserialize().ok()?;
     T::try_from(v).ok()
 }
 fn proprietaire(c: &Connection, nom: &str) -> Option<String> {
-    c.call_method(Some(BUS), "/org/freedesktop/DBus", Some(BUS), "GetNameOwner", &(nom,)).ok()?.body().deserialize::<String>().ok()
+    bloquer(c.call_method(Some(BUS), "/org/freedesktop/DBus", Some(BUS), "GetNameOwner", &(nom,))).ok()?.body().deserialize::<String>().ok()
 }
 
 // ─── Notre propre StatusNotifierWatcher, quand plasmashell (ou kded) n'a pas pris le nom ───
@@ -108,26 +131,26 @@ impl Observateur {
 /// Prend le nom d'observateur s'il est libre. Vrai si c'est nous.
 fn reclamer(c: &Connection) -> bool {
     use zbus::fdo::{RequestNameFlags, RequestNameReply};
-    matches!(c.request_name_with_flags(OBSERVATEUR, RequestNameFlags::DoNotQueue.into()), Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner))
+    matches!(bloquer(c.request_name_with_flags(OBSERVATEUR, RequestNameFlags::DoNotQueue.into())), Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner))
 }
 fn emettre(c: &Connection, membre: &str, valeur: &str) {
-    let _ = c.emit_signal(None::<&str>, "/StatusNotifierWatcher", OBSERVATEUR, membre, &(valeur,));
+    let _ = bloquer(c.emit_signal(None::<&str>, "/StatusNotifierWatcher", OBSERVATEUR, membre, &(valeur,)));
 }
 
 // ─── Icônes des applis ───
 fn lire_item(c: &Connection, cle: &str) -> Option<Item> {
     let (bus, chemin) = match cle.find('/') { Some(i) => (&cle[..i], &cle[i..]), None => (cle, "/StatusNotifierItem") };
     let p = proxy(c, bus, chemin)?;
-    let statut = match p.status().unwrap_or_default().as_str() { "Passive" => Statut::Passif, "NeedsAttention" => Statut::Attention, _ => Statut::Actif };
-    let (titre, texte) = p.tool_tip().map(|t| (t.2.clone(), t.3.clone())).unwrap_or_default(); // (icône, images, titre, texte)
-    let menu = p.menu().ok().map(|m| m.as_str().to_owned()).filter(|m| m != "/");
-    let titre_item = p.title().unwrap_or_default();
+    let statut = match bloquer(p.status()).unwrap_or_default().as_str() { "Passive" => Statut::Passif, "NeedsAttention" => Statut::Attention, _ => Statut::Actif };
+    let (titre, texte) = bloquer(p.tool_tip()).map(|t| (t.2.clone(), t.3.clone())).unwrap_or_default(); // (icône, images, titre, texte)
+    let menu = bloquer(p.menu()).ok().map(|m| m.as_str().to_owned()).filter(|m| m != "/");
+    let titre_item = bloquer(p.title()).unwrap_or_default();
     Some(Item {
         cle: cle.into(), bus: bus.into(), chemin: chemin.into(), proprietaire: proprietaire(c, bus).unwrap_or_else(|| bus.into()),
-        id: p.id().unwrap_or_default(), titre: if titre_item.is_empty() { titre.clone() } else { titre_item }, statut,
-        icone: Icone { nom: p.icon_name().unwrap_or_default(), pixmap: meilleur(p.icon_pixmap().unwrap_or_default()) },
-        attention: Icone { nom: p.attention_icon_name().unwrap_or_default(), pixmap: meilleur(p.attention_icon_pixmap().unwrap_or_default()) },
-        dossier: p.icon_theme_path().unwrap_or_default(), infobulle: (titre, texte), menu, est_menu: p.item_is_menu().unwrap_or(false),
+        id: bloquer(p.id()).unwrap_or_default(), titre: if titre_item.is_empty() { titre.clone() } else { titre_item }, statut,
+        icone: Icone { nom: bloquer(p.icon_name()).unwrap_or_default(), pixmap: meilleur(bloquer(p.icon_pixmap()).unwrap_or_default()) },
+        attention: Icone { nom: bloquer(p.attention_icon_name()).unwrap_or_default(), pixmap: meilleur(bloquer(p.attention_icon_pixmap()).unwrap_or_default()) },
+        dossier: bloquer(p.icon_theme_path()).unwrap_or_default(), infobulle: (titre, texte), menu, est_menu: bloquer(p.item_is_menu()).unwrap_or(false),
     })
 }
 fn ajouter(c: &Connection, cle: &str, e: &Partage, r: &UnixStream) {
@@ -138,9 +161,9 @@ fn retirer(e: &Partage, r: &UnixStream, ote: impl Fn(&Item) -> bool) {
     if e.lock().is_ok_and(|e| e.items.iter().any(&ote)) { changer(e, r, |e| e.items.retain(|x| !ote(x))) }
 }
 fn enregistrer(c: &Connection, hote: &str, e: &Partage, r: &UnixStream) {
-    let Ok(o) = ProxyObservateur::new(c) else { return };
-    let _ = o.register_status_notifier_host(hote);
-    for s in o.registered_status_notifier_items().unwrap_or_default() { ajouter(c, &s, e, r) }
+    let Ok(o) = bloquer(ObservateurProxy::new(c)) else { return };
+    let _ = bloquer(o.register_status_notifier_host(hote));
+    for s in bloquer(o.registered_status_notifier_items()).unwrap_or_default() { ajouter(c, &s, e, r) }
 }
 
 // ─── Système ───
@@ -180,14 +203,14 @@ fn surveiller(c: Connection, e: Partage, r: Arc<UnixStream>) {
         "type='signal',interface='org.kde.StatusNotifierItem'",
         "type='signal',sender='org.kde.StatusNotifierWatcher'",
         "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged'",
-    ] { let _ = c.call_method(Some(BUS), "/org/freedesktop/DBus", Some(BUS), "AddMatch", &(regle,)); }
-    let flux = MessageIterator::from(c.clone()); // ouvert avant les premières lectures : aucun changement n'est perdu
+    ] { let _ = bloquer(c.call_method(Some(BUS), "/org/freedesktop/DBus", Some(BUS), "AddMatch", &(regle,))); }
+    let mut flux = MessageStream::from(c.clone()); // ouvert avant les premières lectures : aucun changement n'est perdu
     let hote = format!("org.kde.StatusNotifierHost-{}", std::process::id());
-    let _ = c.request_name(hote.as_str());
+    let _ = bloquer(c.request_name(hote.as_str()));
     // Observateur : celui de Plasma s'il existe, sinon le nôtre
     let (items, hotes): (Liste, Liste) = Default::default();
     let (tx, rx) = mpsc::channel::<String>();
-    let _ = c.object_server().at("/StatusNotifierWatcher", Observateur { items: items.clone(), hotes, tx });
+    let _ = bloquer(c.object_server().at("/StatusNotifierWatcher", Observateur { items: items.clone(), hotes, tx }));
     let moi = c.unique_name().map(|n| n.to_string()).unwrap_or_default();
     let mut proprietaire_nous = reclamer(&c);
     if journal() { eprintln!("observateur : {}", if proprietaire_nous { "c'est nous" } else { "celui de Plasma" }) }
@@ -199,7 +222,7 @@ fn surveiller(c: Connection, e: Partage, r: Arc<UnixStream>) {
         });
     }
     if !proprietaire_nous { enregistrer(&c, &hote, &e, &r) } else { emettre(&c, "StatusNotifierHostRegistered", "") }
-    for m in flux {
+    while let Some(m) = bloquer(suivant(&mut flux)) {
         let Ok(m) = m else { continue };
         let h = m.header();
         if h.message_type() != Genre::Signal { continue }
@@ -236,11 +259,11 @@ fn surveiller_systeme(c: Connection, e: Partage, r: Arc<UnixStream>) {
     for regle in [
         "type='signal',sender='org.freedesktop.UPower',interface='org.freedesktop.DBus.Properties'",
         "type='signal',sender='org.freedesktop.NetworkManager',path='/org/freedesktop/NetworkManager'",
-    ] { let _ = c.call_method(Some(BUS), "/org/freedesktop/DBus", Some(BUS), "AddMatch", &(regle,)); }
-    let flux = MessageIterator::from(c.clone());
+    ] { let _ = bloquer(c.call_method(Some(BUS), "/org/freedesktop/DBus", Some(BUS), "AddMatch", &(regle,))); }
+    let mut flux = MessageStream::from(c.clone());
     let (b, n) = (batterie(&c), reseau(&c));
     changer(&e, &r, |e| { e.batterie = b; e.reseau = n });
-    for m in flux {
+    while let Some(m) = bloquer(suivant(&mut flux)) {
         let Ok(m) = m else { continue };
         let h = m.header();
         if h.message_type() != Genre::Signal { continue }
@@ -263,10 +286,10 @@ fn texte_propre(s: &str) -> String { // « _Quitter » : le soulignement marque 
 }
 fn charger_menu(c: &Connection, bus: &str, chemin: &str, parent: i32) -> Vec<Entree> {
     let Some(p) = proxy_menu(c, bus, chemin) else { return vec![] };
-    let _ = p.about_to_show(parent);
-    let Ok((_, (_, _, enfants))) = p.get_layout(parent, 1, &[]) else { return vec![] };
+    let _ = bloquer(p.about_to_show(parent));
+    let Ok((_, (_, _, enfants))) = bloquer(p.get_layout(parent, 1, &[])) else { return vec![] };
     let ids: Vec<i32> = enfants.iter().filter_map(|v| id_de(v)).collect();
-    let Ok(mut props) = p.get_group_properties(&ids, &[]) else { return vec![] };
+    let Ok(mut props) = bloquer(p.get_group_properties(&ids, &[])) else { return vec![] };
     ids.iter().filter_map(|id| {
         let i = props.iter().position(|(x, _)| x == id)?;
         let mut m = props.swap_remove(i).1;
@@ -287,15 +310,15 @@ impl Zone {
         let sans = std::env::var("TIPPOS_SANS").unwrap_or_default(); // essais seulement : « dbus,systeme,son » coupe ces fils pour mesurer ce qui réveille le programme
         let _ = (a.set_nonblocking(true), b.set_nonblocking(true));
         let (etat, reveil) = (Partage::default(), Arc::new(a));
-        let conn = if sans.contains("dbus") { None } else { Connection::session().ok() };
+        let conn = if sans.contains("dbus") { None } else { bloquer(Connection::session()).ok() };
         match &conn {
             Some(c) => { let (c, e, r) = (c.clone(), etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-dbus".into()).stack_size(512 << 10).spawn(move || { let _g = crate::exec::entrer(); surveiller(c, e, r) }); }
             None => eprintln!("pas de bus de session : zone d'icônes vide"),
         }
-        if let Ok(c) = Connection::system() && !sans.contains("systeme") { let (e, r) = (etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-systeme".into()).stack_size(512 << 10).spawn(move || { let _g = crate::exec::entrer(); surveiller_systeme(c, e, r) }); }
+        if !sans.contains("systeme") && let Ok(c) = bloquer(Connection::system()) { let (e, r) = (etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-systeme".into()).stack_size(512 << 10).spawn(move || { let _g = crate::exec::entrer(); surveiller_systeme(c, e, r) }); }
         let (e, r) = (etat.clone(), reveil.clone());
         if !sans.contains("son") { let _ = thread::Builder::new().name("zone-son".into()).stack_size(256 << 10).spawn(move || surveiller_son(e, r)); }
-        Zone { etat, lecture: b, conn, reveil }
+        Zone { etat, lecture: b, conn, reveil, son_cmd: Mutex::new(None) }
     }
     /// Lance `f` dans un fil court : un appel D-Bus ne doit jamais bloquer le dessin.
     fn agir(&self, f: impl FnOnce(&Connection) + Send + 'static) {
@@ -303,15 +326,15 @@ impl Zone {
     }
     pub fn activer(&self, i: &Item, x: i32, y: i32, secondaire: bool) {
         let (b, p) = (i.bus.clone(), i.chemin.clone());
-        self.agir(move |c| if let Some(p) = proxy(c, &b, &p) { let _ = if secondaire { p.secondary_activate(x, y) } else { p.activate(x, y) }; });
+        self.agir(move |c| if let Some(p) = proxy(c, &b, &p) { let _ = bloquer(async { if secondaire { p.secondary_activate(x, y).await } else { p.activate(x, y).await } }); });
     }
     pub fn contexte(&self, i: &Item, x: i32, y: i32) {
         let (b, p) = (i.bus.clone(), i.chemin.clone());
-        self.agir(move |c| if let Some(p) = proxy(c, &b, &p) { let _ = p.context_menu(x, y); });
+        self.agir(move |c| if let Some(p) = proxy(c, &b, &p) { let _ = bloquer(p.context_menu(x, y)); });
     }
     pub fn defiler(&self, i: &Item, delta: i32) {
         let (b, p) = (i.bus.clone(), i.chemin.clone());
-        self.agir(move |c| if let Some(p) = proxy(c, &b, &p) { let _ = p.scroll(delta, "vertical"); });
+        self.agir(move |c| if let Some(p) = proxy(c, &b, &p) { let _ = bloquer(p.scroll(delta, "vertical")); });
     }
     /// Charge le menu d'une icône ; le résultat arrive dans `Etat::menu_pret` avec un réveil.
     pub fn charger_menu(&self, i: &Item, parent: i32) {
@@ -321,7 +344,15 @@ impl Zone {
     }
     pub fn declencher(&self, i: &Item, id: i32) {
         let (b, m) = (i.bus.clone(), i.menu.clone().unwrap_or_default());
-        self.agir(move |c| if let Some(p) = proxy_menu(c, &b, &m) { let _ = p.event(id, "clicked", &Value::from(0i32), 0); });
+        self.agir(move |c| if let Some(p) = proxy_menu(c, &b, &m) { let _ = bloquer(p.event(id, "clicked", &Value::from(0i32), 0)); });
+    }
+    pub fn son(&self, ordre: CmdSon) {
+        let Ok(mut g) = self.son_cmd.lock() else { return };
+        let mut ordre = Some(ordre);
+        if let Some(tx) = g.as_ref() && let Some(o) = ordre.take() { match tx.send(o) { Ok(()) => return, Err(mpsc::SendError(o)) => ordre = Some(o) } }
+        let (tx, rx) = mpsc::channel();
+        let (e, r) = (self.etat.clone(), self.reveil.clone());
+        if thread::Builder::new().name("zone-son-cmd".into()).stack_size(256 << 10).spawn(move || fil_son(rx, e, r)).is_ok() { if let Some(o) = ordre { let _ = tx.send(o) } *g = Some(tx) }
     }
     pub fn volume(&self, delta: i32) {
         let _ = thread::Builder::new().stack_size(256 << 10).spawn(move || { Pulse::connecter().and_then(|mut p| p.changer_volume(delta)); });
