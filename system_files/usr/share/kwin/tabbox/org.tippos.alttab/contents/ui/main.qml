@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
 import QtQuick.Window
+import Qt5Compat.GraphicalEffects
 import org.kde.kirigami as Kirigami
 import org.kde.kwin as KWin
 import org.kde.plasma.core as PlasmaCore
@@ -83,7 +84,13 @@ KWin.TabBoxSwitcher {
                             id: cadre
                             x: 10; y: 10
                             width: parent.width - 20; height: Math.round(width * .6)
-                            KWin.WindowThumbnail { id: apercu; anchors.fill: parent; wId: vignette.model.windowId }
+                            KWin.WindowThumbnail {
+                                id: apercu; anchors.fill: parent; wId: vignette.model.windowId
+                                // Une fenêtre réduite perd les coins arrondis de KWin : on les redonne (même masque que la vue d'ensemble, seulement pour celles-là)
+                                layer.enabled: vignette.model.minimized ?? false
+                                layer.smooth: true
+                                layer.effect: OpacityMask { maskSource: Rectangle { width: apercu.width; height: apercu.height; radius: 6 } }
+                            }
                         }
                         Kirigami.Icon {
                             id: icone
