@@ -224,6 +224,30 @@ mkdir -p {TRAVAIL}; touch {TRAVAIL}/erreur
 %end
 
 %post --nochroot
+# Clé complète : les applis de base sont dans la clé (dossier applis = dépôt Flatpak signé par Flathub). Le premier démarrage les y retrouve par leur empreinte
+# au lieu de les télécharger ; ce qui manque ou a changé vient d'Internet comme avant. La copie est effacée dès que les applis sont installées.
+{{ set -x
+if [ -d /run/install/repo/applis/objects ]; then
+  # /mnt/sysroot est le système déployé : son /var est celui où l'étape suivante (%post) écrit déjà ses journaux
+  V=/mnt/sysroot/var; E=/mnt/sysroot/etc
+  if [ -d "$V" ] && [ -d "$E" ]; then
+    mkdir -p "$V/lib/tippos" "$E/tippos" "$E/systemd/system/tippos-applis.service.d" && cp -r /run/install/repo/applis "$V/lib/tippos/applis-cle" || rm -rf "$V/lib/tippos/applis-cle"
+    if [ -d "$V/lib/tippos/applis-cle" ]; then
+      ls -la "$V/lib/tippos/applis-cle" | head -n 5; findmnt -n /mnt/sysroot/var; df -h /mnt/sysroot/var
+      cat > "$E/tippos/applis-cle.sh" <<'FIN'
+#!/usr/bin/bash
+# Premier démarrage : installe depuis la copie de la clé, sans Internet, celles des applis de base qui y sont. Le reste (Chrome...) vient ensuite d'Internet, comme d'habitude.
+D=/var/lib/tippos/applis-cle; [ -f $D/tippos-liste.txt ] || exit 0
+mapfile -t L < $D/tippos-liste.txt
+flatpak remote-add --if-not-exists --system flathub /etc/flatpak/remotes.d/flathub.flatpakrepo
+flatpak remote-modify --system --collection-id=org.flathub.Stable flathub
+flatpak install --system -y --noninteractive --or-update --sideload-repo=$D flathub "${{L[@]}}" && rm -rf $D
+FIN
+      printf '%s\\n' '[Service]' 'ExecStartPre=-/usr/bin/bash /etc/tippos/applis-cle.sh' "ExecStopPost=/usr/bin/bash -c 'grep -qx 1 /var/lib/tippos/applis && rm -rf /var/lib/tippos/applis-cle; true'" > "$E/systemd/system/tippos-applis.service.d/depot-cle.conf"
+    fi
+  fi
+fi
+}} > /tmp/applis-cle.log 2>&1
 sync; mkdir -p {TRAVAIL}; touch {TRAVAIL}/fini
 # L'installateur affiche sa dernière page ; on redémarre quand l'utilisateur clique
 while [ ! -e {TRAVAIL}/redemarrer ]; do sleep 1; done
