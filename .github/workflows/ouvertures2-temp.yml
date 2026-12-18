@@ -6,16 +6,17 @@ on:
   push: { branches: [ouvertures2], paths: [.github/workflows/ouvertures2-temp.yml] }
   workflow_dispatch:
     inputs:
-      mode: { description: Mode, default: diag2 }
+      mode: { description: Mode, default: diag5 }
       tours: { description: Tours, default: '1' }
+      ouvenv: { description: Environnement des applis, default: '' }
       image: { description: Image à photographier, default: "ghcr.io/tippo-x/tippos-amd:essai" }
 permissions: { contents: read }
-concurrency: { group: "regard-${{ github.ref }}-${{ inputs.image }}", cancel-in-progress: true }
+concurrency: { group: "o2a-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   poids:
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    env: { MODE: "${{ inputs.mode || 'diag2' }}", TOURS: "${{ inputs.tours || '1' }}", IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}" }
+    env: { OUV_ENV: "${{ inputs.ouvenv }}", MODE: "${{ inputs.mode || 'diag5' }}", TOURS: "${{ inputs.tours || '1' }}", IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}" }
     steps:
       - run: |
           [[ $IMAGE =~ ^[a-z0-9][a-zA-Z0-9./:@_-]+$ ]] || { echo "Nom d'image invalide"; exit 1; }
