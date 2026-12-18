@@ -40,7 +40,7 @@ ListView {
                 Column { width: parent.width - 56; spacing: 3
                     Text { width: parent.width; text: v.f.rchemin === "" ? v.f.t("Home", "Dossier personnel", "ホーム") : v.f.rchemin.split("/").pop(); color: v.pal.texte; elide: Text.ElideMiddle
                         font { pixelSize: 27; weight: Font.Bold; letterSpacing: -.6; hintingPreference: Font.PreferNoHinting } Accessible.role: Accessible.Heading; Accessible.name: text }
-                    Text { width: parent.width; elide: Text.ElideMiddle; color: Qt.alpha(v.pal.texte, .64); font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
+                    Text { width: parent.width; elide: Text.ElideMiddle; color: Qt.alpha(v.pal.texte, v.pal.texte.hslLightness > .5 ? .64 : .78); font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
                         text: v.f.t("As it was on %1", "Tel qu’il était %1", "%1 の状態").arg(v.f.l === 1 ? v.f.leJour(v.f.rdate) : v.f.jourTexte(v.f.rdate))
                             + (v.f.rchemin.includes("/") ? "  ·  " + v.f.rchemin.split("/").slice(0, -1).join(" › ") : "") }
                 }
@@ -54,7 +54,7 @@ ListView {
                 Ligne { pal: v.pal; visible: v.f.rmessage === "attente"; titre: v.f.t("Copying…", "Copie en cours…", "コピー中…")
                     Attente { pal: v.pal } }
             }
-            Text { visible: v.count === 0 && !v.f.lecture; width: parent.width; topPadding: 40; horizontalAlignment: Text.AlignHCenter; color: Qt.alpha(v.pal.texte, .64); text: v.f.t("This folder is empty", "Ce dossier est vide", "このフォルダーは空です")
+            Text { visible: v.count === 0 && !v.f.lecture; width: parent.width; topPadding: 40; horizontalAlignment: Text.AlignHCenter; color: Qt.alpha(v.pal.texte, v.pal.texte.hslLightness > .5 ? .64 : .78); text: v.f.t("This folder is empty", "Ce dossier est vide", "このフォルダーは空です")
                 font { pixelSize: 15; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
         }
     }

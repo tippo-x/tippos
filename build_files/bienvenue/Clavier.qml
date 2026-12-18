@@ -67,7 +67,7 @@ Etape {
                     contentItem: Text { text: lg.text; color: p.f.pal.texte; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; font { pixelSize: 14; weight: Font.DemiBold; hintingPreference: Font.PreferNoHinting } } } } }
         Rectangle { x: 18; y: 54; width: parent.width - 36; height: 1; color: Qt.alpha(p.f.pal.texte, .08) }
         TextField { id: essai; x: 2; y: 55; width: parent.width - 4; height: 51; leftPadding: 16; rightPadding: 16; topPadding: 0; bottomPadding: 0; verticalAlignment: TextInput.AlignVCenter; color: p.f.pal.texte; font { pixelSize: 15; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
-            placeholderText: p.f.t("Try typing here", "Essaie de taper ici", "ここで入力を試す"); placeholderTextColor: Qt.alpha(p.f.pal.texte, .48)
+            placeholderText: p.f.t("Try typing here", "Essaie de taper ici", "ここで入力を試す"); placeholderTextColor: Qt.alpha(p.f.pal.texte, p.f.pal.texte.hslLightness > .5 ? .64 : .78)
             background: Rectangle { anchors { fill: parent; margins: 3 } radius: 13; color: "transparent"; border { width: essai.activeFocus ? 2 : 0; color: "#5b7dff" } } }
     }
     Texte { pal: p.f.pal; second: true; y: ecrire.y + ecrire.height + (p.f.serre ? 12 : 16); width: parent.width; horizontalAlignment: Text.AlignHCenter; px: 13; h: 18; textFormat: Text.StyledText; opacity: p.f.langues.length > 0 ? 1 : 0

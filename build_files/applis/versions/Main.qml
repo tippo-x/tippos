@@ -124,7 +124,7 @@ ApplicationWindow {
                     : f.t("No need to wait for the next automatic one.", "Sans attendre la prochaine mise à jour automatique.", "次の自動更新を待たずに確認できます。")
                 Accessible.role: Accessible.StaticText
                 dessous: Avancement { pal: f.pal; visible: f.occupe; occupe: true; width: parent.width; height: visible ? 6 : 0 }
-                Text { visible: f.occupe; height: 34; verticalAlignment: Text.AlignVCenter; color: Qt.alpha(f.pal.texte, .6); font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
+                Text { visible: f.occupe; height: 34; verticalAlignment: Text.AlignVCenter; color: Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .6 : .78); font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting }
                     text: recherche.cherche ? f.t("A few minutes", "Quelques minutes", "数分かかります") : "" }
                 Bouton { pal: f.pal; visible: !f.occupe; principal: !f.prochaine && f.message !== "ajour"
                     text: !f.e || f.souci ? f.t("Try again", "Réessayer", "再試行") : f.t("Search", "Chercher", "確認")

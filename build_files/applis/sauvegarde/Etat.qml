@@ -27,7 +27,7 @@ Item {
         }
         ColumnLayout { spacing: 4; Layout.fillWidth: true
             Text { text: e.titre; color: e.pal.texte; Layout.fillWidth: true; wrapMode: Text.Wrap; font { pixelSize: 20; weight: Font.Bold; letterSpacing: -.3; hintingPreference: Font.PreferNoHinting } }
-            Text { text: e.detail; visible: text !== ""; color: Qt.alpha(e.pal.texte, .68); Layout.fillWidth: true; wrapMode: Text.Wrap; font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
+            Text { text: e.detail; visible: text !== ""; color: Qt.alpha(e.pal.texte, e.pal.texte.hslLightness > .5 ? .68 : .78); Layout.fillWidth: true; wrapMode: Text.Wrap; font { pixelSize: 14; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
             Barre { pal: e.pal; visible: e.attente; Layout.fillWidth: true; Layout.topMargin: 6; indeterminate: e.pct < 0; value: Math.max(0, e.pct) / 100 }
         }
         Row { id: droite; spacing: 8; Layout.alignment: Qt.AlignVCenter }

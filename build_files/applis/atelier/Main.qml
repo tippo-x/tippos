@@ -106,7 +106,7 @@ ApplicationWindow {
             x: parent.indeterminate ? parent.va * parent.width * .7 : 0 }
     }
     // Une phrase sous un intertitre ou sous un groupe
-    component Note: Text { width: parent.width; leftPadding: 4; rightPadding: 4; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, .58); font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
+    component Note: Text { width: parent.width; leftPadding: 4; rightPadding: 4; wrapMode: Text.Wrap; color: Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78); font { pixelSize: 13; weight: Font.Medium; hintingPreference: Font.PreferNoHinting } }
     component Action: Bouton {
         pal: f.pal
         property bool libre: true
@@ -135,7 +135,7 @@ ApplicationWindow {
         pal: f.pal
         titre: demande ? question : nom
         valeur: demande || actif || retrait ? "" : ici ? statut : taille
-        couleurDetail: !demande && !actif && !retrait && (msg !== "" || mauvais) ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
+        couleurDetail: !demande && !actif && !retrait && (msg !== "" || mauvais) ? f.pal.alerte : Qt.alpha(f.pal.texte, f.pal.texte.hslLightness > .5 ? .58 : .78)
         detail: demande ? consequence
             : retrait ? f.t("Deleting…", "Suppression…", "削除中…")
             : actif ? (attente !== "" ? attente : f.phase === "telecharge" ? f.t("Downloading…", "Téléchargement…", "ダウンロード中…") : f.phase === "installe" ? f.t("Installing…", "Installation…", "インストール中…") : f.t("Getting ready…", "Préparation…", "準備中…")) + (f.pct >= 0 ? " " + f.pct + " %" : f.mo > 4 ? f.t(" %1 MB received", " %1 Mo reçus", " %1 MB 受信済み").arg(f.mo) : "")

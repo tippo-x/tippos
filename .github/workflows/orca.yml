@@ -1,13 +1,15 @@
-name: Orca (temporaire, retiré à la fin)
+name: Orca
+# Ce que le lecteur d'écran annonce en tabulant (barre, menu, Centre de contrôle, une appli). gh workflow run orca.yml --ref <branche> -f image=…
 on:
-  push: { branches: [accessibilite-2] }
+  workflow_dispatch:
+    inputs:
+      image: { description: Image à écouter, default: "ghcr.io/tippo-x/tippos-amd:essai" }
 permissions: { contents: read }
 jobs:
   orca:
-    if: contains(github.event.head_commit.message, '[orca]')
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:accessibilite" }
+    env: { IMAGE: "${{ inputs.image }}" }
     steps:
       - run: |
           [[ $IMAGE =~ ^[a-z0-9][a-zA-Z0-9./:@_-]+$ ]] || exit 1

@@ -6,7 +6,7 @@ Text {
     property int px: 15
     property bool second: false
     property real h: 0
-    color: second ? Qt.alpha(pal.texte, .62) : pal.texte
+    color: second ? Qt.alpha(pal.texte, pal.texte.hslLightness > .5 ? .62 : .78) : pal.texte
     textFormat: Text.PlainText
     font { pixelSize: px; weight: Font.Medium; letterSpacing: px >= 24 ? -.024 * px : 0; hintingPreference: Font.PreferNoHinting }
     lineHeightMode: h > 0 ? Text.FixedHeight : Text.ProportionalHeight
