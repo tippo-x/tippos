@@ -1,14 +1,13 @@
 name: Orca (temporaire, retiré à la fin)
 on:
-  workflow_dispatch:
-    inputs:
-      image: { default: "ghcr.io/tippo-x/tippos-amd:accessibilite" }
+  push: { branches: [accessibilite-2] }
 permissions: { contents: read }
 jobs:
   orca:
+    if: contains(github.event.head_commit.message, '[orca]')
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    env: { IMAGE: "${{ inputs.image }}" }
+    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:accessibilite" }
     steps:
       - run: |
           [[ $IMAGE =~ ^[a-z0-9][a-zA-Z0-9./:@_-]+$ ]] || exit 1
