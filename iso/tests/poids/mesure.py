@@ -241,7 +241,39 @@ def attente():
             # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
             vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
-modes = {"releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": boutique_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
+def diag2():
+    """Où va le temps : journal horodaté de Réglages, du terminal et de Jeux (froid puis chaud), puis la Boutique relancée juste après sa fermeture, avec l'état de bazaar et de D-Bus toutes les 5 s."""
+    import numpy as np
+    vm.sh(f"rm -f {AUTO}"); redemarrer(); connexion(1); bureau_pret(); time.sleep(25); H = f"/home/{COMPTE}"
+    print("outils :", vm.sh("which strace perf ltrace gdb 2>&1; nproc; ls /usr/lib64/qt6/plugins/kf6/kcms 2>/dev/null | head -3; ls ~/.cache 2>&1 | head", 15), flush=True)
+    LOG = "QT_MESSAGE_PATTERN='%{time process} %{category} %{message}' QT_LOGGING_RULES='qt.qml.diskcache.debug=true;qt.qml.import.debug=true;qt.qpa.*.debug=false;kf.*.debug=true;org.kde.*.debug=true;kcm*.debug=true'"
+    for n, cmd in (("reglages", "systemsettings"), ("terminal", "konsole"), ("jeux", "tippos-jeux")):
+        for k in (1, 2):
+            u = f"dg-{n}{k}"; dans_session(f"systemd-run --user --collect --quiet --unit={u} -p StandardOutput=journal -p StandardError=journal -E QT_MESSAGE_PATTERN='%{{time process}} %{{category}} %{{message}}' -E QT_LOGGING_RULES='qt.qml.diskcache.debug=true;qt.qml.import.debug=true;kf.*.debug=true;org.kde.*.debug=true;kcm*.debug=true' {cmd}", 20); time.sleep(14)
+            print(f"══ {n} {k} :", dans_session(f"bash -c 'p=$(systemctl --user show -p MainPID --value {u}); echo pid $p cpu_ticks $(awk \"{{print \\$14+\\$15}}\" /proc/$p/stat) libs $(grep -c .so /proc/$p/maps) threads $(ls /proc/$p/task | wc -l) rss_ko $(grep VmRSS /proc/$p/status); journalctl --user -u {u} --no-pager -o cat | wc -l; journalctl --user -u {u} --no-pager -o cat | grep -a -i \"diskcache\\|cache\" | cut -c1-170 | head -12; journalctl --user -u {u} --no-pager -o cat | cut -c1-170 | head -70'", 40), flush=True)
+            dans_session(f"systemctl --user stop {u}", 20); time.sleep(3)
+        print("cache qml :", vm.sh(f"find {H}/.cache -maxdepth 3 -iname '*qmlcache*' | head; du -sh {H}/.cache/* | head", 15), flush=True)
+    def couleurs(): l, h, b = vm.pixels(); return len(np.unique(np.frombuffer(b, np.uint8).reshape(h, l, 3)[190:880:3, 400:1520:3].reshape(-1, 3), axis=0)) if (l, h) == (1920, 1080) else 0
+    print("préchauffe :", dans_session("env TIPPOS_PRECHAUFFE_ATTENTE=1 /var/tmp/poids/prechauffe", 30) if poser("/var/tmp/poids/prechauffe", open(f"{ICI}/../../../system_files/usr/libexec/tippos/boutique-prechauffe", encoding="utf-8").read()) is None else "", flush=True)
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 200:
+        time.sleep(5); n = dans_session("bash -c 'stat -c %s ~/.cache/io.github.kolunmi.Bazaar/entry-cache 2>&1; systemctl --user is-active tippos-boutique-prechauffe 2>&1'", 15)
+        if "inactive" in (n or "") and time.monotonic() - t0 > 25: break
+    print("préchauffe finie :", vm.sh("pgrep -ax bazaar; du -sh /home/essai/.cache/io.github.kolunmi.Bazaar/*"), flush=True)
+    def etat(): return (dans_session("bash -c 'pgrep -ax bazaar | cut -c1-120; busctl --user list --no-pager | grep -i bazaar; ls -la ~/.cache/io.github.kolunmi.Bazaar ~/.local/share/io.github.kolunmi.Bazaar 2>&1 | head -20; for p in $(pgrep -f bazaar); do echo $p wchan $(cat /proc/$p/wchan) $(awk \"{print \\$14+\\$15}\" /proc/$p/stat); done'", 20) or "").replace("\n", " | ")
+    for k in (1, 2, 3):
+        t0 = time.monotonic(); dans_session(f"systemd-run --user --collect --quiet --unit=dgb-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20); c0 = couleurs(); fen = plein = None; ph = 0
+        while time.monotonic() - t0 < 100:
+            c = couleurs(); t = round(time.monotonic() - t0, 1)
+            if fen is None and abs(c - c0) > 200: fen = t
+            if fen and plein is None and c > 3500: plein = t
+            if plein and t > plein + 2: break
+            if t > ph: print(f"   [{k}] {t} s, couleurs {c} :", etat()[:700], flush=True); ph = t + 10
+        print(f"── lancement {k} : fenêtre {fen} s, catalogue {plein} s", flush=True)
+        print((dans_session(f"journalctl --user -u dgb-{k} --no-pager -o short-monotonic | cut -d']' -f2- | grep -aiv 'portal setting\\|watch_\\|dconf\\|argv\\|gvfs\\|Vulkan\\|MESA' | cut -c1-200 | tail -40", 40) or "")[:4000], flush=True)
+        dans_session(f"systemctl --user stop dgb-{k}", 20); time.sleep(1)
+        print("   fermée :", etat()[:600], flush=True)
+modes = {"diag2": diag2, "releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": boutique_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
 
 def bilan():
     L = []; med = statistics.median
