@@ -115,6 +115,7 @@ def installer():
             time.sleep(3)
         if lien and lien != "rétabli": raise Echec(f"installation arrêtée pendant la coupure d'Internet ({lien})")
         constats.append(f"étape « système » : {time.monotonic() - debut:.0f} s"); time.sleep(2); vm.capture("fin"); etat = vm.sh(f"ls {T}"); durees()
+        note("Applis de la clé : copie", "cat /tmp/applis-cle.log 2>&1 | tail -n 30; ls /run/install/repo/ /run/install/repo/applis 2>&1 | head -n 30")
         note("Installateur", f"tail -n 40 {T}/anaconda.log; echo ...; tail -n 15 /tmp/packaging.log; echo ...; grep -v WARNING /tmp/tippos-installateur.log | tail -n 20; lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL; cat /proc/meminfo | head -3")
         if o.complete:
             r = int((vm.sh("awk '/:/ && !/lo:/{s+=$2} END {printf \"%d\", s/1e6}' /proc/net/dev") or "0").strip() or 0); constats.append(f"reçu par Internet pendant l'installation : {r} Mo")

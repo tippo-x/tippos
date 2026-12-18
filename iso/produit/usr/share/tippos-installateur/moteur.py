@@ -226,9 +226,11 @@ mkdir -p {TRAVAIL}; touch {TRAVAIL}/erreur
 %post --nochroot
 # Clé complète : les applis de base sont dans la clé (dossier applis = dépôt Flatpak signé par Flathub). Le premier démarrage les y retrouve par leur empreinte
 # au lieu de les télécharger ; ce qui manque ou a changé vient d'Internet comme avant. La copie est effacée dès que les applis sont installées.
+{{ set -x
 if [ -d /run/install/repo/applis/objects ]; then
-  V=$(ls -d /mnt/sysroot/ostree/deploy/*/var | head -n1); E=$(ls -d /mnt/sysroot/ostree/deploy/*/deploy/*.0/etc | head -n1)
-  if [ -n "$V" ] && [ -n "$E" ]; then
+  # /mnt/sysroot est le système déployé (son /etc) ; l'espace de données est dans /mnt/sysimage/ostree/deploy/<nom>/var
+  V=$(ls -d /mnt/sysimage/ostree/deploy/*/var 2>/dev/null | head -n1); [ -n "$V" ] || V=/mnt/sysroot/var; E=/mnt/sysroot/etc
+  if [ -d "$V" ] && [ -d "$E" ]; then
     mkdir -p "$V/lib/flatpak/sideload-repos" "$E/tippos" "$E/systemd/system/tippos-applis.service.d" && cp -r /run/install/repo/applis "$V/lib/flatpak/sideload-repos/tippos" || rm -rf "$V/lib/flatpak/sideload-repos/tippos"
     if [ -d "$V/lib/flatpak/sideload-repos/tippos" ]; then
       cat > "$E/tippos/applis-cle.sh" <<'FIN'
@@ -244,6 +246,7 @@ FIN
     fi
   fi
 fi
+}} > /tmp/applis-cle.log 2>&1
 sync; mkdir -p {TRAVAIL}; touch {TRAVAIL}/fini
 # L'installateur affiche sa dernière page ; on redémarre quand l'utilisateur clique
 while [ ! -e {TRAVAIL}/redemarrer ]; do sleep 1; done
