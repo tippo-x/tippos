@@ -198,7 +198,7 @@ def visite():
     s.voir("clic-droit-B", "Clic droit du bureau B", lambda: (sur("B", 700, 420), time.sleep(.3), [(evenement({"type": "btn", "data": {"down": b, "button": "right"}}), time.sleep(.08)) for b in (True, False)]), fenetre=(120, 100), retour="B")
     s.voir("notification", "Notification (souris sur B)", lambda: (sur("B"), lancer("notify-send -a TippOS -i tippos -t 9000 -h boolean:transient:true 'Tout est prêt' 'Ton bureau est à jour. Rien à faire de ton côté.'")), fenetre=(200, 50),
            fermer=lambda: attendre(lambda: not set(fenetres()) - set(s.vide), 20, "la notification reste", 1), retour="B")
-    s.voir("volume-B", "Volume (souris sur B)", lambda: (sur("B"), lancer("busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService volumeChanged i 55")), change=.0005, retour="B")
+    s.voir("volume-B", "Volume (souris sur B)", lambda: (sur("B"), lancer("--unit=regard-volume sh -c 'for i in $(seq 60); do busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService volumeChanged i 55; sleep .5; done'")), change=.0005, retour="B")
     # Fenêtres : ouvertes sur A, prises par la barre de titre, déposées sur B, puis ramenées
     def fenetre_deplacee(nom, titre, commande, classe, env=""):
         def ouvrir(): sur("A"); time.sleep(.3); lancer(f"--unit=regard-{nom} {env} {commande}")
@@ -216,7 +216,7 @@ def visite():
         s.reposer("A")
     fenetre_deplacee("fichiers", "Fichiers (Wayland)", "dolphin", "dolphin"); fenetre_deplacee("jeux", "Jeux (appli TippOS)", "tippos-jeux", "jeux")
     # Applis X11 : Qt forcé sur xcb, plus ce que l'image offre (xterm, xeyes…) ; passe 1 avec le réglage de l'image, passe 2 avec --xwayland
-    d = dans_session("ls /tmp/.X11-unix | head -1 | sed 's/X/:/'") or ":0"; xa = dans_session("ls -d /run/user/$(id -u)/xauth_* | head -1"); print(f"   DISPLAY X11 : {d}, autorisation : {xa}", flush=True)          # Xwayland refuse les clients sans son fichier d'autorisation
+    d = dans_session("ls /tmp/.X11-unix | head -1 | sed 's/X/:/'") or ":0"; xa = (vm.sh("pgrep -a Xwayland | grep -o -e '-auth [^ ]*' | head -1 | cut -d' ' -f2") or "").strip(); print(f"   DISPLAY X11 : {d}, autorisation : {xa}", flush=True)          # Xwayland refuse les clients sans son fichier d'autorisation
     outils = vm.sh("for c in xterm xeyes xclock xmessage xdpyinfo xrandr xprop steam; do command -v $c || echo \"absent : $c\"; done; flatpak list --app --columns=application 2>/dev/null | head -20") or ""; constats.append("outils X11 : " + outils.replace("\n", " ; "))
     for passe in (1, 2):
         if passe == 2:
