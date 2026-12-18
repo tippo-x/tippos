@@ -29,8 +29,10 @@ class Camera(threading.Thread):
             try:
                 f = f"{s.ici}/film.ppm"; t = time.monotonic(); s.demander("screendump", filename=f)
                 with open(f, "rb") as h: h.readline(); l, a = map(int, h.readline().split()); h.readline(); b = h.read()
-                if (l, a) != (LARGEUR, HAUTEUR): continue
                 i = np.frombuffer(b, np.uint8).reshape(a, l, 3)
+                if (l, a) != (LARGEUR, HAUTEUR):           # écran d'attente, changement de mode : l'image plus petite est posée sur du noir, on ne la perd pas
+                    if l > LARGEUR or a > HAUTEUR: continue
+                    j = np.zeros((HAUTEUR, LARGEUR, 3), np.uint8); j[:a, :l] = i; i = j
                 with s.verrou:
                     s.vus += 1
                     if not s.images or (len(s.images) < 420 and not np.array_equal(s.images[-1][1], i)): s.images.append((t, i))
@@ -65,6 +67,14 @@ def mesurer(nom, titre, im, t0, pris):
     for k in range(p95 + 1, len(petit)): tard |= np.abs(petit[k][1] - petit[k - 1][1]).max(2) > 14
     ty, tx = np.where(tard); zt = f"tardif {tx.min()*3},{ty.min()*3}-{tx.max()*3},{ty.max()*3} ({tard.mean():.2%})" if tard.sum() > 25 else ""
     recul = max((max(avance[:k + 1]) - avance[k] for k in range(len(avance))), default=0)
+    lum = [float(i.mean()) for _, i in petit]; noir, k = 0, 0
+    while k < len(petit):                                      # plus longue plage d'écran noir (moins de 6/255 en moyenne) entre deux images claires
+        if lum[k] < 6:
+            e = k
+            while e + 1 < len(petit) and lum[e + 1] < 6: e += 1
+            noir = max(noir, (ms[min(e + 1, len(petit) - 1)] - ms[k]) if k > 0 or e + 1 < len(petit) else 0); k = e + 1
+        else: k += 1
+    zt += f"  noir {noir:.0f} ms" if noir > 60 else ""
     ligne = f"{nom:34} début {ms[bouge[0]]:6.0f}  95% {ms[p95]:6.0f}  fin {ms[bouge[-1]]:6.0f}  images {len(im):3}/{cam.vus:3}  recul {recul:5.1%}  {zt}"
     mesures.append(ligne); print("── " + ligne, flush=True)
     d = f"{o.sortie}/{nom}"; os.makedirs(d, exist_ok=True); debut, fin = bouge[0] - 1, bouge[-1]; n = 8; l = fin - debut + 1
@@ -131,11 +141,49 @@ def tout_filmer():
         panneau("presse-papiers", "Presse-papiers", lambda: vm.touche("meta_l", "v"))
     def bulles():
         note = lambda t: lancer(f"notify-send -a TippOS -i tippos -t {int(1500 * FACTEUR ** .5)} -h boolean:transient:true '{t}' 'Ton bureau est à jour. Rien à faire de ton côté.'")
-        filmer("notif-ouvre", "Notification : arrivée", lambda: note("Tout est prêt"), maxi=12, repos=.3)
-        essai.reposer(); lancer("notify-send -a TippOS -i tippos -t 6000 -h boolean:transient:true 'Tout est prêt' 'Ton bureau est à jour. Rien à faire de ton côté.'"); time.sleep(3.5)
-        filmer("notif-ferme", "Notification seule : départ", lambda: None, duree=6, maxi=10); essai.reposer()
-        note("Première"); time.sleep(.8); filmer("notif-pile", "Deuxième notification", lambda: note("Seconde"), maxi=12); time.sleep(1.5 * FACTEUR ** .5 + FACTEUR * .4)
         filmer("volume", "Volume : arrivée puis départ", lambda: vm.touche("volumeup"), duree=3, maxi=14); filmer("volume-deux", "Volume : deux appuis", lambda: (vm.touche("volumeup"), time.sleep(.3), vm.touche("volumeup")), duree=3, maxi=14)
+    def notifs():
+        ids = []
+        def note(t, ms=120000): ids.append((dans_session(f"notify-send -p -a TippOS -i tippos -t {ms} -h boolean:transient:true '{t}' 'Ton bureau est à jour. Rien à faire de ton côté.'", 20) or "").strip().split("\n")[-1])
+        def ferme(i): dans_session(f"busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications CloseNotification u {i}", 20)
+        filmer("notif-seule-arrive", "Une notification seule : arrivée", lambda: note("Tout est prêt"), duree=1, maxi=14, repos=.3)
+        filmer("notif-seule-part", "Une notification seule : départ", lambda: ferme(ids[0]), duree=1, maxi=14, repos=.3); essai.reposer(); ids.clear()
+        note("Première"); time.sleep(1.5 * FACTEUR ** .5)
+        filmer("notif-pile-deux", "Pile : la deuxième arrive", lambda: note("Seconde"), maxi=14, repos=.3); time.sleep(1.5 * FACTEUR ** .5)
+        filmer("notif-pile-trois", "Pile : la troisième arrive", lambda: note("Troisième"), maxi=14, repos=.3); time.sleep(1.5 * FACTEUR ** .5)
+        filmer("notif-pile-part-une", "Pile : la plus ancienne part", lambda: ferme(ids[0]), duree=1, maxi=14, repos=.3); time.sleep(1.5 * FACTEUR ** .5)
+        filmer("notif-pile-part", "Pile : les deux autres partent ensemble", lambda: (ferme(ids[1]), ferme(ids[2])), duree=1, maxi=14, repos=.3); essai.reposer()
+    def groupe():
+        x, y = tache(1)
+        for k in range(3): lancer(f"--unit=regard-g{k} dolphin --new-window"); time.sleep(2 * FACTEUR / 4)
+        attendre(lambda: sum("dolphin" in w[0].lower() or "fichiers" in w[0].lower() for w in fenetres().values()) >= 3, 60, "trois fenêtres de Fichiers", .5); coin(); calme()
+        vm.souris(x, y - 200); time.sleep(.4); filmer("groupe-apercu", "Groupe de trois fenêtres : les aperçus", lambda: vm.souris(x, y), duree=3.5)
+        filmer("groupe-clic", "Groupe : clic sur l'icône", lambda: clic(x, y), duree=4, maxi=14); coin(); calme()
+        filmer("groupe-clic2", "Groupe : second clic", lambda: (vm.souris(x, y), clic(x, y)), duree=4, maxi=14); coin(); calme()
+        filmer("groupe-apercu-ferme", "Groupe : la souris part", coin, duree=2)
+        for _ in range(3): rac("Window Close"); time.sleep(1.5)
+        calme()
+    def libre():
+        a = fenetres(); lancer("--unit=regard-libre tippos-aide")
+        filmer("libre-lance", "Appli non épinglée : elle s'ouvre, l'icône arrive", lambda: None, duree=7, maxi=30)
+        attendre(lambda: any("aide" in w[0].lower() for w in fenetres().values()), 45, "l'Aide ne s'ouvre pas", .5); calme(); d = dock(); n = round((d[4] - 80) / 68); x, y = tache(n); print("   icône non épinglée : rang", n, x, y, flush=True)
+        vm.souris(x, y); time.sleep(.6); filmer("libre-clic-reduit", "Non épinglée : clic, elle se réduit", lambda: clic(x, y), duree=4.5); filmer("libre-clic-rend", "Non épinglée : clic, elle revient", lambda: clic(x, y), duree=4.5)
+        coin(); calme(); filmer("libre-ferme", "Non épinglée : fermer, l'icône part", lambda: rac("Window Close"), duree=4, maxi=14); coin(); calme()
+    def agrandie():
+        lancer("--unit=regard-gr dolphin --new-window"); attendre(lambda: any("dolphin" in w[0].lower() or "fichiers" in w[0].lower() for w in fenetres().values()), 45, "Fichiers ne s'ouvre pas", .5); calme(); x, y = tache(1)
+        rac("Window Maximize"); calme(); vm.souris(x, y); time.sleep(.4)
+        filmer("agrandie-reduit", "Fenêtre agrandie : réduire", lambda: rac("Window Minimize"), duree=2); filmer("agrandie-rend", "Fenêtre agrandie : retour par le Dock", lambda: clic(x, y), duree=4, maxi=14); coin(); calme()
+        filmer("agrandie-reduit-dock", "Fenêtre agrandie : réduire par le Dock", lambda: clic(x, y), duree=3); filmer("agrandie-rend-dock", "Fenêtre agrandie : rendre par le Dock", lambda: clic(x, y), duree=4, maxi=14); coin(); calme()
+        filmer("agrandie-plein", "Plein écran (F11)", lambda: rac("Window Fullscreen"), duree=2, maxi=12); filmer("agrandie-plein-sort", "Plein écran : sortie", lambda: rac("Window Fullscreen"), duree=2, maxi=12); calme(); rac("Window Close"); time.sleep(1.5)
+        c = (dans_session("command -v google-chrome-stable chromium-browser chromium | head -1", 10) or "").strip(); print("   navigateur :", c or "aucun", flush=True)
+        if c:
+            lancer(f"--unit=regard-chrome {c} --no-first-run --user-data-dir=/tmp/chrome-film --new-window 'data:text/html,<body style=background:#246;color:#fff><h1>Film</h1>'"); attendre(lambda: any("chrom" in w[0].lower() for w in fenetres().values()), 60, "le navigateur ne s'ouvre pas", .5); calme(30)
+            filmer("chrome-plein", "Chrome : F11", lambda: vm.touche("f11"), duree=2, maxi=12); filmer("chrome-plein-sort", "Chrome : sortie du plein écran", lambda: vm.touche("f11"), duree=2, maxi=12); rac("Window Close"); calme()
+    def bureaux():
+        lancer("--unit=regard-bu dolphin --new-window"); attendre(lambda: any("dolphin" in w[0].lower() or "fichiers" in w[0].lower() for w in fenetres().values()), 45, "Fichiers ne s'ouvre pas", .5); coin(); calme()
+        dans_session("busctl --user call org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager createDesktop us 1 Deux", 15); time.sleep(1)
+        filmer("bureau-virtuel-suivant", "Bureau virtuel : le suivant (vide)", lambda: rac("Switch to Next Desktop"), duree=1.5, maxi=14); filmer("bureau-virtuel-retour", "Bureau virtuel : retour (avec la fenêtre)", lambda: rac("Switch to Previous Desktop"), duree=1.5, maxi=14)
+        filmer("bureau-virtuel-envoie", "Envoyer la fenêtre au bureau suivant", lambda: rac("Window to Next Desktop"), duree=1.5, maxi=14); rac("Switch to Next Desktop"); time.sleep(2 * FACTEUR / 4); rac("Window Close"); time.sleep(1.5); rac("Switch to Previous Desktop"); calme()
     def droit():
         filmer("droit-ouvre", "Clic droit du bureau", lambda: R.clic_droit(700, 420)); vm.souris(760, 440); time.sleep(.2); 
         filmer("droit-sous-menu", "Sous-menu", lambda: (vm.touche("down"), vm.touche("down"), vm.touche("right"))); filmer("droit-ferme", "Clic droit : fermeture", lambda: (vm.touche("esc"), vm.touche("esc"))); essai.reposer()
@@ -171,12 +219,13 @@ def tout_filmer():
         filmer("bienvenue-page2", "Bienvenue : page suivante", lambda: clic(sx, sy), duree=1.5); filmer("bienvenue-page3", "Bienvenue : page suivante", lambda: clic(sx, sy), duree=1.5)
     def seance():
         filmer("quitter-ouvre", "Écran pour quitter", lambda: dans_session("busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptAll"), duree=2, maxi=15); filmer("quitter-ferme", "Quitter : annulé", lambda: vm.touche("esc"), duree=1); essai.reposer()
+    def verrou():
         filmer("verrou-ouvre", "Verrouiller", lambda: vm.touche("meta_l", "l"), duree=3, maxi=15); filmer("verrou-saisie", "Verrou : le champ arrive", lambda: clic(960, 700), duree=1.5); filmer("verrou-ferme", "Déverrouiller", lambda: vm.sh("loginctl unlock-sessions"), duree=2, maxi=12)
     def theme():
         for a in ("clair", "sombre"): filmer(f"theme-{a}", f"Passage en {a}", lambda: lancer(f"/usr/libexec/tippos/apparence {a}"), duree=6, maxi=25, repos=2.5)
     def retour():
         filmer("session", "Écran d'attente vers bureau", lambda: vm.sh("systemctl restart plasmalogin", 60), duree=40, maxi=75, repos=6)
-    for f in (menus, enchaine, presse, bulles, droit, dock_survol, fenetre, plusieurs, applis, bienvenue, seance, theme, retour):
+    for f in (menus, enchaine, presse, bulles, notifs, groupe, libre, agrandie, bureaux, droit, dock_survol, fenetre, plusieurs, applis, bienvenue, seance, verrou, theme, retour):
         if not BLOCS or f.__name__ in BLOCS: bloc(f)
 
 def preparer():
