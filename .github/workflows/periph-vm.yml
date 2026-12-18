@@ -36,9 +36,9 @@ jobs:
           sudo sed -i 's/^#\?allow-interfaces=.*/allow-interfaces=brp2/' /etc/avahi/avahi-daemon.conf; grep -n allow-interfaces /etc/avahi/avahi-daemon.conf
           sudo systemctl restart avahi-daemon; sleep 2
           mkdir -p /tmp/p2-spool
-          nohup ippeveprinter -2 -k -d /tmp/p2-spool -p 8631 "Imprimante d'essai" > /tmp/ippeve.log 2>&1 &
+          nohup ippeveprinter -2 -k -d /tmp/p2-spool -p 8631 "Imprimante essai" > /tmp/ippeve.log 2>&1 &
           nohup python3 iso/tests/periph/escl.py 10.77.0.1 8080 > /tmp/escl.log 2>&1 &
-          nohup avahi-publish -s "Scanner d'essai" _uscan._tcp 8080 txtvers=1 vers=2.63 "ty=Scanner d'essai" rs=eSCL pdl=image/jpeg cs=color,grayscale is=platen uuid=0b3d5a8e-1c2f-4e6a-9d7b-5a1f2c3d4e5f > /tmp/pub.log 2>&1 &
+          nohup avahi-publish -s "Scanner essai" _uscan._tcp 8080 txtvers=1 vers=2.63 "ty=Scanner essai" rs=eSCL pdl=image/jpeg cs=color,grayscale is=platen uuid=0b3d5a8e-1c2f-4e6a-9d7b-5a1f2c3d4e5f > /tmp/pub.log 2>&1 &
           sleep 3; avahi-browse -a -t -r | head -30; cat /tmp/ippeve.log | head -5
       - run: sudo bash iso/tests/regard/disque.sh "$IMAGE" /tmp/disque/tippos.raw && sudo chown "$USER" /tmp/disque/tippos.raw
       - name: Essayer
@@ -46,3 +46,4 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: periph, path: captures, retention-days: 14 }
+# run 2

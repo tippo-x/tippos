@@ -4,7 +4,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 XML = """<?xml version="1.0" encoding="UTF-8"?>
 <scan:ScannerCapabilities xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm" xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03">
-<pwg:Version>2.63</pwg:Version><pwg:MakeAndModel>Scanner d'essai</pwg:MakeAndModel><scan:UUID>0b3d5a8e-1c2f-4e6a-9d7b-5a1f2c3d4e5f</scan:UUID>
+<pwg:Version>2.63</pwg:Version><pwg:MakeAndModel>Scanner essai</pwg:MakeAndModel><scan:UUID>0b3d5a8e-1c2f-4e6a-9d7b-5a1f2c3d4e5f</scan:UUID>
 <scan:Platen><scan:PlatenInputCaps><scan:MinWidth>16</scan:MinWidth><scan:MaxWidth>2550</scan:MaxWidth><scan:MinHeight>16</scan:MinHeight><scan:MaxHeight>3508</scan:MaxHeight><scan:MaxScanRegions>1</scan:MaxScanRegions>
 <scan:SettingProfiles><scan:SettingProfile><scan:ColorModes><scan:ColorMode>RGB24</scan:ColorMode><scan:ColorMode>Grayscale8</scan:ColorMode></scan:ColorModes>
 <scan:DocumentFormats><pwg:DocumentFormat>image/jpeg</pwg:DocumentFormat></scan:DocumentFormats>
