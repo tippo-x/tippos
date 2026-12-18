@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         etat: [avant, apres]
-        variante: [temps, diag]
+        variante: [temps]
     env: { BASE: "ghcr.io/tippo-x/tippos-amd:essai", IMG: "localhost/reglages:essai" }
     steps:
       - run: |

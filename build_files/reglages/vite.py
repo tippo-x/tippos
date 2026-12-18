@@ -61,14 +61,14 @@ void MenuModel::Private::step()
         break;
     }
     if (!pending.isEmpty()) {
-        QTimer::singleShot(8, q, [this] {
+        QTimer::singleShot(30, q, [this] {
             step();
         });
     }
 }
 
 MenuModel::MenuModel(MenuItem *menuRoot, QObject *parent)''')
-    changer(M, "    d->connectSignals(menuRoot);\n}", "    d->connectSignals(menuRoot);\n    d->collect(menuRoot);\n    QTimer::singleShot(700, this, [this] {\n        d->step();\n    });\n}")
+    changer(M, "    d->connectSignals(menuRoot);\n}", "    d->connectSignals(menuRoot);\n    d->collect(menuRoot);\n    QTimer::singleShot(3500, this, [this] {\n        d->step();\n    });\n}")
     # 2. fichiers de catégories lus une fois
     B = f"{A}/SettingsBase.cpp"
     changer(B, '#include "tippos.h"\n', '#include "tippos.h"\n#include <QHash>\n#include <memory>\n')
