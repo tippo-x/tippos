@@ -8,8 +8,12 @@ export XDG_RUNTIME_DIR=/run/user/0 QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSI
 cat > /tmp/in.sh <<'EOT'
 /usr/libexec/at-spi-bus-launcher --launch-immediately >/dev/null 2>&1 &
 sleep 2
+(/usr/libexec/at-spi2-registryd --use-gnome-session >/tmp/reg.log 2>&1 &)
+sleep 1
+dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus org.a11y.Bus.GetAddress 2>&1 | tail -2
+ls /usr/libexec | grep -i at-spi
 for p in "$@"; do (QML_XHR_ALLOW_FILE_READ=1 plasmawindowed "$p" >/tmp/pw-$p.log 2>&1 &) ; done
 python3 /acc/dump.py '*' 14
-tail -5 /tmp/pw-*.log
+for f in /tmp/pw-*.log /tmp/reg.log; do echo "## $f"; tail -n 6 $f; done
 EOT
 dbus-run-session -- bash /tmp/in.sh "$@" > "$OUT" 2>&1
