@@ -50,6 +50,7 @@ LARGEUR, HAUTEUR = 1920, 1080
 OUVERTURES = ("menu", "controle", "calendrier", "boutique", "fichiers", "reglages", "terminal", "jeux", "alt_tab", "vue")
 LIBELLES = {"menu": "le menu (Win)", "controle": "le centre de contrôle", "calendrier": "le calendrier", "boutique": "la Boutique", "fichiers": "Fichiers", "reglages": "Réglages", "terminal": "le terminal", "jeux": "Jeux (appli TippOS)", "alt_tab": "Alt+Tab", "vue": "la vue d'ensemble (Win+W)"}
 PROGRAMMES = {"boutique": "bazaar window", "fichiers": "dolphin --new-window /usr", "reglages": "systemsettings", "terminal": "konsole", "jeux": "tippos-jeux"}
+# OUV_ENV="VAR=valeur" : lance Réglages, le terminal et Jeux avec cette variable (comparer deux réglages sur le même banc)
 if os.environ.get("OUV_ENV"): PROGRAMMES = {k: (f"env {os.environ['OUV_ENV']} {v}" if k in ("jeux", "reglages", "terminal") else v) for k, v in PROGRAMMES.items()}
 def ouvertures():
     """Temps entre l'action et l'écran stable pour chaque ouverture : « vu » = l'écran a changé d'au moins 1 %, « stable » = dernier changement avant 2 s de calme (l'écran est
@@ -242,70 +243,7 @@ def attente():
             # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
             vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
-def diag2():
-    """Où va le temps : fils de chaque programme (ticks de processeur), échantillon gdb, puis la Boutique fermée par un vrai clic sur la croix et relancée aussitôt."""
-    import numpy as np
-    vm.sh(f"rm -f {AUTO}"); redemarrer(); connexion(1); bureau_pret(); time.sleep(25); H = f"/home/{COMPTE}"
-    poser("/var/tmp/poids/fils.sh", "p=$(systemctl --user show -p MainPID --value $1)\necho pid $p ticks $(awk '{print $14+$15}' /proc/$p/stat) libs $(grep -c .so /proc/$p/maps)\nfor t in /proc/$p/task/*; do echo $(awk '{print $14+$15}' $t/stat) $(cat $t/comm); done | sort -rn | head -5\n")
-    def gdb(prog): return vm.sh(f"p=$(pgrep -u {COMPTE} -x {prog} | head -1); timeout 90 gdb -p $p -batch -ex 'thread apply all bt 9' 2>&1 | grep -a '^#\\|^Thread' | cut -c1-150 | head -90", 100)
-    PL = [("jeux", "tippos-jeux", "tippos-jeux", {}), ("jeux_demo", "tippos-jeux --demo " + (open(f"{ICI}/../../../build_files/applis/jeux/etats.txt", encoding="utf-8").read().split()[0]), "tippos-jeux", {}), ("jeux_logiciel", "env QT_QUICK_BACKEND=software tippos-jeux", "tippos-jeux", {}), ("jeux_basic", "env QSG_RENDER_LOOP=basic tippos-jeux", "tippos-jeux", {}), ("reglages", "systemsettings", "systemsettings", {})]
-    for n, cmd, prog, _ in PL:
-        u = f"dg-{n}"; dans_session(f"systemd-run --user --collect --quiet --unit={u} -p StandardOutput=journal -p StandardError=journal {cmd}", 20); time.sleep(3)
-        print(f"══ {n} à 3 s :", (dans_session(f"/var/tmp/poids/fils.sh {u}", 20) or "").replace("\n", " ; "), flush=True); time.sleep(7)
-        print(f"══ {n} à 10 s :", (dans_session(f"/var/tmp/poids/fils.sh {u}", 20) or "").replace("\n", " ; "), flush=True)
-        if n in ("jeux", "reglages"): print(f"── gdb {n} :\n" + (gdb(prog) or ""), flush=True)
-        print(f"══ {n} à la fin :", (dans_session(f"/var/tmp/poids/fils.sh {u}", 20) or "").replace("\n", " ; "), flush=True)
-        dans_session(f"systemctl --user stop {u}", 20); time.sleep(3)
-    def couleurs(): l, h, b = vm.pixels(); return len(np.unique(np.frombuffer(b, np.uint8).reshape(h, l, 3)[190:880:3, 400:1520:3].reshape(-1, 3), axis=0)) if (l, h) == (1920, 1080) else 0
-    def evt(*e): vm.qmp("input-send-event", events=list(e))
-    def clic(x, y):
-        evt({"type": "abs", "data": {"axis": "x", "value": x * 32767 // 1919}}, {"type": "abs", "data": {"axis": "y", "value": y * 32767 // 1079}}); time.sleep(.3)
-        for bas in (True, False): evt({"type": "btn", "data": {"down": bas, "button": "left"}}); time.sleep(.1)
-    poser("/var/tmp/poids/prechauffe", open(f"{ICI}/../../../system_files/usr/libexec/tippos/boutique-prechauffe", encoding="utf-8").read())
-    dans_session("env TIPPOS_PRECHAUFFE_ATTENTE=1 /var/tmp/poids/prechauffe", 30); t0 = time.monotonic()
-    while time.monotonic() - t0 < 200:
-        time.sleep(5); n = dans_session("bash -c 'stat -c %s ~/.cache/io.github.kolunmi.Bazaar/entry-cache 2>&1; systemctl --user is-active tippos-boutique-prechauffe 2>&1'", 15)
-        if "inactive" in (n or "") and time.monotonic() - t0 > 25: break
-    print("préchauffe finie :", vm.sh("pgrep -ax bazaar; du -sh /home/essai/.cache/io.github.kolunmi.Bazaar/*"), flush=True)
-    def etat(): return (dans_session("bash -c 'for p in $(pgrep -f bazaar); do echo $p $(cat /proc/$p/comm) wchan=$(cat /proc/$p/wchan) ticks=$(awk \"{print \\$14+\\$15}\" /proc/$p/stat) $(ls /proc/$p/fd | wc -l)fd; done; busctl --user list --no-pager | grep -i bazaar | cut -c1-90; ls -la --time-style=full-iso ~/.cache/io.github.kolunmi.Bazaar | cut -c20-120'", 20) or "").replace("\n", " | ")
-    for k in (1, 2, 3):
-        t0 = time.monotonic(); dans_session(f"systemd-run --user --collect --quiet --unit=dgb-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20); time.sleep(7); vm.capture(f"boutique3-{k}-avant")
-        print(f"── lancement {k} prêt ? couleurs {couleurs()} ;", etat()[:500], flush=True); clic(1526, 148); t1 = time.monotonic(); time.sleep(.5)
-        print("   juste après la croix :", etat()[:700], flush=True); dans_session(f"systemd-run --user --collect --quiet --unit=dgr-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20)
-        fen = None; ph = 0; c0 = couleurs()
-        while time.monotonic() - t1 < 80:
-            c = couleurs(); t = round(time.monotonic() - t1, 1)
-            if fen is None and c > 3000: fen = t
-            if t > ph: print(f"   [{k}] {t} s après la croix, couleurs {c} :", etat()[:700], flush=True); vm.capture(f"boutique3-{k}-{int(t)}"); ph = t + (4 if t < 12 else 15)
-            if fen and t > fen + 3: break
-        print(f"── relance {k} : fenêtre après {fen} s", flush=True)
-        print((dans_session(f"bash -c 'journalctl --user -u dgb-{k} -u dgr-{k} --no-pager -o short-monotonic | cut -d\\] -f2- | grep -aiv \"glycin\\|Sweep\\|Out of a total\\|skipped\\|kept alive\\|forgotten\\|Another sweep\\|portal\\|dconf\\|gvfs\\|MESA\\|Vulkan\\|watch_\" | cut -c1-200 | tail -45'", 40) or "")[:5000], flush=True)
-        dans_session(f"systemctl --user stop dgb-{k} dgr-{k}", 20); time.sleep(2)
-def diag5():
-    """Terminal : où va le temps du shell de connexion. Boutique : fermée par la croix pendant son premier chargement, puis relancée."""
-    vm.sh(f"rm -f {AUTO}"); redemarrer(); connexion(1); bureau_pret(); time.sleep(25); H = f"/home/{COMPTE}"
-    poser("/var/tmp/poids/trace.sh", "export PS4='+ $EPOCHREALTIME '\nbash -lixc exit 2>&1 | awk '/^\\+ [0-9]/{t=$2; if (p) {d=t-p; if (d>0.02) printf \"%.3f apres: %s\\n\", d, l}; p=t; l=substr($0, 1, 150)}'\n")
-    print("shell :", dans_session("bash -c 'getent passwd $(id -un) | cut -d: -f7; ls /etc/profile.d | tr \"\\n\" \" \"; echo; TIMEFORMAT=%R; for i in 1 2 3; do time bash -lic exit; done; echo sans login; time bash -ic exit'", 60), flush=True)
-    print("écarts du shell de connexion :\n" + (dans_session("/var/tmp/poids/trace.sh", 60) or "").replace("\r", "")[:3500], flush=True)
-    for n, cmd in (("konsole", "konsole"), ("konsole_basic", "env QSG_RENDER_LOOP=basic konsole")):
-        dans_session(f"systemd-run --user --collect --quiet --unit=dg-{n} {cmd}", 20); time.sleep(8); print(f"══ {n} :", dans_session(f"bash -c 'p=$(systemctl --user show -p MainPID --value dg-{n}); awk \"{{print \\$14+\\$15}}\" /proc/$p/stat; pstree -p $p | head -5'", 20), flush=True); dans_session(f"systemctl --user stop dg-{n}", 20); time.sleep(2)
-    def evt(*e): vm.qmp("input-send-event", events=list(e))
-    def clic(x, y):
-        evt({"type": "abs", "data": {"axis": "x", "value": x * 32767 // 1919}}, {"type": "abs", "data": {"axis": "y", "value": y * 32767 // 1079}}); time.sleep(.3)
-        for bas in (True, False): evt({"type": "btn", "data": {"down": bas, "button": "left"}}); time.sleep(.1)
-    def etat(): return (dans_session("bash -c 'for p in $(pgrep -f bazaar); do echo $p $(cat /proc/$p/comm) ticks=$(awk \"{print \\$14+\\$15}\" /proc/$p/stat); done; ls -la --time-style=full-iso ~/.cache/io.github.kolunmi.Bazaar | cut -c20-120'", 20) or "").replace("\n", " | ")
-    def lancer(u): dans_session(f"systemd-run --user --collect --quiet --unit={u} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20)
-    def suivre(nom, duree, pas):
-        t0 = time.monotonic(); i = 0
-        while time.monotonic() - t0 < duree:
-            time.sleep(pas); i += 1; vm.capture(f"{nom}-{int(time.monotonic() - t0)}"); print(f"   {nom} {time.monotonic() - t0:.0f} s :", etat()[:600], flush=True)
-    for scenario, attente in (("A_fermee_pendant_le_chargement", 6), ("B_fermee_apres_le_chargement", 70)):
-        vm.sh(f"rm -rf {H}/.cache/io.github.kolunmi.Bazaar {H}/.local/share/io.github.kolunmi.Bazaar"); dans_session("systemctl --user stop 'dgb-*' 'dgr-*'", 20)
-        lancer(f"dgb-{scenario[0]}"); time.sleep(attente); vm.capture(f"{scenario}-avant"); print(f"── {scenario} : avant la croix :", etat()[:500], flush=True)
-        clic(1526, 148); time.sleep(1); print("   juste après la croix :", etat()[:500], flush=True); lancer(f"dgr-{scenario[0]}"); suivre(scenario, 75, 7)
-        print((dans_session(f"bash -c 'journalctl --user -u dgb-{scenario[0]} -u dgr-{scenario[0]} --no-pager -o short-monotonic | cut -d\\] -f2- | grep -aiv \"glycin\\|Sweep\\|Out of a total\\|skipped\\|kept alive\\|forgotten\\|Another sweep\\|portal\\|dconf\\|gvfs\\|MESA\\|Vulkan\\|watch_\" | cut -c1-190 | tail -50'", 40) or "")[:5000], flush=True)
-        dans_session("systemctl --user stop 'dgb-*' 'dgr-*'", 20); time.sleep(3)
-modes = {"diag2": diag2, "diag5": diag5, "releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": boutique_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
+modes = {"releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": boutique_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
 
 def bilan():
     L = []; med = statistics.median
