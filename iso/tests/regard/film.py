@@ -27,7 +27,8 @@ class Camera(threading.Thread):
         while not s.fin:
             if not s.tourne: time.sleep(.01); continue
             try:
-                f = f"{s.ici}/film.ppm"; t = time.monotonic(); s.demander("screendump", filename=f)
+                f = f"{s.ici}/film.ppm"; t = time.monotonic(); r = s.demander("screendump", filename=f)
+                if "error" in r: s.refus = getattr(s, "refus", 0) + 1; s.motif = str(r["error"])[:100]; time.sleep(.05); continue
                 with open(f, "rb") as h: h.readline(); l, a = map(int, h.readline().split()); h.readline(); b = h.read()
                 i = np.frombuffer(b, np.uint8).reshape(a, l, 3)
                 if (l, a) != (LARGEUR, HAUTEUR):           # écran d'attente, changement de mode : l'image plus petite est posée sur du noir, on ne la perd pas
@@ -37,6 +38,7 @@ class Camera(threading.Thread):
                     s.vus += 1
                     if not s.images or (len(s.images) < 420 and not np.array_equal(s.images[-1][1], i)): s.images.append((t, i))
             except (OSError, ValueError): time.sleep(.05)
+            except Exception as e: s.erreurs = getattr(s, "erreurs", 0) + 1; s.derniere = repr(e)[:120]; time.sleep(.05)
     def tourner(s):
         with s.verrou: s.images, s.vus = [], 0
         s.tourne = True
@@ -52,6 +54,7 @@ def filmer(nom, titre, action, duree=0, repos=.5, marge=0, zone=None, maxi=9):
             time.sleep(.05); d = cam.images[-1][0]
             if len(cam.images) > 1 and time.monotonic() - d > calme_s and time.monotonic() - t0 > duree: break
         im = cam.couper(); mesurer(nom, titre, im, t0, t1 - t0)
+        if nom == "session": print(f"   caméra : {len(im)} images, {cam.vus} prises, refus {getattr(cam, 'refus', 0)} ({getattr(cam, 'motif', '')}), erreurs {getattr(cam, 'erreurs', 0)} ({getattr(cam, 'derniere', '')})", flush=True)
     except Echec as e: cam.tourne = False; print(f"── {nom} : MANQUÉE, {e}", flush=True); mesures.append(f"{nom:34} MANQUÉE : {e}")
 
 def mesurer(nom, titre, im, t0, pris):
@@ -74,7 +77,7 @@ def mesurer(nom, titre, im, t0, pris):
             while e + 1 < len(petit) and lum[e + 1] < 6: e += 1
             noir = max(noir, (ms[min(e + 1, len(petit) - 1)] - ms[k]) if k > 0 or e + 1 < len(petit) else 0); k = e + 1
         else: k += 1
-    zt += f"  noir {noir:.0f} ms" if noir > 60 else ""
+    zt += f"  noir {noir:.0f} ms (réel {noir * FACTEUR:.0f})" if noir > 60 else ""
     ligne = f"{nom:34} début {ms[bouge[0]]:6.0f}  95% {ms[p95]:6.0f}  fin {ms[bouge[-1]]:6.0f}  images {len(im):3}/{cam.vus:3}  recul {recul:5.1%}  {zt}"
     mesures.append(ligne); print("── " + ligne, flush=True)
     d = f"{o.sortie}/{nom}"; os.makedirs(d, exist_ok=True); debut, fin = bouge[0] - 1, bouge[-1]; n = 8; l = fin - debut + 1
@@ -220,7 +223,7 @@ def tout_filmer():
     def seance():
         filmer("quitter-ouvre", "Écran pour quitter", lambda: dans_session("busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptAll"), duree=2, maxi=15); filmer("quitter-ferme", "Quitter : annulé", lambda: vm.touche("esc"), duree=1); essai.reposer()
     def verrou():
-        filmer("verrou-ouvre", "Verrouiller", lambda: vm.touche("meta_l", "l"), duree=3, maxi=15); filmer("verrou-saisie", "Verrou : le champ arrive", lambda: clic(960, 700), duree=1.5); filmer("verrou-ferme", "Déverrouiller", lambda: vm.sh("loginctl unlock-sessions"), duree=2, maxi=12)
+        filmer("verrou-ouvre", "Verrouiller", lambda: vm.touche("meta_l", "l"), duree=14, maxi=25); filmer("verrou-saisie", "Verrou : le champ arrive", lambda: clic(960, 700), duree=1.5); filmer("verrou-ferme", "Déverrouiller", lambda: vm.sh("loginctl unlock-sessions"), duree=2, maxi=12)
     def theme():
         for a in ("clair", "sombre"): filmer(f"theme-{a}", f"Passage en {a}", lambda: lancer(f"/usr/libexec/tippos/apparence {a}"), duree=6, maxi=25, repos=2.5)
     def retour():
