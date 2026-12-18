@@ -60,7 +60,7 @@ pub struct Entree { pub id: i32, pub texte: String, pub separateur: bool, pub ac
 #[derive(Default)]
 pub struct Etat {
     pub version: u64, pub items: Vec<Item>, pub batterie: Option<(u32, bool)>, pub reseau: Reseau, pub son: Option<(u32, bool)>,
-    pub menu_pret: Option<(String, Vec<Entree>)>,
+    pub menu_pret: Option<(String, i32, Vec<Entree>)>, // icône, ligne parente (0 : le menu lui-même), lignes
 }
 pub type Partage = Arc<Mutex<Etat>>;
 
@@ -118,7 +118,7 @@ fn lire_item(c: &Connection, cle: &str) -> Option<Item> {
     let (bus, chemin) = match cle.find('/') { Some(i) => (&cle[..i], &cle[i..]), None => (cle, "/StatusNotifierItem") };
     let p = proxy(c, bus, chemin)?;
     let statut = match p.status().unwrap_or_default().as_str() { "Passive" => Statut::Passif, "NeedsAttention" => Statut::Attention, _ => Statut::Actif };
-    let (titre, texte) = p.tool_tip().map(|t| (t.0.clone(), t.2.clone())).unwrap_or_default();
+    let (titre, texte) = p.tool_tip().map(|t| (t.2.clone(), t.3.clone())).unwrap_or_default(); // (icône, images, titre, texte)
     let menu = p.menu().ok().map(|m| m.as_str().to_owned()).filter(|m| m != "/");
     let titre_item = p.title().unwrap_or_default();
     Some(Item {
@@ -265,10 +265,10 @@ fn texte_propre(s: &str) -> String { // « _Quitter » : le soulignement marque 
     while let Some(x) = c.next() { if x == '_' { if let Some('_') = c.peek() { c.next(); r.push('_') } } else { r.push(x) } }
     r
 }
-fn charger_menu(c: &Connection, bus: &str, chemin: &str) -> Vec<Entree> {
+fn charger_menu(c: &Connection, bus: &str, chemin: &str, parent: i32) -> Vec<Entree> {
     let Some(p) = proxy_menu(c, bus, chemin) else { return vec![] };
-    let _ = p.about_to_show(0);
-    let Ok((_, (_, _, enfants))) = p.get_layout(0, 1, &[]) else { return vec![] };
+    let _ = p.about_to_show(parent);
+    let Ok((_, (_, _, enfants))) = p.get_layout(parent, 1, &[]) else { return vec![] };
     let ids: Vec<i32> = enfants.iter().filter_map(|v| id_de(v)).collect();
     let Ok(mut props) = p.get_group_properties(&ids, &[]) else { return vec![] };
     ids.iter().filter_map(|id| {
@@ -317,10 +317,10 @@ impl Zone {
         self.agir(move |c| if let Some(p) = proxy(c, &b, &p) { let _ = p.scroll(delta, "vertical"); });
     }
     /// Charge le menu d'une icône ; le résultat arrive dans `Etat::menu_pret` avec un réveil.
-    pub fn charger_menu(&self, i: &Item) {
+    pub fn charger_menu(&self, i: &Item, parent: i32) {
         let Some(m) = i.menu.clone() else { return };
         let (b, cle, e, r) = (i.bus.clone(), i.cle.clone(), self.etat.clone(), self.reveil.clone());
-        self.agir(move |c| { let l = charger_menu(c, &b, &m); changer(&e, &r, |e| e.menu_pret = Some((cle, l))) });
+        self.agir(move |c| { let l = charger_menu(c, &b, &m, parent); changer(&e, &r, |e| e.menu_pret = Some((cle, parent, l))) });
     }
     pub fn declencher(&self, i: &Item, id: i32) {
         let (b, m) = (i.bus.clone(), i.menu.clone().unwrap_or_default());

@@ -65,7 +65,7 @@ struct App {
     a_lancer: Option<Vec<String>>, enfants: Vec<Child>, debut: Instant, images: u64, annonce: bool, journal: bool,
     // Zone d'icônes
     zone: zone::Zone, zone_vue: u64, cache: HashMap<String, Pixmap>, x0: f32, y: f32, survol: Option<usize>, appui_zone: Option<(usize, u32)>,
-    popup: Option<popup::Popup>, sur_menu: bool, attente_menu: Option<(String, f32, u32)>, base: Option<popup::Base>,
+    popup: Option<popup::Popup>, sous: Option<popup::Popup>, bulle: Option<popup::Popup>, sur_menu: Option<u8>, attente_menu: Option<(String, f32, u32)>, attente_sous: Option<(String, i32, usize)>, bulle_prevue: Option<Instant>, base: Option<popup::Base>,
     vues: Option<wp_viewporter::WpViewporter>, flous: Option<flous::ExtBackgroundEffectManagerV1>,
 }
 
@@ -318,7 +318,7 @@ fn main() {
         qh: qh.clone(), g, ombres: o.ombres.clone(), echelle: 1., couleurs: applis::couleurs(), theme: applis::theme_icones(), texte: Texte::new(), logo: None, applis, epingles, cases: vec![], fenetres: HashMap::new(), numero: 0,
         sur: None, x: 0., appui: None, dernier: Instant::now(), reste: 0., titre: String::new(), heure: applis::date(), a_lancer: None, enfants: vec![],
         debut, images: 0, annonce: false, journal: std::env::var_os("TIPPOS_JOURNAL").is_some(),
-        zone: Zone::demarrer(), zone_vue: 0, cache: HashMap::new(), x0: 0., y: 0., survol: None, appui_zone: None, popup: None, sur_menu: false, attente_menu: None,
+        zone: Zone::demarrer(), zone_vue: 0, cache: HashMap::new(), x0: 0., y: 0., survol: None, appui_zone: None, popup: None, sous: None, bulle: None, sur_menu: None, attente_menu: None, attente_sous: None, bulle_prevue: None,
         base: globaux.bind(&qh, 1..=5, ()).ok(), vues: o.vues.clone(), flous: o.flous.clone(),
     };
     // Deux allers-retours : la taille, l'échelle et les fenêtres déjà ouvertes sont connues avant la première image
@@ -341,9 +341,11 @@ fn main() {
         co.flush().ok();
         let Some(lecture) = file.prepare_read() else { continue };
         let mut f = [lecture.connection_fd().as_raw_fd(), reveil.as_raw_fd(), app.zone.lecture.as_raw_fd()].map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 });
-        unsafe { libc::poll(f.as_mut_ptr(), 3, -1) };
+        let delai = app.bulle_prevue.map_or(-1, |t| t.saturating_duration_since(Instant::now()).as_millis().min(60_000) as i32); // l'infobulle attend une demi-seconde ; sinon le programme dort sans limite
+        unsafe { libc::poll(f.as_mut_ptr(), 3, delai) };
         if f[0].revents != 0 { lecture.read().ok(); } else { drop(lecture) }
         if f[2].revents != 0 { let mut o = [0u8; 64]; while matches!((&app.zone.lecture).read(&mut o), Ok(n) if n > 0) {} app.zone_changee() }
+        if app.bulle_prevue.is_some_and(|t| Instant::now() >= t) { app.bulle_prevue = None; app.montrer_bulle() }
         if f[1].revents != 0 { let mut n = [0u8; 8]; unsafe { libc::read(reveil.as_raw_fd(), n.as_mut_ptr().cast(), 8) }; armer(); app.minute() }
     }
 }

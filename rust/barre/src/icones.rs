@@ -82,7 +82,7 @@ impl App {
                 let Some(it) = self.item(i) else { return };
                 match bouton {
                     0x110 if !(it.est_menu && it.menu.is_some()) => self.zone.activer(&it, cx as i32, BARRE as i32, false),
-                    0x110 | 0x111 if it.menu.is_some() => { self.attente_menu = Some((it.cle.clone(), cx, serial)); self.zone.charger_menu(&it) }
+                    0x110 | 0x111 if it.menu.is_some() => { self.attente_menu = Some((it.cle.clone(), cx, serial)); self.zone.charger_menu(&it, 0) }
                     0x111 => self.zone.contexte(&it, cx as i32, BARRE as i32),
                     0x112 => self.zone.activer(&it, cx as i32, BARRE as i32, true),
                     _ => {}
@@ -119,12 +119,47 @@ impl App {
     pub fn zone_changee(&mut self) {
         let (v, menu) = { let mut e = self.etat(); (e.version, e.menu_pret.take()) };
         if v != self.zone_vue { self.barre.a_dessiner = true }
-        let Some((cle, lignes)) = menu else { return };
+        let Some((cle, parent, lignes)) = menu else { return };
+        let en_lignes = |l: Vec<zone::Entree>| -> Vec<Ligne> { l.into_iter().map(|e| Ligne { texte: e.texte, separateur: e.separateur, actif: e.actif, coche: e.coche, sous: e.sous_menu, action: Action::Menu(e.id) }).collect() };
+        if parent != 0 { // sous-menu demandé par le survol d'une ligne
+            if self.attente_sous.take().is_some_and(|(c, id, _)| c == cle && id == parent) && !lignes.is_empty() && self.popup.is_some() {
+                let i = self.popup.as_ref().and_then(|p| p.ligne_de(parent)).unwrap_or(0);
+                self.ouvrir_sous(i, en_lignes(lignes))
+            }
+            return
+        }
         let Some((attendu, cx, serial)) = self.attente_menu.take() else { return };
         if attendu != cle { return }
         let Some(it) = self.etat().items.iter().find(|i| i.cle == cle).cloned() else { return };
         if lignes.is_empty() { return self.zone.contexte(&it, cx as i32, BARRE as i32) }
-        let lignes = lignes.into_iter().map(|e| Ligne { texte: e.texte, separateur: e.separateur, actif: e.actif, coche: e.coche, sous: e.sous_menu, action: Action::Menu(e.id) }).collect();
-        self.ouvrir_popup(lignes, cle, cx, serial)
+        self.ouvrir_popup(en_lignes(lignes), cle, cx, serial)
+    }
+
+    /// Texte de l'infobulle de la case sous la souris : l'appli donne le sien, le système est décrit ici.
+    pub fn montrer_bulle(&mut self) {
+        if self.popup.is_some() || self.sur != Some(Place::Barre) { return }
+        let Some(&(cible, cx)) = self.cellules_actuelles().get(self.survol.unwrap_or(usize::MAX)) else { return };
+        let e = self.etat();
+        let (titre, texte) = match cible {
+            Cible::Item(i) => match e.items.get(i) {
+                Some(it) => (if it.infobulle.0.is_empty() { if it.titre.is_empty() { it.id.clone() } else { it.titre.clone() } } else { it.infobulle.0.clone() }, it.infobulle.1.clone()),
+                None => return,
+            },
+            Cible::Son => {
+                let (pct, muet) = e.son.unwrap_or((0, false));
+                (texte3("Volume", "Volume", "音量").into(), if muet { texte3("Muted", "Muet", "ミュート").into() } else { format!("{pct} %") })
+            }
+            Cible::Reseau => (texte3("Network", "Réseau", "ネットワーク").into(), match e.reseau {
+                zone::Reseau::Filaire => texte3("Connected by cable", "Connecté par câble", "有線で接続").into(),
+                zone::Reseau::SansFil(f) => format!("{} {f} %", texte3("Wi-Fi", "Wi-Fi", "Wi-Fi")),
+                zone::Reseau::Hors => texte3("Not connected", "Non connecté", "未接続").into(),
+                zone::Reseau::Inconnu => String::new(),
+            }),
+            Cible::Batterie => (texte3("Battery", "Batterie", "バッテリー").into(), e.batterie.map_or(String::new(), |(p, c)| format!("{p} %{}", if c { texte3(", charging", ", en charge", "(充電中)") } else { "" }))),
+            Cible::Controle => (texte3("Control Center", "Centre de contrôle", "コントロールセンター").into(), String::new()),
+            Cible::Fleche => (texte3("Hidden icons", "Icônes masquées", "非表示のアイコン").into(), String::new()),
+        };
+        drop(e);
+        if !titre.is_empty() { self.ouvrir_bulle(titre, texte, cx) }
     }
 }

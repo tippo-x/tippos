@@ -43,18 +43,23 @@ fn proprietes(id: i32) -> HashMap<String, OwnedValue> {
     match id {
         2 => { m.insert("type".to_owned(), ov("separator")); }
         4 => { m.insert("label".to_owned(), ov("Désactivé")); m.insert("enabled".to_owned(), ov(false)); }
-        _ => { m.insert("label".to_owned(), ov(["", "_Ouvrir l'essai", "", "_Quitter"][id as usize])); }
+        5 => { m.insert("label".to_owned(), ov("_Plus")); m.insert("children-display".to_owned(), ov("submenu")); }
+        1 => { m.insert("label".to_owned(), ov("_Ouvrir l'essai")); }
+        3 => { m.insert("label".to_owned(), ov("_Quitter")); }
+        6 => { m.insert("label".to_owned(), ov("Sous-entrée A")); }
+        _ => { m.insert("label".to_owned(), ov("Sous-entrée B")); }
     }
     m
 }
 #[interface(name = "com.canonical.dbusmenu")]
 impl Menu {
-    fn get_layout(&self, _parent: i32, _profondeur: i32, _noms: Vec<String>) -> (u32, (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>)) {
-        let enfants = (1..=4).map(|i| {
-            let s = StructureBuilder::new().add_field(i as i32).add_field(proprietes(i).into_iter().map(|(k, v)| (k, Value::from(v))).collect::<HashMap<String, Value>>()).add_field(Vec::<Value>::new()).build().unwrap();
+    fn get_layout(&self, parent: i32, _profondeur: i32, _noms: Vec<String>) -> (u32, (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>)) {
+        let ids: Vec<i32> = if parent == 5 { vec![6, 7] } else { (1..=5).collect() };
+        let enfants = ids.into_iter().map(|i| {
+            let s = StructureBuilder::new().add_field(i).add_field(proprietes(i).into_iter().map(|(k, v)| (k, Value::from(v))).collect::<HashMap<String, Value>>()).add_field(Vec::<Value>::new()).build().unwrap();
             ov(Value::Structure(s))
         }).collect();
-        (1, (0, HashMap::new(), enfants))
+        (1, (parent, HashMap::new(), enfants))
     }
     fn get_group_properties(&self, ids: Vec<i32>, _noms: Vec<String>) -> Vec<(i32, HashMap<String, OwnedValue>)> { ids.into_iter().map(|i| (i, proprietes(i))).collect() }
     fn about_to_show(&self, _id: i32) -> bool { false }
