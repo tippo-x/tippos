@@ -83,7 +83,8 @@ FocusScope {
             background: null
             color: Kirigami.Theme.textColor
             placeholderText: page.tr("rechercher")
-            placeholderTextColor: Qt.alpha(Kirigami.Theme.textColor, Kirigami.Theme.textColor.hslLightness > .5 ? .62 : .72)
+            Accessible.name: page.tr("rechercher")
+            placeholderTextColor: Qt.alpha(Kirigami.Theme.textColor, Kirigami.Theme.textColor.hslLightness > .5 ? .8 : .72)
             font { family: Kirigami.Theme.defaultFont.family; pixelSize: Math.round(16 * page.taille); weight: 500 }
             verticalAlignment: Text.AlignVCenter
             focus: true

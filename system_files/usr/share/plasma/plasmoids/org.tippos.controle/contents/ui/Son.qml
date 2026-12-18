@@ -35,7 +35,7 @@ Carte {
             id: z; anchors.fill: parent; hoverEnabled: true; onClicked: s.centre.ouvrir("kcm_pulseaudio")
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
-            Accessible.name: appareil.text
+            Accessible.name: appareil.text !== "" ? appareil.text : s.centre.t("Sound output", "Sortie du son", "サウンド出力")
             Accessible.description: s.centre.t("Open sound settings", "Ouvrir les réglages du son", "サウンド設定を開く")
             Accessible.onPressAction: s.centre.ouvrir("kcm_pulseaudio")
             Keys.onPressed: ev => { if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) { s.centre.ouvrir("kcm_pulseaudio"); ev.accepted = true; } }

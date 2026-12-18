@@ -19,6 +19,8 @@ for f in (R / "build_files").rglob("*.qml"):
         debut = s[max(0, m.start() - 200):m.start()]
         if "running:" in debut and "Systeme.animations" not in debut.split("running:")[-1] and f.name != "Attente.qml":
             echecs.append(f"{f.relative_to(R)}:{ligne} : animation infinie sans Systeme.animations")
+s = lire(P / "org.tippos.launcher/contents/ui/Plein.qml")
+if "Accessible.name: page.tr(\"rechercher\")" not in s: echecs.append("launcher/Plein.qml : champ de recherche sans nom")
 for f in ("system_files/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/TipposVerrou.qml", "system_files/usr/share/tippos/connexion/Main.qml"):
     s = lire(R / f)
     if "Accessible.AlertMessage" not in s: echecs.append(f"{f} : message d'erreur sans rôle d'alerte")
