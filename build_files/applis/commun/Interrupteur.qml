@@ -8,6 +8,7 @@ Switch {
         opacity: i.enabled ? 1 : .4
         width: 46; height: 28; radius: 14; y: (i.height - height) / 2
         color: Qt.alpha(i.pal.texte, .16)
+        border { width: 1; color: Qt.alpha(i.pal.texte, i.checked ? 0 : .5) }          // 3:1 contre la carte, clair et sombre
         Rectangle { anchors.fill: parent; radius: 14; opacity: i.checked ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Systeme.entree } }
             gradient: Gradient { GradientStop { position: 0; color: "#6a8dff" } GradientStop { position: 1; color: "#4f6dff" } } }
         Rectangle { x: i.checked ? 21 : 3; y: 3; width: 22; height: 22; radius: 11; color: "white"; Behavior on x { NumberAnimation { duration: Systeme.entree; easing.type: Easing.OutCubic } } }

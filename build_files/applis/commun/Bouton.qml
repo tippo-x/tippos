@@ -11,9 +11,9 @@ Button {
         radius: height / 2
         gradient: b.principal ? plein : null
         color: Qt.alpha(b.pal.texte, b.hovered ? .17 : .11)
-        border { width: 1; color: b.principal ? Qt.alpha("white", .20) : Qt.alpha(b.pal.texte, .08) }
-        opacity: b.enabled ? (b.down ? .75 : b.principal && b.hovered ? .92 : 1) : .5
-        Gradient { id: plein; GradientStop { position: 0; color: "#5676fb" } GradientStop { position: 1; color: "#3c59ee" } }
+        border { width: 1; color: b.principal ? Qt.alpha("white", b.hovered ? .34 : .20) : Qt.alpha(b.pal.texte, .08) }
+        opacity: b.enabled ? (b.down ? .75 : 1) : .5
+        Gradient { id: plein; GradientStop { position: 0; color: "#4766f2" } GradientStop { position: 1; color: "#3452e8" } }
         Rectangle { visible: b.visualFocus; anchors { fill: parent; margins: -3 } radius: height / 2; color: "transparent"; border { width: 2; color: Qt.alpha(b.pal.accent, .8) } }
     }
     scale: down ? .97 : 1
