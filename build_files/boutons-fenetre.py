@@ -182,6 +182,8 @@ F["kstyle/tippos.cpp"] = r'''// Fenêtres TippOS : ce que Darkly ne sait pas fai
 #include <QDockWidget>
 #include <QEvent>
 #include <QLayout>
+#include <QListView>
+#include <QUrl>
 #include <QMainWindow>
 #include <QMenuBar>
 #include <QMouseEvent>
@@ -626,11 +628,25 @@ public:
         auto m = m_v->model();
         if (m && m != m_m) {
             m_m = m;
-            connect(m, &QAbstractItemModel::rowsInserted, this, [this] { elargir(m_v); });
-            connect(m, &QAbstractItemModel::dataChanged, this, [this] { elargir(m_v); });
-            connect(m, &QAbstractItemModel::modelReset, this, [this] { elargir(m_v); });
+            connect(m, &QAbstractItemModel::rowsInserted, this, [this] { elargir(m_v); cacherRacine(); });
+            connect(m, &QAbstractItemModel::dataChanged, this, [this] { elargir(m_v); cacherRacine(); });
+            connect(m, &QAbstractItemModel::modelReset, this, [this] { elargir(m_v); cacherRacine(); });
         }
         elargir(m_v);
+        cacherRacine();
+    }
+    // Solid montre le « / » du système (composefs, sans nom) parmi les périphériques : on ne l'affiche jamais. Seule cette entrée est cachée ; les vrais disques restent.
+    void cacherRacine()
+    {
+        auto liste = qobject_cast<QListView *>(m_v);
+        auto m = m_v->model();
+        if (!liste || !m)
+            return;
+        for (int i = 0; i < m->rowCount(); ++i) {
+            const QUrl url = m->index(i, 0).data(Qt::UserRole + 1).toUrl();      // KFilePlacesModel::UrlRole
+            if (url.isLocalFile() && url.path() == QLatin1String("/") && !liste->isRowHidden(i))
+                liste->setRowHidden(i, true);
+        }
     }
 
 private:
