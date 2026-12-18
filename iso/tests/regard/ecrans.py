@@ -30,7 +30,7 @@ printf '[Autologin]\\nUser={COMPTE}\\nSession=plasma.desktop\\n' > /etc/plasmalo
 FORCER = "for c in /sys/class/drm/card*-Virtual-[2-9]; do echo on > $c/status && echo \"forcé : $c\"; done; for c in /sys/class/drm/card*-Virtual-*; do echo \"$c $(cat $c/status) $(cat $c/enabled)\"; done"
 
 def poser(chemin, texte): vm.sh(f"echo {base64.b64encode(texte.encode()).decode()} | base64 -d > {chemin}; chmod 755 {chemin}")
-def dans_session(c, delai=30): return vm.sh(f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus WAYLAND_DISPLAY=wayland-0 {c}", delai)
+def dans_session(c, delai=30): return vm.sh(f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus WAYLAND_DISPLAY=$(ls /run/user/$u | grep -m1 -E '^wayland-[0-9]+$') {c}", delai)
 def lancer(c): return dans_session(f"systemd-run --user --collect --quiet {c}")
 def etat():
     """Fenêtres, curseur et écrans vus par KWin : {'f': [...], 'c': [x, y], 'e': [[nom, x, y, l, h, échelle]]}"""
@@ -221,7 +221,7 @@ def principal():
         if not vm.eteinte():
             try: vm.capture("dernier-ecran")
             except Echec: pass
-            note("Écrans (kscreen-doctor)", f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u WAYLAND_DISPLAY=wayland-0 kscreen-doctor -o | sed 's/\\x1b\\[[0-9;]*m//g'; for c in /sys/class/drm/card*-*; do echo \"$c $(cat $c/status) $(cat $c/enabled)\"; done")
+            note("Écrans (kscreen-doctor)", f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u WAYLAND_DISPLAY=$(ls /run/user/$u | grep -m1 -E '^wayland-[0-9]+$') kscreen-doctor -o | sed 's/\\x1b\\[[0-9;]*m//g'; for c in /sys/class/drm/card*-*; do echo \"$c $(cat $c/status) $(cat $c/enabled)\"; done")
             note("Réglages X11 de KWin", "grep -rn -A6 -i xwayland /etc/xdg/kwinrc /home/*/.config/kwinrc; for f in /usr/lib64/libkwin.so.6 /usr/bin/kwin_wayland; do strings -n 6 $f | grep -i -E 'xwayland.*(scale|client)|XwaylandClientsScale|Xwayland/' | sort -u | head -20; done; ls /usr/lib64/qt6/plugins/plasma/kcms/systemsettings/ | grep -i -E 'kscreen|xwayland'")
             note("Son (HDMI en VM)", "aplay -l; for c in /proc/asound/card*/codec#*; do echo $c; head -4 $c; done; lsmod | grep -i -E 'hda|hdmi'; runuser -u essai -- env XDG_RUNTIME_DIR=/run/user/$(id -u essai) wpctl status | head -30; ls /proc/asound/card*/eld* 2>&1 | head")
             note("KWin", f"u=$(id -u {COMPTE}); runuser -u {COMPTE} -- env XDG_RUNTIME_DIR=/run/user/$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$u/bus qdbus-qt6 org.kde.KWin /KWin org.kde.KWin.supportInformation | sed -n '/Screens/,/Compositing/p' | head -80")
