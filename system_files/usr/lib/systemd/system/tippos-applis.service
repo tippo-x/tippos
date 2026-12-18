@@ -1,13 +1,15 @@
 [Unit]
 Description=TippOS : applications de base
-Wants=network-online.target
-After=network-online.target bazzite-flatpak-manager.service
+# Pas d'attente du réseau : le script l'attend lui-même s'il lui manque quelque chose. Seul bazzite-flatpak-manager (4 s) partage le verrou de Flatpak.
+After=bazzite-flatpak-manager.service
 
 [Service]
 Type=exec
 ExecStart=/usr/libexec/tippos/applis
+# La copie depuis la clé (ExecStartPre de depot-cle.conf) dure plus que les 45 s par défaut : sans cela elle est tuée, puis relancée 2 min plus tard
+TimeoutStartSec=infinity
 Restart=on-failure
-RestartSec=2min
+RestartSec=1min
 Nice=10
 IOSchedulingClass=idle
 CPUWeight=20
