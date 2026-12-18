@@ -1,6 +1,8 @@
 //! Outil d'essai : trois fausses applis dans la zone d'icônes (StatusNotifierItem), une avec un menu dbusmenu.
 //! Elles se réinscrivent toutes seules quand l'observateur redémarre (plasmashell relancé par le banc).
 use std::{collections::HashMap, thread, time::Duration};
+#[path = "../exec.rs"]
+mod exec;
 use zbus::{blocking::Connection, interface, zvariant::{ObjectPath, OwnedValue, StructureBuilder, Value}};
 
 type Image = (i32, i32, Vec<u8>);
@@ -69,6 +71,7 @@ impl Menu {
 }
 
 fn main() {
+    let _contexte = exec::entrer();
     let c = Connection::session().expect("bus de session");
     let appli = [
         ("/SNI1", Appli { id: "essai-un", statut: "Active", nom: "", image: Some(disque(70, 130, 255)), menu: true }),

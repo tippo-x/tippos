@@ -194,6 +194,7 @@ fn surveiller(c: Connection, e: Partage, r: Arc<UnixStream>) {
     {
         let (c, e, r) = (c.clone(), e.clone(), r.clone());
         let _ = thread::Builder::new().name("zone-inscrits".into()).stack_size(512 << 10).spawn(move || {
+            let _g = crate::exec::entrer();
             for cle in rx { emettre(&c, "StatusNotifierItemRegistered", &cle); if journal() { eprintln!("observateur : inscrit {cle}") } ajouter(&c, &cle, &e, &r) }
         });
     }
@@ -288,17 +289,17 @@ impl Zone {
         let (etat, reveil) = (Partage::default(), Arc::new(a));
         let conn = if sans.contains("dbus") { None } else { Connection::session().ok() };
         match &conn {
-            Some(c) => { let (c, e, r) = (c.clone(), etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-dbus".into()).stack_size(512 << 10).spawn(move || surveiller(c, e, r)); }
+            Some(c) => { let (c, e, r) = (c.clone(), etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-dbus".into()).stack_size(512 << 10).spawn(move || { let _g = crate::exec::entrer(); surveiller(c, e, r) }); }
             None => eprintln!("pas de bus de session : zone d'icônes vide"),
         }
-        if let Ok(c) = Connection::system() && !sans.contains("systeme") { let (e, r) = (etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-systeme".into()).stack_size(512 << 10).spawn(move || surveiller_systeme(c, e, r)); }
+        if let Ok(c) = Connection::system() && !sans.contains("systeme") { let (e, r) = (etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-systeme".into()).stack_size(512 << 10).spawn(move || { let _g = crate::exec::entrer(); surveiller_systeme(c, e, r) }); }
         let (e, r) = (etat.clone(), reveil.clone());
         if !sans.contains("son") { let _ = thread::Builder::new().name("zone-son".into()).stack_size(256 << 10).spawn(move || surveiller_son(e, r)); }
         Zone { etat, lecture: b, conn, reveil }
     }
     /// Lance `f` dans un fil court : un appel D-Bus ne doit jamais bloquer le dessin.
     fn agir(&self, f: impl FnOnce(&Connection) + Send + 'static) {
-        if let Some(c) = self.conn.clone() { let _ = thread::Builder::new().stack_size(512 << 10).spawn(move || f(&c)); }
+        if let Some(c) = self.conn.clone() { let _ = thread::Builder::new().stack_size(512 << 10).spawn(move || { let _g = crate::exec::entrer(); f(&c) }); }
     }
     pub fn activer(&self, i: &Item, x: i32, y: i32, secondaire: bool) {
         let (b, p) = (i.bus.clone(), i.chemin.clone());

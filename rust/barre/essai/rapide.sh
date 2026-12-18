@@ -17,6 +17,8 @@ PY
 }
 echo "── Réveils de zbus au repos (exécuteur tokio, sans async-io ni blocking)"
 "$P/dbus_essai" 80 & pid=$!; sleep 8; reveils $pid 60; ls /proc/$pid/task | wc -l; kill $pid
+echo "── sni_essai (objets zbus servis, comme la zone) : panique ?"
+"$P/sni_essai" 2> sni.err & pid=$!; sleep 8; echo "paniques : $(grep -c panicked sni.err)"; head -3 sni.err; reveils $pid 40; kill $pid
 echo "── Son natif contre PipeWire"
 pipewire & wireplumber & pipewire-pulse & sleep 5
 pactl info | grep -E "Nom du serveur|Server Name|Default Sink|Sink par"

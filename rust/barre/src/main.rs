@@ -2,6 +2,7 @@
 //! Tout est dessiné par le processeur dans de petits tampons partagés : ni OpenGL, ni Mesa, ni Qt. Rien n'est redessiné au repos.
 mod applis;
 mod dessin;
+mod exec;
 mod icones;
 mod popup;
 mod son;
@@ -298,6 +299,7 @@ impl accesskit::ActionHandler for Acces { fn do_action(&mut self, _: accesskit::
 impl accesskit::DeactivationHandler for Acces { fn deactivate_accessibility(&mut self) {} }
 
 fn main() {
+    let _contexte = exec::entrer();
     let debut = Instant::now();
     applis::preparer_dates();
     let co = Connection::connect_to_env().expect("KWin ne répond pas");
