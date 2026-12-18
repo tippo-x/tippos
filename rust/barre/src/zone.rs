@@ -156,15 +156,11 @@ fn surveiller(c: Connection, e: Partage, r: Arc<UnixStream>) {
         "type='signal',interface='org.kde.StatusNotifierItem'",
         "type='signal',sender='org.kde.StatusNotifierWatcher'",
         "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged'",
-        "type='signal',sender='org.freedesktop.UPower',interface='org.freedesktop.DBus.Properties'",
-        "type='signal',sender='org.freedesktop.NetworkManager',path='/org/freedesktop/NetworkManager'",
     ] { let _ = c.call_method(Some(BUS), "/org/freedesktop/DBus", Some(BUS), "AddMatch", &(regle,)); }
     let flux = MessageIterator::from(c.clone()); // ouvert avant les premières lectures : aucun changement n'est perdu
     let hote = format!("org.kde.StatusNotifierHost-{}", std::process::id());
     let _ = c.request_name(hote.as_str());
     enregistrer(&c, &hote, &e, &r);
-    let (b, n) = (batterie(&c), reseau(&c));
-    changer(&e, &r, |e| { e.batterie = b; e.reseau = n });
     for m in flux {
         let Ok(m) = m else { continue };
         let h = m.header();
@@ -183,10 +179,27 @@ fn surveiller(c: Connection, e: Partage, r: Arc<UnixStream>) {
                 if nouveau.is_empty() { retirer(&e, &r, |x| x.proprietaire == ancien || x.bus == nom) }
                 else if nom == OBSERVATEUR { enregistrer(&c, &hote, &e, &r) }
             },
-            _ if chemin.starts_with("/org/freedesktop/UPower") => { let b = batterie(&c); if e.lock().is_ok_and(|e| e.batterie != b) { changer(&e, &r, |e| e.batterie = b) } }
-            _ if chemin.starts_with("/org/freedesktop/NetworkManager") => { let n = reseau(&c); if e.lock().is_ok_and(|e| e.reseau != n) { changer(&e, &r, |e| e.reseau = n) } }
             _ => {}
         }
+    }
+}
+/// UPower et NetworkManager parlent sur le bus du système, pas sur celui de la session.
+fn surveiller_systeme(c: Connection, e: Partage, r: Arc<UnixStream>) {
+    for regle in [
+        "type='signal',sender='org.freedesktop.UPower',interface='org.freedesktop.DBus.Properties'",
+        "type='signal',sender='org.freedesktop.NetworkManager',path='/org/freedesktop/NetworkManager'",
+    ] { let _ = c.call_method(Some(BUS), "/org/freedesktop/DBus", Some(BUS), "AddMatch", &(regle,)); }
+    let flux = MessageIterator::from(c.clone());
+    let (b, n) = (batterie(&c), reseau(&c));
+    changer(&e, &r, |e| { e.batterie = b; e.reseau = n });
+    for m in flux {
+        let Ok(m) = m else { continue };
+        let h = m.header();
+        if h.message_type() != Genre::Signal { continue }
+        let chemin = h.path().map(|p| p.as_str().to_owned()).unwrap_or_default();
+        drop(h);
+        if chemin.starts_with("/org/freedesktop/UPower") { let b = batterie(&c); if e.lock().is_ok_and(|e| e.batterie != b) { changer(&e, &r, |e| e.batterie = b) } }
+        else if chemin.starts_with("/org/freedesktop/NetworkManager") { let n = reseau(&c); if e.lock().is_ok_and(|e| e.reseau != n) { changer(&e, &r, |e| e.reseau = n) } }
     }
 }
 
@@ -230,6 +243,7 @@ impl Zone {
             Some(c) => { let (c, e, r) = (c.clone(), etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-dbus".into()).stack_size(512 << 10).spawn(move || surveiller(c, e, r)); }
             None => eprintln!("pas de bus de session : zone d'icônes vide"),
         }
+        if let Ok(c) = Connection::system() { let (e, r) = (etat.clone(), reveil.clone()); let _ = thread::Builder::new().name("zone-systeme".into()).stack_size(512 << 10).spawn(move || surveiller_systeme(c, e, r)); }
         let (e, r) = (etat.clone(), reveil.clone());
         let _ = thread::Builder::new().name("zone-son".into()).stack_size(256 << 10).spawn(move || surveiller_son(e, r));
         Zone { etat, lecture: b, conn, reveil }
