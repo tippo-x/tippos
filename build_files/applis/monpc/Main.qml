@@ -67,7 +67,7 @@ ApplicationWindow {
         controles = tout; charge = false; onglet = 0;
         if (c === "alerte") {
             controles = [ct("gpu", "regarder", "libre", "nouveau", "versions"), ct("3d", "regarder", "logiciel"), ct("son", "regarder", "coupe", null, "corriger:son"), ct("micro", "absent", "aucun"), ct("webcam", "absent", "aucune"),
-                ct("wifi", "regarder", "coupe", null, "corriger:wifi"), ct("bluetooth", "inconnu", "service"), ct("espace", "probleme", "plein", { libre_go: 1.4, total_go: 250, pct: 1 }, "fichiers"),
+                ct("wifi", "regarder", "coupe", null, "corriger:wifi"), ct("bluetooth", "inconnu", "service"), ct("espace", "probleme", "plein", { libre_go: 1.4, total_go: 250, pct: 1 }, "liberer"),
                 ct("disques", "probleme", "echec", "Disque dur 2 To", "sauvegarde"), ct("temperatures", "regarder", "chaud", { max: { cpu: 91, gpu: 60 }, chaud: "cpu" }),
                 ct("batterie", "regarder", "usee", { usure: 46, niveau: 80, etat: "Discharging" }), ct("maj", "regarder", "attente", null, "versions"), ct("secureboot", "ok", "inactif"), ct("manette", "absent", "aucune")];
             resume.gpus = [{ nom: "NVIDIA GeForce GTX 1050 Ti", pilote: "nouveau", virtuel: false }]; resume.portable = true;
@@ -213,6 +213,7 @@ ApplicationWindow {
         if (a === "son") return t("Sound settings", "Réglages du son", "サウンド設定");
         if (a === "essayer:webcam") return t("Try it", "Essayer", "試す");
         if (a === "passer-jeu") return jeuMsg === "ok" ? t("Ready: restart to switch", "Prêt : redémarre pour passer dessus", "準備完了：再起動で切り替わります") : jeuMsg === "erreur" ? t("Couldn’t switch, try again", "Impossible pour l’instant, réessaie", "切り替えられませんでした。もう一度お試しください") : t("Switch to the gaming version", "Passer à la version jeu", "ゲーム向け版に切り替える");
+        if (a === "liberer") return t("Free up space", "Libérer de la place", "空き容量を増やす");
         if (a === "versions") return t("Open Versions", "Ouvrir Versions", "バージョンを開く");
         if (a === "sauvegarde") return t("Open Backup", "Ouvrir Sauvegarde", "バックアップを開く");
         return t("Open my files", "Ouvrir mes fichiers", "ファイルを開く");
@@ -225,6 +226,7 @@ ApplicationWindow {
         else if (a === "passer-jeu") { Systeme.executer("jeu", ["pkexec", "/usr/libexec/tippos/versions", "jeu"]); }
         else if (a === "ouvrir:wifi") Systeme.detacher([outil, "ouvrir", "wifi"]);
         else if (a === "son") Systeme.detacher([outil, "ouvrir", "son"]);
+        else if (a === "liberer") { Systeme.executer("liberer-u", ["/usr/libexec/tippos/reparer", "place"]); }
         else if (a === "versions") Systeme.detacher([outil, "ouvrir", "versions"]);
         else if (a === "sauvegarde") Systeme.detacher([outil, "ouvrir", "sauvegarde"]);
         else Systeme.detacher([outil, "ouvrir", "fichiers"]);
@@ -333,6 +335,8 @@ ApplicationWindow {
             if (id === "resume") { try { f.resume = JSON.parse(sortie); } catch (x) {} }
             else if (id === "controles") { try { f.controles = JSON.parse(sortie); } catch (x) {} f.charge = false; }
             else if (id === "corriger") f.lire();
+            else if (id === "liberer-u") Systeme.executer("liberer", ["pkexec", "/usr/libexec/tippos/versions", "espace"]);
+            else if (id === "liberer") f.lire();
             else if (id === "jeu") f.jeuMsg = code === 0 ? "ok" : "erreur";
             else if (id === "son") { f.sonMsg = code === 0 && sortie.indexOf("true") >= 0 ? "ok" : "erreur"; if (f.sonMsg === "erreur") { seq.stop(); f.cote = ""; f.joue = false; } }
             else if (id === "micro") {
