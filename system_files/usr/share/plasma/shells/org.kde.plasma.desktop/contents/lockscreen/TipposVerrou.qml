@@ -49,7 +49,7 @@ FocusScope {
             root.clearPassword();
             authenticator.startAuthenticating();
             notificationRemoveTimer.restart();
-            refus.restart();
+            if (Kirigami.Units.longDuration > 0) refus.restart();
         }
         function onSucceeded() {
             authenticator.stopAuthenticating();
@@ -80,7 +80,7 @@ FocusScope {
             champ.text = "";
             champ.text = Qt.binding(() => PasswordSync.password);
         }
-        function onNotificationRepeated() { sursaut.restart(); }
+        function onNotificationRepeated() { if (Kirigami.Units.longDuration > 0) sursaut.restart(); }
     }
 
     SessionManagement { id: session; onAboutToSuspend: root.clearPassword() }
@@ -231,6 +231,9 @@ FocusScope {
                 spacing: 8 * ui.u
                 Texte {
                     id: message
+                    // Lecteur d'écran : une erreur ou une alerte (Verr. Maj.) est annoncée dès qu'elle apparaît
+                    Accessible.role: Accessible.AlertMessage
+                    Accessible.name: text
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -370,7 +373,7 @@ FocusScope {
         Connections {
             target: authenticator
             function onNoninteractiveError(kind, authenticator) {
-                if (kind & s.kind) { s.text = Qt.binding(() => authenticator.errorMessage); refus.restart(); retour.restart(); }
+                if (kind & s.kind) { s.text = Qt.binding(() => authenticator.errorMessage); if (Kirigami.Units.longDuration > 0) refus.restart(); retour.restart(); }
             }
         }
         Timer { id: retour; interval: Kirigami.Units.humanMoment; onTriggered: s.text = Qt.binding(() => s.label) }

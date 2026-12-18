@@ -88,8 +88,18 @@ PlasmoidItem {
     Sessions.SessionManagement { id: session }
     MenuSysteme { id: systeme; ancre: racine.compactRepresentationItem; placement: PlasmaExtras.Menu.TopPosedLeftAlignedPopup }
 
+    function tl(en, fr, ja) { const n = Qt.locale().name; return n.startsWith("fr") ? fr : n.startsWith("ja") ? ja : en; }
+
     compactRepresentation: MouseArea {
         id: bouton
+        // Clavier et lecteur d'écran : un bouton nommé, atteignable à Tab, avec un anneau de focus
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: racine.tl("Applications menu", "Menu des applications", "アプリケーションメニュー")
+        Accessible.description: racine.tl("Search apps, settings and files", "Rechercher une appli, un réglage, un fichier", "アプリ、設定、ファイルを検索")
+        Accessible.onPressAction: racine.expanded = !racine.expanded
+        Keys.onPressed: ev => { if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) { racine.expanded = !racine.expanded; ev.accepted = true; } }
+        Rectangle { visible: bouton.activeFocus; anchors.centerIn: parent; width: dessin.repos; height: width; radius: 16; color: "transparent"; border { width: 2; color: Kirigami.Theme.highlightColor } }
         readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
         // Même pas que les autres icônes du Dock (68 px pour un Dock de 62) et même marge à gauche qu'à droite : mesuré à l'écran
         readonly property real pas: Math.round(height * 1.203)

@@ -29,8 +29,17 @@ Carte {
         Layout.fillWidth: true
         visible: s.sortie !== null && appareil.text !== ""
         implicitHeight: Math.max(28, appareil.implicitHeight + 8)
-        Texte { id: appareil; anchors { left: parent.left; right: vers.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: s.nomSimple(s.sortie ? s.sortie.description : "");  px: 13; opacity: z.containsMouse ? .95 : clair ? .72 : .62; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
-        Icone { id: vers; nom: "chevron"; taille: 16; opacity: z.containsMouse ? .8 : s.clair ? .5 : .35; anchors { right: parent.right; rightMargin: -3; verticalCenter: parent.verticalCenter } }
-        MouseArea { id: z; anchors.fill: parent; hoverEnabled: true; onClicked: s.centre.ouvrir("kcm_pulseaudio") }
+        Texte { id: appareil; anchors { left: parent.left; right: vers.left; rightMargin: 8; verticalCenter: parent.verticalCenter } text: s.nomSimple(s.sortie ? s.sortie.description : "");  px: 13; opacity: z.containsMouse ? .95 : clair ? .72 : .8; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+        Icone { id: vers; nom: "chevron"; taille: 16; opacity: z.containsMouse ? .8 : .58; anchors { right: parent.right; rightMargin: -3; verticalCenter: parent.verticalCenter } }
+        MouseArea {
+            id: z; anchors.fill: parent; hoverEnabled: true; onClicked: s.centre.ouvrir("kcm_pulseaudio")
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: appareil.text
+            Accessible.description: s.centre.t("Open sound settings", "Ouvrir les réglages du son", "サウンド設定を開く")
+            Accessible.onPressAction: s.centre.ouvrir("kcm_pulseaudio")
+            Keys.onPressed: ev => { if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) { s.centre.ouvrir("kcm_pulseaudio"); ev.accepted = true; } }
+            Rectangle { visible: z.activeFocus; anchors { fill: parent; margins: -2 } radius: 8; color: "transparent"; border { width: 2; color: Kirigami.Theme.highlightColor } }
+        }
     }
 }

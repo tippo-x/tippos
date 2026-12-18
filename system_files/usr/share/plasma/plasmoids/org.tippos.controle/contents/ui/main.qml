@@ -30,7 +30,15 @@ PlasmoidItem {
         property bool etait: false
         onPressed: etait = centre.expanded
         onClicked: centre.expanded = !etait
+        // Clavier et lecteur d'écran : un vrai bouton (Tab, Entrée, Espace), avec un nom et un anneau de focus
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: centre.t("Control Center", "Centre de contrôle", "コントロールセンター")
+        Accessible.description: centre.t("Network, sound, brightness and quick settings", "Réseau, son, luminosité et réglages rapides", "ネットワーク、サウンド、明るさ、クイック設定")
+        Accessible.onPressAction: centre.expanded = !centre.expanded
+        Keys.onPressed: ev => { if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) { centre.expanded = !centre.expanded; ev.accepted = true; } }
         Rectangle { anchors { fill: parent; margins: 3 } radius: height / 2; color: Kirigami.Theme.textColor; opacity: centre.expanded ? .18 : b.containsMouse ? .12 : 0; Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } } }
+        Rectangle { visible: b.activeFocus; anchors { fill: parent; margins: 2 } radius: height / 2; color: "transparent"; border { width: 2; color: Kirigami.Theme.highlightColor } }
         Kirigami.Icon { anchors.centerIn: parent; width: 18; height: 18; source: "tippos-controle-symbolic"; isMask: true; color: Kirigami.Theme.textColor }
     }
 

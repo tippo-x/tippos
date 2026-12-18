@@ -8,7 +8,7 @@ Text {
     readonly property bool clair: Kirigami.Theme.textColor.hslLightness < .5
     readonly property real echelle: Math.max(1, Math.min(1.5, Kirigami.Theme.defaultFont.pointSize / 10))
     color: Kirigami.Theme.textColor
-    opacity: second ? (clair ? .72 : .62) : 1      // en clair, 4,5 pour 1 même devant un fond d'écran sombre
+    opacity: second ? (clair ? .72 : .8) : 1      // en clair, 4,5 pour 1 même devant un fond d'écran sombre
     textFormat: Text.PlainText
     font.family: Kirigami.Theme.defaultFont.family
     font.pixelSize: Math.round(px * echelle)

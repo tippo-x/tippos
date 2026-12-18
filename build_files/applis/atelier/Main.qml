@@ -99,7 +99,7 @@ ApplicationWindow {
         clip: true
         Rectangle { anchors.fill: parent; radius: 3; color: Qt.alpha(f.pal.texte, .12) }
         property real va: 0
-        SequentialAnimation on va { running: parent.indeterminate && parent.visible; loops: Animation.Infinite
+        SequentialAnimation on va { running: parent.indeterminate && parent.visible && Systeme.animations; loops: Animation.Infinite
             NumberAnimation { from: 0; to: 1; duration: 1100 } NumberAnimation { to: 0; duration: 1100 } }
         Rectangle { radius: 3; color: f.pal.accent; height: parent.height
             width: parent.indeterminate ? parent.width * .3 : parent.width * parent.value
