@@ -157,9 +157,6 @@ def visite(serie, dossier):          # les touches sont données par leur place 
     s.appli("fichiers", "Fichiers", "dolphin", "dolphin"); s.reglages(); s.appli("jeux", "Jeux (appli TippOS)", "tippos-jeux", "jeux")
     def a_plusieurs(action, quoi):
         for n, c in (("fichiers", "dolphin"), ("reglages", "systemsettings"), ("jeux", "tippos-jeux")): lancer(f"--unit=regard-{n} {c}"); attendre(lambda: any(c.split("-")[-1] in w[0].lower() for w in fenetres().values()), 45, f"{c} ne s'ouvre pas", .5)
-        poser("/var/tmp/regard/min.js", "workspace.windowList().forEach(function(w){if(String(w.resourceClass).indexOf('systemsettings')>=0)w.minimized=true})")
-        poser("/var/tmp/regard/min.sh", "f=/var/tmp/regard/min.js\nn=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss $f regmin | cut -d' ' -f2); busctl --user call org.kde.KWin /Scripting/Script$n org.kde.kwin.Script run >/dev/null")
-        dans_session("bash /var/tmp/regard/min.sh"); time.sleep(1.5)
         ouvert = calme(); action(); attendre(lambda: ecart(ouvert, ecran()) > .01, 10, f"{quoi} ne montre rien", .2)
     s.voir("alt-tab", "Alt+Tab", lambda: a_plusieurs(alt_tab, "Alt+Tab"), fermer=lacher)
     s.voir("vue", "Vue d'ensemble", lambda: a_plusieurs(lambda: vm.touche("meta_l", "z"), "Win+W"), fermer=lambda: vm.touche("esc"))
