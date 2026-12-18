@@ -39,7 +39,7 @@ a = [x for x in sys.argv[1:] if not x.startswith("--")]; f = os.environ["SOURIS_
 if not os.path.exists(f): sys.exit(1)
 s = json.load(open(f))
 def v(x): return {"type": "b" if isinstance(x, bool) else "s" if isinstance(x, str) else "d" if isinstance(x, float) else "u", "data": x}
-if a[0] == "get-property": print(json.dumps({"type": "as", "data": [list(s)]}))
+if a[0] == "get-property": print(json.dumps({"type": "as", "data": list(s)}))
 elif a[0] == "call": print(json.dumps({"type": "a{sv}", "data": [{k: v(x) for k, x in s[a[2].rsplit("/", 1)[1]].items()}]}))
 elif a[0] == "set-property":
     open(os.environ["LOG"], "a").write("busctl " + " ".join(sys.argv[1:]) + "\\n"); d = s[a[2].rsplit("/", 1)[1]]; x = a[-1]; d[a[4]] = x == "true" if a[-2] == "b" else float(x); json.dump(s, open(f, "w"))

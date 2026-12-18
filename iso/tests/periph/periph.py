@@ -30,7 +30,7 @@ def bj(*a):
     r = subprocess.run(["busctl", "--user", "--json=short", *a], capture_output=True, text=True)
     try: return json.loads(r.stdout)
     except ValueError: return {"data": [{}]}
-for e in bj("get-property", "org.kde.KWin", "/org/kde/KWin/InputDevice", "org.kde.KWin.InputDeviceManager", "devicesSysNames")["data"][0]:
+for e in bj("get-property", "org.kde.KWin", "/org/kde/KWin/InputDevice", "org.kde.KWin.InputDeviceManager", "devicesSysNames")["data"]:
     r = bj("call", "org.kde.KWin", "/org/kde/KWin/InputDevice/" + e, "org.freedesktop.DBus.Properties", "GetAll", "s", "org.kde.KWin.InputDevice")["data"][0]
     print(e, {k: (v.get("data") if isinstance(v, dict) else v) for k, v in r.items() if k in ("name", "sysName", "pointer", "keyboard", "touchpad", "tabletPad", "touch", "vendor", "product") or "upports" in k and "Accel" in k or k in ("pointerAcceleration", "scrollFactor", "naturalScroll", "pointerAccelerationProfileFlat")})
 """)
@@ -79,7 +79,7 @@ nmcli connection add type ethernet ifname $n con-name tp2 ipv4.method manual ipv
     delai = time.monotonic() - t0; print(f"   imprimante vue {delai:.0f} s après la carte réseau :", vu(), flush=True)
     preuve("imprimante : IPP Everywhere simulée découverte par mDNS, elle apparaît seule dans la liste des destinations", "Imprimante" in (vm.sh("lpstat -e") or ""), f"{delai:.0f} s après la carte réseau ; avahi depuis : " + (vm.sh("systemctl show avahi-daemon -p ActiveEnterTimestamp --value; date '+%F %T'") or ""))
     print("   destinations vues par les applis (cupsEnumDests, sans rien ajouter) :", vm.sh("lpstat -e; lpstat -v 2>&1 | head -3; lpstat -p 2>&1 | head -3; grep -v '^#' /etc/cups/cups-browsed.conf | grep -v '^$'"), flush=True)
-    attendre(lambda: re.search(r"(dnssd://\S+_ipp\._tcp\S*)", vu()), 60, "pas d'URI IPP", 3); uri = re.search(r"(dnssd://\S+_ipp\._tcp\S*)", vu())[1]
+    attendre(lambda: re.search(r"(ipp://\S+:8631\S*)", vm.sh("ippfind -T 8 _ipp._tcp 2>&1", 30) or ""), 90, "pas d'URI IPP", 3); uri = re.search(r"(ipp://\S+:8631\S*)", vm.sh("ippfind -T 8 _ipp._tcp", 30))[1]; print("   URI IPP :", uri, flush=True)
     print("   ajout sans pilote :", vm.sh(f"lpadmin -p simulee -E -v '{uri}' -m everywhere 2>&1; lpstat -p simulee; lpoptions -p simulee | head -c 300", 90), flush=True)
     print("   impression :", vm.sh("lp -d simulee /usr/share/cups/data/testprint 2>&1", 30), flush=True)
     attendre(lambda: any(f.endswith((".pdf", ".pwg", ".urf", ".jpg", ".ras")) or "." in f for f in os.listdir("/tmp/p2-spool")) if os.path.isdir("/tmp/p2-spool") else False, 90, "rien n'est arrivé à l'imprimante simulée", 3)

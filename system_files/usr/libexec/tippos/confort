@@ -129,7 +129,7 @@ def appareils():
     """Les souris branchées : [{id, nom, groupe, vitesse, defilement, naturel, plate, ...}], telles que KWin les voit à l'instant."""
     d = kwin_json("get-property", "org.kde.KWin", KWIN_APPAREILS, "org.kde.KWin.InputDeviceManager", "devicesSysNames")
     res = []
-    for sys_name in (d[0] if d else []):
+    for sys_name in (d or []):          # get-property : « data » est la liste elle-même (pas une liste de réponses comme pour call)
         if not re.fullmatch(r"event\d+", sys_name): continue
         r = kwin_json("call", "org.kde.KWin", f"{KWIN_APPAREILS}/{sys_name}", "org.freedesktop.DBus.Properties", "GetAll", "s", KWIN_IF)
         p = {k: v.get("data") for k, v in (r[0] if r else {}).items() if isinstance(v, dict)}
