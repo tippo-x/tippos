@@ -29,7 +29,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ecrans]')
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", XW: "${{ inputs.xwayland || '' }}" }
+    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", XW: "${{ inputs.xwayland || 'Xwayland/XwaylandClientsScale=false' }}" }
     steps:
       - run: |
           [[ $IMAGE =~ ^[a-z0-9][a-zA-Z0-9./:@_-]+$ ]] || { echo "Nom d'image invalide"; exit 1; }
@@ -54,7 +54,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ecrans]')
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:ecrans", XW: "${{ inputs.xwayland || '' }}" }
+    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:ecrans", XW: "${{ inputs.xwayland || 'Xwayland/XwaylandClientsScale=false' }}" }
     steps:
       - run: |
           [[ $IMAGE =~ ^[a-z0-9][a-zA-Z0-9./:@_-]+$ ]] || { echo "Nom d'image invalide"; exit 1; }
