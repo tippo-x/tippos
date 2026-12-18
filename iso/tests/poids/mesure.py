@@ -108,15 +108,20 @@ def boutique_mode():
         t0 = time.monotonic(); dans_session(f"systemd-run --user --collect --quiet --unit=diag-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all bazaar window", 20); suite = []; fen = plein = None
         while time.monotonic() - t0 < 200:
             c = couleurs(); t = round(time.monotonic() - t0, 1); suite.append((t, c))
-            if fen is None and t > 0.5 and c < 1500: fen = t
+            if fen is None and t > 0.3 and c != 14357: fen = t
             if fen and plein is None and c > 3500: plein = t
             if plein and t > plein + 3: break
         print(f"── lancement {k} : fenêtre à {fen} s, catalogue à {plein} s ; couleurs : {suite[::8]}", flush=True)
         print((dans_session(f"journalctl --user -u diag-{k} --no-pager -o short-monotonic | cut -d']' -f2- | grep -aiv 'portal setting\\|watch_\\|_g_io_module\\|dconf\\|argv\\|gvfs\\|Vulkan\\|MESA\\|radv\\|using fuse\\|px_\\|config-\\|Active config' | cut -c30-210 | head -60", 60) or "")[:7000], flush=True)
         print("cache :", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar/* /var/lib/flatpak/appstream 2>&1 | head", 20), flush=True); vm.capture(f"boutique-{k}"); dans_session(f"systemctl --user stop diag-{k}", 20); time.sleep(4)
+    poser("/var/tmp/poids/prechauffe", open(f"{ICI}/../../system_files/usr/libexec/tippos/boutique-prechauffe", encoding="utf-8").read()) if os.path.exists(f"{ICI}/../../system_files/usr/libexec/tippos/boutique-prechauffe") else None
+    print("service dbus :", vm.sh("cat /usr/share/dbus-1/services/io.github.kolunmi.Bazaar.service; pgrep -ax bazaar"), flush=True)
+    t0 = time.monotonic(); print("préchauffe :", dans_session("TIPPOS_PRECHAUFFE_ATTENTE=1 /var/tmp/poids/prechauffe; sleep 3; systemctl --user list-timers --all --no-legend | grep -a prechauffe; systemctl --user is-active tippos-boutique-prechauffe", 30), flush=True)
+    for _ in range(40):
+        time.sleep(5); n = dans_session("stat -c %s ~/.cache/io.github.kolunmi.Bazaar/entry-cache 2>&1; systemctl --user is-active tippos-boutique-prechauffe 2>&1", 15); print(f"   {time.monotonic() - t0:.0f} s :", (n or "").replace("\n", " | "), flush=True)
+        if "inactive" in (n or "") and time.monotonic() - t0 > 25: break
+    print("préchauffe finie en", f"{time.monotonic() - t0:.0f} s ;", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar/*; pgrep -ax bazaar; journalctl _SYSTEMD_USER_UNIT=tippos-boutique-prechauffe --no-pager | tail -5 | cut -c1-200"), flush=True)
     lancement(1); lancement(2)
-    t0 = time.monotonic(); print("appstream à la main :", vm.sh("systemd-run --quiet --wait --pipe -p Nice=19 -p IOSchedulingClass=idle flatpak update --appstream --system 2>&1 | tail -3; du -sh /var/lib/flatpak/appstream/flathub/*/* 2>&1 | head", 300), f"{time.monotonic() - t0:.0f} s", flush=True)
-    vm.sh(f"rm -rf {H}/.cache/io.github.kolunmi.Bazaar"); lancement(3)
 def ouvertures_mode():
     vm.sh(f"rm -f {AUTO}")
     for n in range(1, o.tours + 1):
