@@ -2,6 +2,7 @@
 """Confort : voir, lire et entendre mieux, en un seul endroit (appli « Confort » de TippOS).
   confort etat                  -> l'état actuel, en JSON
   confort regler <nom> <valeur> -> change un réglage, tout de suite, puis écrit le nouvel état
+  confort souris <id> <réglage> <valeur> -> règle une souris (vitesse, defilement, naturel, plate), tout de suite dans KWin, puis dans kcminputrc
   confort defaut                -> remet TOUT exactement comme avant le premier changement
 Avant de toucher à une clé, on note sa valeur d'origine (ou son absence) dans ~/.local/state/tippos/confort.json ;
 « defaut » relit ce carnet : une clé qui n'existait pas est supprimée, une clé qui existait retrouve sa valeur.
@@ -10,8 +11,12 @@ Les réglages sont écrits comme le font les réglages de KDE (kwriteconfig6), p
  - curseur    : signal /KGlobalSettings notifyChange(5, 0)                              (plasma-workspace, kcms/kcms-common_p.h : CursorChanged = 5)
  - polices    : signal /KDEPlatformTheme org.kde.KDEPlatformTheme.refreshFonts          (plasma-workspace, kcms/fonts/fonts.cpp)
  - effets     : org.kde.KWin /KWin reconfigure, puis /Effects loadEffect / unloadEffect
+Souris : KWin expose chaque appareil sur D-Bus (org.kde.KWin /org/kde/KWin/InputDevice/eventN, interface org.kde.KWin.InputDevice, propriétés libinput) ; on y change la valeur à chaud
+et on écrit les mêmes clés que les Réglages de KDE ([Libinput][vendeur][produit][nom] de kcminputrc : PointerAcceleration, PointerAccelerationProfile, ScrollFactor, NaturalScroll),
+que KWin relit à chaque branchement. Rien ne tourne en plus : tout se passe quand on clique.
 Plasma 6 ne gère plus forceFontDPI (supprimé par une mise à jour de configuration) : la taille du texte passe par les polices de kdeglobals."""
 import json, os, re, shutil, subprocess, sys
+SEP = "]["                                                             # sépare les niveaux d'un groupe, comme dans kcminputrc : [Libinput][1133][49271][Nom]
 
 POLICES = [("General", "font"), ("General", "menuFont"), ("General", "toolBarFont"), ("General", "smallestReadableFont"), ("General", "fixed"), ("WM", "activeFont")]
 DEFAUT_POLICE = {"font": "Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", "menuFont": "Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1",
@@ -23,6 +28,10 @@ DALTONISME = {"protanopie": 0, "deuteranopie": 1, "tritanopie": 2}    # ColorBli
 FAMILLES = {"atkinson": "Atkinson Hyperlegible Next", "opendyslexic": "OpenDyslexic"}   # paquets Fedora atkinson-hyperlegible-next-fonts, opendyslexic-fonts
 REGLAGES = {"texte": list(TEXTE), "curseur": list(CURSEUR), "daltonisme": ["aucun"] + list(DALTONISME), "animations": ["normales", "reduites"],
             "police": ["defaut"] + list(FAMILLES), "loupe": ["oui", "non"], "lecteur": ["oui", "non"]}
+SOURIS = {"vitesse": ("pointerAcceleration", "PointerAcceleration"), "defilement": ("scrollFactor", "ScrollFactor"), "naturel": ("naturalScroll", "NaturalScroll"),
+          "plate": ("pointerAccelerationProfileFlat", "PointerAccelerationProfile")}      # réglage -> (propriété de KWin, clé de kcminputrc)
+PLAT, ADAPTATIF = 1, 2                                               # enum libinput_config_accel_profile : la clé PointerAccelerationProfile
+KWIN_APPAREILS, KWIN_IF = "/org/kde/KWin/InputDevice", "org.kde.KWin.InputDevice"
 QDBUS = ("qdbus-qt6", "qdbus6", "qdbus")
 
 class Echec(Exception):
@@ -82,14 +91,14 @@ def sauver_etat(e):
     os.replace(tmp, chemin)
 
 def poser(fichier, groupe, cle, v):
-    cmd = ["kwriteconfig6", "--file", fichier, "--group", groupe, "--key", cle, "--notify"]
+    cmd = ["kwriteconfig6", "--file", fichier] + [x for g in groupe.split(SEP) for x in ("--group", g)] + ["--key", cle, "--notify"]
     code, _ = lancer(cmd + ["--delete", "x"] if v is None else cmd + [v])
     if v is None and code == 0: demasquer(fichier, groupe, cle)
     return code
 
 def demasquer(fichier, groupe, cle):
     """Quand le système fournit une valeur par défaut, kwriteconfig6 --delete laisse « clé[$d] », qui cache aussi ce défaut : on retire cette ligne."""
-    p = os.path.join(dossier_config(), fichier); dedans = False; garde = []
+    p = os.path.join(dossier_config(), fichier); dedans = False; garde = []; groupe = groupe.replace(SEP, "][")
     try: lignes = open(p, encoding="utf-8").read().splitlines(True)
     except OSError: return
     for l in lignes:
@@ -109,6 +118,64 @@ def ecrire(e, fichier, groupe, cle, v):
     if nom not in e["cles"]: e["cles"][nom] = valeur_utilisateur(fichier, groupe, cle); sauver_etat(e)
     code = poser(fichier, groupe, cle, v)
     if code != 0: raise Echec(f"kwriteconfig6 a échoué ({code}) pour {nom}")
+
+# ---------- souris (KWin sur D-Bus) ----------
+def kwin_json(*cmd):
+    code, sortie = lancer(["busctl", "--user", "--json=short", *cmd])
+    try: return json.loads(sortie)["data"] if code == 0 else None
+    except (ValueError, KeyError): return None
+
+def appareils():
+    """Les souris branchées : [{id, nom, groupe, vitesse, defilement, naturel, plate, ...}], telles que KWin les voit à l'instant."""
+    d = kwin_json("get-property", "org.kde.KWin", KWIN_APPAREILS, "org.kde.KWin.InputDeviceManager", "devicesSysNames")
+    res = []
+    for sys_name in (d[0] if d else []):
+        if not re.fullmatch(r"event\d+", sys_name): continue
+        r = kwin_json("call", "org.kde.KWin", f"{KWIN_APPAREILS}/{sys_name}", "org.freedesktop.DBus.Properties", "GetAll", "s", KWIN_IF)
+        p = {k: v["data"] for k, v in (r[0] if r else {}).items()}
+        if not p.get("pointer") or p.get("touchpad") or not p.get("supportsPointerAcceleration"): continue
+        res.append({"id": sys_name, "nom": p.get("name", sys_name), "groupe": SEP.join(["Libinput", str(p.get("vendor", 0)), str(p.get("product", 0)), p.get("name", "")]),
+                    "vitesse": round(float(p.get("pointerAcceleration", 0)), 2), "defilement": round(float(p.get("scrollFactor", 1)), 2),
+                    "naturel": bool(p.get("naturalScroll", False)), "plate": bool(p.get("pointerAccelerationProfileFlat", False)),
+                    "defauts": {"vitesse": float(p.get("defaultPointerAcceleration", 0)), "defilement": 1.0, "naturel": bool(p.get("naturalScrollEnabledByDefault", False)),
+                                "plate": bool(p.get("defaultPointerAccelerationProfileFlat", False))}})
+    return res
+
+def appliquer_souris(a, nom, v):
+    """Change la valeur dans KWin, tout de suite. v : float ou bool."""
+    prop = SOURIS[nom][0]; type_ = "b" if isinstance(v, bool) else "d"
+    return lancer(["busctl", "--user", "set-property", "org.kde.KWin", f"{KWIN_APPAREILS}/{a['id']}", KWIN_IF, prop, type_, "true" if v is True else "false" if v is False else repr(float(v))])[0] == 0
+
+def regler_souris(ident, nom, v):
+    if nom not in SOURIS: raise Echec("réglage de souris inconnu : " + nom, 2)
+    a = next((x for x in appareils() if x["id"] == ident), None)
+    if a is None: raise Echec("souris introuvable", 4)
+    if nom in ("naturel", "plate"):
+        if v not in ("oui", "non"): raise Echec("valeur inconnue : " + v, 2)
+        val = v == "oui"; ecrit = ("true" if val else "false") if nom == "naturel" else str(PLAT if val else ADAPTATIF)
+    else:
+        try: val = float(v)
+        except ValueError: raise Echec("valeur inconnue : " + v, 2)
+        bornes = (-1.0, 1.0) if nom == "vitesse" else (0.1, 5.0)
+        if not bornes[0] <= val <= bornes[1]: raise Echec("valeur hors limites : " + v, 2)
+        ecrit = str(val)
+    e = charger_etat()
+    ecrire(e, "kcminputrc", a["groupe"], SOURIS[nom][1], ecrit)                       # le carnet d'abord : « tout remettre » doit retrouver l'ancienne valeur
+    if not appliquer_souris(a, nom, val): raise Echec("KWin n'a pas pris le réglage de la souris", 3)
+    sauver_etat(e)
+
+def reappliquer_souris():
+    """Après « tout remettre » : chaque souris reprend ce que dit kcminputrc, ou le réglage d'usine de KWin si la clé n'existe plus."""
+    for a in appareils():
+        for nom, (prop, cle) in SOURIS.items():
+            v = valeur_utilisateur("kcminputrc", a["groupe"], cle)
+            if v is None: val = a["defauts"][nom]
+            elif nom == "plate": val = v.strip() == str(PLAT)
+            elif nom == "naturel": val = v.strip().lower() == "true"
+            else:
+                try: val = float(v)
+                except ValueError: continue
+            appliquer_souris(a, nom, val)
 
 # ---------- lecture de l'état ----------
 def police_decoupee(v):
@@ -159,7 +226,7 @@ def etat():
     dispo = bool(shutil.which("orca"))
     return {"texte": texte, "curseur": curseur, "daltonisme": dalto, "animations": "reduites" if facteur < 0.5 else "normales", "police": police,
             "polices": familles_installees(), "loupe": effet_actif("zoomEnabled", True),
-            "lecteur": {"disponible": dispo, "actif": dispo and orca_actif()}, "modifie": bool(e["cles"] or "lecteur_avant" in e)}
+            "lecteur": {"disponible": dispo, "actif": dispo and orca_actif()}, "souris": [{k: x[k] for k in ("id", "nom", "vitesse", "defilement", "naturel", "plate")} for x in appareils()], "modifie": bool(e["cles"] or "lecteur_avant" in e)}
 
 # ---------- changements ----------
 def preciser_effets():
@@ -210,7 +277,7 @@ def regler(nom, v):
 def defaut():
     e = charger_etat(); erreurs = 0; texte_change = any(n.startswith("kdeglobals|") and "ont" in n.split("|")[2] for n in e["cles"])
     for nomc, v in e["cles"].items():
-        fichier, groupe, cle = nomc.split("|")
+        fichier, reste = nomc.split("|", 1); groupe, cle = reste.rsplit("|", 1)
         erreurs += poser(fichier, groupe, cle, v) != 0
     if erreurs: raise Echec("certaines valeurs d'origine n'ont pas pu être remises")
     signal("/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts")
@@ -218,6 +285,7 @@ def defaut():
     signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", 3, 0)
     preciser_effets()
     if texte_change: relancer_bureau()
+    if any(n.startswith("kcminputrc|Libinput") for n in e["cles"]): reappliquer_souris()
     if e.get("lecteur_avant") is False and orca_actif(): lancer(["orca", "--quit"])
     try: os.remove(fichier_etat())
     except OSError: pass
@@ -226,8 +294,9 @@ def principal(a):
     try:
         if a[:1] == ["etat"] and len(a) == 1: pass
         elif a[:1] == ["regler"] and len(a) == 3: regler(a[1], a[2])
+        elif a[:1] == ["souris"] and len(a) == 4: regler_souris(a[1], a[2], a[3])
         elif a[:1] == ["defaut"] and len(a) == 1: defaut()
-        else: raise Echec("usage : confort etat | regler <nom> <valeur> | defaut", 2)
+        else: raise Echec("usage : confort etat | regler <nom> <valeur> | souris <id> <réglage> <valeur> | defaut", 2)
         print(json.dumps(etat(), ensure_ascii=False))
         return 0
     except Echec as x:

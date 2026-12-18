@@ -23,6 +23,10 @@ ApplicationWindow {
     property int onglet: 0                       // 0 : ma machine, 1 : essayer, 2 : rapport
     property var resume: null
     property var controles: []
+    property var scanners: []                    // scanners vus par `scanimage -L` (aucune pilote à installer)
+    property bool skanpage: false
+    property string scanEtat: ""                 // "", "cherche", "installe", "erreur"
+    property string telMsg: ""                   // "", "ouvert", "absent"
     property bool charge: false                  // contrôles en cours
     // essayer
     property bool joue: false
@@ -47,12 +51,14 @@ ApplicationWindow {
         if (demo) return;
         charge = true;
         Systeme.executer("resume", [outil, "resume"]); Systeme.executer("controles", [outil, "controles"]);
+        scanEtat = "cherche"; Systeme.executer("scanner", [outil, "scanner"]);
     }
 
     Component.onCompleted: {
         Systeme.verre(f);
-        if (demo) { cas(demo); if (arg("--capture")) minuteur.start(); } else lire();
+        if (demo) { cas(demo); if (arg("--capture")) minuteur.start(); if (demo.startsWith("scanner")) bas.start(); } else lire();
     }
+    Timer { id: bas; interval: 600; onTriggered: page.contentY = Math.max(0, page.contentHeight - page.height) }
     Timer { id: minuteur; interval: 1500; onTriggered: { Systeme.capturer(f, f.arg("--capture")); Qt.quit(); } }
 
     // ---------- fausses données pour --demo ----------
@@ -63,7 +69,9 @@ ApplicationWindow {
         resume = { cpu: { nom: "AMD Ryzen 7 5800X", coeurs: 8, threads: 16, virtuel: false }, memoire_go: 32,
             gpus: [{ nom: "NVIDIA GeForce RTX 4070", pilote: "nvidia", virtuel: false }], disques: [{ nom: "Disque NVMe 1 To", go: 1000, genre: "nvme" }, { nom: "Disque dur 2 To", go: 2000, genre: "hdd" }],
             espace: { libre_go: 612, total_go: 930 }, ecrans: [{ resolution: "2560×1440", hz: 165 }], tippos: "1.5.0", noyau: "6.17.7", virtuel: false, portable: false };
-        controles = tout; charge = false; onglet = 0;
+        controles = tout; charge = false; onglet = 0; scanners = []; skanpage = false; scanEtat = "";
+        if (c === "scanner") scanners = ["Epson XP-5100"];
+        else if (c === "scanner2") { scanners = ["Epson XP-5100", "HP Envy 6000"]; skanpage = true; }
         if (c === "alerte") {
             controles = [ct("gpu", "regarder", "libre", "nouveau", "versions"), ct("3d", "regarder", "logiciel"), ct("son", "regarder", "coupe", null, "corriger:son"), ct("micro", "absent", "aucun"), ct("webcam", "absent", "aucune"),
                 ct("wifi", "regarder", "coupe", null, "corriger:wifi"), ct("bluetooth", "inconnu", "service"), ct("espace", "probleme", "plein", { libre_go: 1.4, total_go: 250, pct: 1 }, "fichiers"),
@@ -214,6 +222,11 @@ ApplicationWindow {
         if (a === "sauvegarde") return t("Open Backup", "Ouvrir Sauvegarde", "バックアップを開く");
         return t("Open my files", "Ouvrir mes fichiers", "ファイルを開く");
     }
+    function telephone() { telMsg = ""; if (demo) { telMsg = "ouvert"; return; } Systeme.executer("telephone", [outil, "telephone"]); }
+    function numeriser() {
+        if (skanpage) { if (!demo) Systeme.detacher([outil, "skanpage", "ouvrir"]); return; }
+        scanEtat = "installe"; if (!demo) Systeme.executer("skanpage", [outil, "skanpage", "installer"]);
+    }
     function agir(c) {
         const a = c.action || "";
         if (demo) { if (a === "essayer:webcam") onglet = 1; return; }
@@ -329,6 +342,9 @@ ApplicationWindow {
             if (id === "resume") { try { f.resume = JSON.parse(sortie); } catch (x) {} }
             else if (id === "controles") { try { f.controles = JSON.parse(sortie); } catch (x) {} f.charge = false; }
             else if (id === "corriger") f.lire();
+            else if (id === "scanner") { try { const r = JSON.parse(sortie); f.scanners = r.scanners; f.skanpage = r.skanpage; f.scanEtat = ""; } catch (x) { f.scanEtat = ""; } }
+            else if (id === "skanpage") { f.scanEtat = code === 0 ? "" : "erreur"; f.skanpage = code === 0 || f.skanpage; }
+            else if (id === "telephone") f.telMsg = code === 0 ? "ouvert" : "absent";
             else if (id === "son") { f.sonMsg = code === 0 && sortie.indexOf("true") >= 0 ? "ok" : "erreur"; if (f.sonMsg === "erreur") { seq.stop(); f.cote = ""; f.joue = false; } }
             else if (id === "micro") {
                 f.microOccupe = false;
@@ -383,6 +399,24 @@ ApplicationWindow {
             Intertitre { pal: f.pal; visible: f.autres.length > 0; text: f.t("Checks", "Vérifications", "チェック") }
             Groupe { pal: f.pal; width: parent.width; visible: f.autres.length > 0
                 Repeater { model: f.autres; Controle { c: modelData } } }
+            Intertitre { pal: f.pal; text: f.t("Phone and scanner", "Téléphone et scanner", "スマートフォンとスキャナー") }
+            Groupe { pal: f.pal; width: parent.width
+                Ligne { id: lt; pal: f.pal; glyphe: "telephone"; teinte: "lagon"; titre: f.t("Phone", "Téléphone", "スマートフォン")
+                    detail: f.telMsg === "ouvert" ? f.t("Open the app on your phone and pick this computer.", "Ouvre l’appli sur ton téléphone et choisis cet ordinateur.", "スマートフォンのアプリを開いて、このPCを選んでください。")
+                          : f.telMsg === "absent" ? f.t("KDE Connect is not installed on this computer.", "KDE Connect n’est pas installé sur cet ordinateur.", "このPCにはKDE Connectがありません。")
+                          : f.t("Share files, notifications and the clipboard with your phone.", "Partage fichiers, notifications et presse-papiers avec ton téléphone.", "ファイル、通知、クリップボードをスマートフォンと共有します。")
+                    couleurDetail: f.telMsg === "absent" ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
+                    info: f.t("KDE Connect starts only when you click, and it needs the app on your phone. Nothing runs in the background before.", "KDE Connect ne démarre que quand tu cliques, et il faut l’appli sur ton téléphone. Rien ne tourne en arrière-plan avant.", "KDE Connectはクリックしたときだけ起動します。スマートフォン側にもアプリが必要です。それまでバックグラウンドでは何も動きません。")
+                    Bouton { pal: f.pal; principal: f.telMsg === ""; text: f.t("Link a phone", "Associer un téléphone", "スマートフォンを接続"); onClicked: f.telephone() } }
+                Ligne { id: ls; visible: f.scanners.length > 0; pal: f.pal; glyphe: "scanner"; teinte: "orange"; titre: f.t("Scanner", "Scanner", "スキャナー")
+                    detail: f.scanEtat === "erreur" ? f.t("Skanpage could not be installed. Check your connection and try again.", "Skanpage n’a pas pu être installé. Vérifie ta connexion et réessaie.", "Skanpageをインストールできませんでした。接続を確認してもう一度お試しください。")
+                          : f.scanners[0] + (f.scanners.length > 1 ? f.t(" and ", " et ", "、ほか") + (f.scanners.length - 1) + f.t(" more", " autre" + (f.scanners.length > 2 ? "s" : ""), "台") : "")
+                    couleurDetail: f.scanEtat === "erreur" ? f.pal.alerte : Qt.alpha(f.pal.texte, .58)
+                    info: f.skanpage ? "" : f.t("Skanpage is a free app to scan. It is downloaded once, and your scanner needs no driver.", "Skanpage est une appli libre pour numériser. Elle se télécharge une fois, et ton scanner n’a besoin d’aucun pilote.", "Skanpageはスキャン用の無料アプリです。一度だけダウンロードされ、スキャナー用のドライバーは不要です。")
+                    Bouton { pal: f.pal; principal: true; enabled: f.scanEtat !== "installe"
+                        text: f.scanEtat === "installe" ? f.t("Installing…", "Installation…", "インストール中…") : f.skanpage ? f.t("Scan", "Numériser", "スキャン") : f.t("Get Skanpage", "Installer Skanpage", "Skanpageを入手")
+                        Accessible.name: text + ", " + ls.titre; onClicked: f.numeriser() } }
+            }
         }
 
         // ===== Essayer =====

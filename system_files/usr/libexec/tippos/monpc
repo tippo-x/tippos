@@ -6,6 +6,9 @@
   monpc son                   joue un petit son, à gauche puis à droite
   monpc micro                 écoute le micro une demi-seconde : {"niveau": 0-100}
   monpc ouvrir <cible>        ouvre le bon réglage : son, wifi, bluetooth, ecran, versions, fichiers, webcam
+  monpc telephone             lance KDE Connect (le démon seulement maintenant, rien avant) et ouvre l'association du téléphone
+  monpc scanner               {"scanners": [noms], "skanpage": installé ?} d'après `scanimage -L` (sane-airscan, ipp-usb : sans pilote)
+  monpc skanpage installer|ouvrir   installe Skanpage (Flatpak) ou l'ouvre
   monpc corriger <quoi>       wifi | bluetooth | son | micro : remet en marche (sans mot de passe)
   monpc rapport               lit sur l'entrée le texte du rapport, y ajoute des détails techniques, retire tout ce qui est personnel : {"texte"}
   monpc enregistrer           pareil, puis l'écrit dans Documents : {"ok", "nom"}
@@ -469,6 +472,35 @@ def ouvrir(cible):
     if not cmd or not shutil.which(cmd[0]): return 3
     subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); return 0
 
+# ---------- téléphone et scanner : seulement à la demande ----------
+SKANPAGE = "org.kde.skanpage"
+def detacher(cmd):
+    try: subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); return True
+    except OSError: return False
+
+def telephone():
+    """KDE Connect ne tourne pas tant que personne ne le demande : le pare-feu de l'image (zone FedoraWorkstation) laisse déjà passer les ports 1714-1764."""
+    if not shutil.which("kdeconnect-app"): return 3
+    lancer(["systemctl", "--user", "start", "--no-block", "tippos-kdeconnect.service"], 10)       # sans l'unité, l'appli réveille le démon par D-Bus
+    return 0 if detacher(["kdeconnect-app"]) else 3
+
+def analyser_scanners(sortie):
+    """Sortie de `scanimage -L` -> noms lisibles. « device `airscan:e0:Nom' is a eSCL Nom scanner » ; rien trouvé = liste vide."""
+    return [re.sub(r"\s+ip=\S+", "", m.group(1)).strip() for m in re.finditer(r"^device `[^']+' is a (.+)$", sortie, re.M)]
+
+def scanner():
+    c, s = lancer(["scanimage", "-L"], 25)
+    return {"scanners": analyser_scanners(s) if c == 0 else [], "skanpage": lancer(["flatpak", "info", SKANPAGE], 15)[0] == 0}
+
+def skanpage(quoi):
+    if quoi == "ouvrir": return 0 if detacher(["flatpak", "run", SKANPAGE]) else 3
+    portee = "--system" if os.getuid() == 0 or (pwd and any(g == _wheel() for g in os.getgroups())) else "--user"        # même choix que Jeux : sans mot de passe si le compte est dans wheel
+    return 0 if lancer(["flatpak", "install", "-y", "--noninteractive", portee, "flathub", SKANPAGE], 1800)[0] == 0 else 1
+
+def _wheel():
+    try: import grp; return grp.getgrnam("wheel").gr_gid
+    except (ImportError, KeyError): return -1
+
 # ---------- le rapport : retirer tout ce qui est personnel ----------
 GENERIQUES = {"localhost", "localdomain", "fedora", "bazzite", "tippos", "linux", "user", "root", "liveuser", "default", "guest", "admin", "nobody", "pc", "desktop", "laptop", "none", "unknown"}
 FIN_CHEMIN = r"[^\n:;,()\[\]\"'<>|]*"           # un chemin va jusqu'à un séparateur : un nom de fichier avec espaces est retiré en entier
@@ -573,6 +605,9 @@ def main(argv):
     elif c == "micro": print(json.dumps(ecouter()))
     elif c == "ouvrir" and len(argv) == 3: sys.exit(ouvrir(argv[2]))
     elif c == "corriger" and len(argv) == 3 and argv[2] in CORRIGER: sys.exit(0 if lancer(CORRIGER[argv[2]], 15)[0] == 0 else 1)
+    elif c == "telephone" and len(argv) == 2: sys.exit(telephone())
+    elif c == "scanner" and len(argv) == 2: print(json.dumps(scanner()))
+    elif c == "skanpage" and len(argv) == 3 and argv[2] in ("installer", "ouvrir"): sys.exit(skanpage(argv[2]))
     elif c == "rapport": print(json.dumps({"texte": rapport(sys.stdin.read())}, ensure_ascii=False))
     elif c == "enregistrer": print(json.dumps(enregistrer(rapport(sys.stdin.read()))))
     else: sys.exit(__doc__)
