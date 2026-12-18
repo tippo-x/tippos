@@ -121,14 +121,27 @@ def fond():
 try: fond()
 except (OSError, ValueError): pass
 
-# ---- 2. Explorateur de fichiers : masquer le système en lecture seule, affiché comme un disque sans nom « plein à 100 % »
+# ---- 2. Explorateur de fichiers : la racine du système (composefs, « overlay » monté sur /) apparaissait sous « Périphériques » comme un disque sans nom.
+# Solid ne la cache que si ses options contiennent x-gvfs-hide, et /etc/fstab ne doit pas y toucher : on la range dans les emplacements du compte, en « masqué » (comme KDE le fait pour un disque caché à la main).
+# Le fichier n'existe pas encore au premier démarrage d'un compte neuf : on le crée avec cette seule entrée, KDE y ajoute alors ses emplacements habituels (Maison, Bureau, Corbeille…).
+# Une entrée déjà là mais visible (KDE l'a ajoutée seul) est masquée une seule fois ; si la personne la ré-affiche ensuite, on n'y touche plus.
 def masquer_systeme():
-    p = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "user-places.xbel")
+    p = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "user-places.xbel"); temoin = f"{E}/racine"
+    if os.path.exists(temoin): return
+    udi = "/org/kde/fstab/overlay/"
+    e = ' <separator>\n  <info>\n   <metadata owner="http://www.kde.org">\n    <UDI>' + udi + '</UDI>\n    <isSystemItem>true</isSystemItem>\n    <IsHidden>true</IsHidden>\n   </metadata>\n  </info>\n </separator>\n'
     try: t = open(p, encoding="utf-8").read()
-    except OSError: return                                           # créé par KDE à la première ouverture ; fait à la session suivante
-    if "/org/kde/fstab/overlay/" in t or "</xbel>" not in t: return
-    e = ' <separator>\n  <info>\n   <metadata owner="http://www.kde.org">\n    <UDI>/org/kde/fstab/overlay/</UDI>\n    <isSystemItem>true</isSystemItem>\n    <IsHidden>true</IsHidden>\n   </metadata>\n  </info>\n </separator>\n'
-    i = t.rindex("</xbel>"); open(p + ".tmp", "w", encoding="utf-8").write(t[:i] + e + t[i:]); os.replace(p + ".tmp", p)
+    except FileNotFoundError:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        t = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xbel>\n<xbel xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info" xmlns:kdepriv="http://www.kde.org/kdepriv" dbusName="kfileplaces">\n</xbel>\n'
+    if "</xbel>" not in t: return                                    # autre chose qu'un fichier d'emplacements : on n'y touche pas
+    m = re.search(r"<separator>(?:(?!</separator>)[\s\S])*?<UDI>" + re.escape(udi) + r"</UDI>(?:(?!</separator>)[\s\S])*?</separator>", t)
+    if not m: n = t[:t.rindex("</xbel>")] + e + t[t.rindex("</xbel>"):]
+    elif "<IsHidden>false</IsHidden>" in m[0]: n = t[:m.start()] + m[0].replace("<IsHidden>false</IsHidden>", "<IsHidden>true</IsHidden>") + t[m.end():]
+    elif "<IsHidden>" not in m[0]: n = t[:m.start()] + m[0].replace("</metadata>", "<IsHidden>true</IsHidden>\n   </metadata>", 1) + t[m.end():]
+    else: n = t
+    if n != t or not os.path.exists(p): open(p + ".tmp", "w", encoding="utf-8").write(n); os.replace(p + ".tmp", p)
+    os.makedirs(E, exist_ok=True); open(temoin, "w").close()
 try: masquer_systeme()
 except (OSError, ValueError): pass
 
