@@ -10,6 +10,7 @@ if [ "$1" != travail ]; then
         -p Nice=19 -p CPUSchedulingPolicy=idle -p IOSchedulingClass=idle -p MemoryMax=1200M -p TimeoutStopSec=5 "$0" travail
 fi
 pgrep -u "$(id -u)" -x bazaar >/dev/null && exit 0                  # la Boutique est ouverte : elle fait déjà ce travail
+pgrep -u "$(id -u)" -f "steamapps/common/" >/dev/null && exit 0     # une partie est en cours : rien à télécharger maintenant
 for a in /sys/class/power_supply/A*/online; do [ "$(cat "$a" 2>/dev/null)" = 0 ] && exit 0; done      # sur batterie : pas maintenant
 nm-online -q -t 5 || exit 0                                         # pas de réseau : la Boutique le fera à son premier lancement
 G_RESOURCE_OVERLAYS=/io/github/kolunmi/Bazaar=/usr/share/tippos/boutique /usr/bin/bazaar-daemon & P=$!         # le service que D-Bus lance pour la Boutique : sans fenêtre
@@ -18,4 +19,5 @@ while [ $i -lt 60 ] && kill -0 $P 2>/dev/null; do                  # 5 minutes a
     sleep 5; i=$((i + 1)); n=$(stat -c %s "$C/entry-cache" 2>/dev/null || echo 0)
     if [ "$n" -gt 1000000 ] && [ "$n" = "${r:-0}" ]; then break; fi; r=$n
 done
+pgrep -u "$(id -u)" -x bazaar >/dev/null && exit 0                  # la Boutique a été ouverte entre-temps : ce service est maintenant le sien, on le laisse
 kill $P 2>/dev/null; wait $P 2>/dev/null; exit 0
