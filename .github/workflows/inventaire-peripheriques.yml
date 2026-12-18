@@ -26,5 +26,13 @@ jobs:
           mkdir -p /var/home/ana/.config/input-remapper-2 && echo '{"version": "2"}' > /var/home/ana/.config/input-remapper-2/config.json
           echo "4. ana a réglé : $(systemd-analyze condition $C 2>&1 | tail -1)"
           echo "5. les autres services restent éteints : $(systemctl is-enabled lvm2-monitor.service mcelog.service 2>&1 | tr '\n' ' ')"
+          echo "== compléments"
+          ls /usr/share/dbus-1/system-services/ | grep -iE 'ratbag|remapper|fprint|bolt|iio|fwupd|switcheroo' | tr '\n' ' '; echo
+          ls /usr/lib/systemd/user/ | grep -iE 'razer|ratbag|remapper|opentablet|solaar|kdeconnect' | tr '\n' ' '; echo
+          echo "bluez main.conf :"; grep -vE '^\s*#|^\s*$' /etc/bluetooth/main.conf 2>/dev/null | tr '\n' ' '; echo; ls /usr/lib/bluetooth/plugins /usr/lib64/bluetooth/plugins 2>/dev/null | tr '\n' ' '; echo
+          echo "firewalld : $(grep -h DefaultZone /etc/firewalld/firewalld.conf /usr/lib/firewalld/firewalld.conf 2>/dev/null | tr '\n' ' ')"; grep -lr kdeconnect /usr/lib/firewalld/zones /etc/firewalld/zones 2>/dev/null | tr '\n' ' '; echo
+          rpm -q pipewire-jack-audio-connection-kit pipewire-utils joycond xpadneo-kmod-common sof-firmware 2>&1 | tr '\n' ' '; echo
+          echo "kwinrc Xwayland :"; grep -A3 -i xwayland /etc/xdg/kwinrc 2>/dev/null | tr '\n' ' '; echo; echo "kcminputrc :"; cat /etc/xdg/kcminputrc 2>/dev/null | tr '\n' ' '; echo
+          grep -rh '^Exec' /usr/share/applications/input-remapper-gtk.desktop /usr/share/applications/org.kde.kdeconnect.app.desktop 2>/dev/null; grep -h NoDisplay /usr/share/applications/input-remapper-gtk.desktop
           E
           sudo docker run --rm -v "$PWD/build_files:/ctx:ro" -v "$PWD/essai.sh:/essai.sh:ro" ghcr.io/tippo-x/tippos-amd:essai bash /essai.sh
