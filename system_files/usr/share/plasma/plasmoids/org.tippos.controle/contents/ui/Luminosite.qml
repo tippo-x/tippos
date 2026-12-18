@@ -19,7 +19,7 @@ Carte {
             Entete { nom: ecrans.count > 1 && un.model.label ? un.model.label : l.titre; valeur: un.valeur }
             Curseur {
                 Layout.fillWidth: true
-                nom: l.titre + " " + (un.model.label ?? "")
+                nom: l.titre
                 valeur: un.valeur
                 icone: "soleil"
                 onRegle: v => ctrl.setBrightness(un.model.displayName, Math.max(1, Math.round(v * un.model.maxBrightness)))
