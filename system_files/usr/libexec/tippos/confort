@@ -15,7 +15,7 @@ Souris : KWin expose chaque appareil sur D-Bus (org.kde.KWin /org/kde/KWin/Input
 et on écrit les mêmes clés que les Réglages de KDE ([Libinput][vendeur][produit][nom] de kcminputrc : PointerAcceleration, PointerAccelerationProfile, ScrollFactor, NaturalScroll),
 que KWin relit à chaque branchement. Rien ne tourne en plus : tout se passe quand on clique.
 Plasma 6 ne gère plus forceFontDPI (supprimé par une mise à jour de configuration) : la taille du texte passe par les polices de kdeglobals."""
-import json, os, re, shutil, subprocess, sys
+import json, time, os, re, shutil, subprocess, sys
 SEP = "]["                                                             # sépare les niveaux d'un groupe, comme dans kcminputrc : [Libinput][1133][49271][Nom]
 
 POLICES = [("General", "font"), ("General", "menuFont"), ("General", "toolBarFont"), ("General", "smallestReadableFont"), ("General", "fixed"), ("WM", "activeFont")]
@@ -286,7 +286,11 @@ def defaut():
     signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", 3, 0)
     preciser_effets()
     if texte_change: relancer_bureau()
-    if any(n.startswith("kcminputrc|Libinput") for n in e["cles"]): reappliquer_souris()
+    if any(n.startswith("kcminputrc|Libinput") for n in e["cles"]):
+        reappliquer_souris()
+        time.sleep(.4)                                               # KWin réécrit alors PointerAcceleration=0.000 & co dans kcminputrc : on remet l'état d'origine (clé absente, sans « [$d] ») après lui
+        for nomc, v in e["cles"].items():
+            if nomc.startswith("kcminputrc|Libinput"): fichier, reste = nomc.split("|", 1); groupe, cle = reste.rsplit("|", 1); poser(fichier, groupe, cle, v)
     if e.get("lecteur_avant") is False and orca_actif(): lancer(["orca", "--quit"])
     try: os.remove(fichier_etat())
     except OSError: pass
