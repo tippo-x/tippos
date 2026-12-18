@@ -8,6 +8,7 @@ on:
     inputs:
       image: { description: Image à photographier, default: "ghcr.io/tippo-x/tippos-amd:essai" }
       ecrans: { description: "Photographier aussi la visite à deux écrans (2560x1440 à 150 % + 1920x1080 à 100 %)", type: boolean, default: true }
+      xwayland_demarrage: { description: "Réglage de kwinrc (Groupe/Cle=valeur) posé avant l'ouverture de session, KWin démarre avec lui", default: "" }
       xwayland: { description: "Deuxième passe des applis X11 avec ce réglage de kwinrc (Groupe/Cle=valeur), vide = pas de deuxième passe", default: "" }
 permissions: { contents: read }
 concurrency: { group: "regard-${{ github.ref }}-${{ inputs.image }}", cancel-in-progress: true }
@@ -62,11 +63,12 @@ jobs:
     if: inputs.ecrans != false
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", XW: "${{ inputs.xwayland }}" }
+    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", XW: "${{ inputs.xwayland }}", XWD: "${{ inputs.xwayland_demarrage }}" }
     steps:
       - run: |
           [[ $IMAGE =~ ^[a-z0-9][a-zA-Z0-9./:@_-]+$ ]] || { echo "Nom d'image invalide"; exit 1; }
           [[ -z $XW || $XW =~ ^[A-Za-z]+/[A-Za-z]+=[A-Za-z0-9.]+$ ]] || { echo "Réglage invalide"; exit 1; }
+          [[ -z $XWD || $XWD =~ ^[A-Za-z]+/[A-Za-z]+=[A-Za-z0-9.]+$ ]] || { echo "Réglage invalide"; exit 1; }
           echo "FIN=$(( $(date +%s) + 45 * 60 ))" >> "$GITHUB_ENV"; df -h /; free -h
           echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -78,7 +80,7 @@ jobs:
       - name: Écrire l'image sur un disque
         run: sudo bash iso/tests/regard/disque.sh "$IMAGE" /tmp/disque/tippos.raw && sudo chown "$USER" /tmp/disque/tippos.raw && df -h / && ls -lsh /tmp/disque
       - name: Photographier à deux écrans
-        run: python3 -B iso/tests/regard/ecrans.py --disque /tmp/disque/tippos.raw --sortie captures --image "$IMAGE" --fin "$FIN" ${XW:+--xwayland "$XW"}
+        run: python3 -B iso/tests/regard/ecrans.py --disque /tmp/disque/tippos.raw --sortie captures --image "$IMAGE" --fin "$FIN" ${XW:+--xwayland "$XW"} ${XWD:+--xwayland-demarrage "$XWD"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: ecrans, path: captures, compression-level: 0, retention-days: 14 }

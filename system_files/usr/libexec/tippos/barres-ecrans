@@ -10,6 +10,12 @@ sleep 1
 exec busctl --user --timeout=20 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s '
 var pris = {};
 panels().forEach(function (p) { if (p.location == "top") pris[p.screen] = true; });
+// Win+A et Win+X sont posés par le script de KWin « tippos_ecran_actif » : il ouvre le centre de contrôle et le menu du T sur l écran
+// où est la souris. Chaque élément garde donc un raccourci à lui que personne ne tape (il sert seulement à être appelé par ce script).
+function touches(c, m, i) { c.globalShortcut = "Meta+Ctrl+Alt+F" + (9 + i * 2); m.globalShortcut = "Meta+Ctrl+Alt+F" + (10 + i * 2); }
+// La zone d icônes de la vraie barre (écran 0) : tous ses réglages sont recopiés, pour que les deux barres montrent les mêmes icônes
+var modele = null;
+panels().forEach(function (p) { if (p.screen == 0 && p.location == "top") p.widgetIds.forEach(function (i) { var w = p.widgetById(i); if (w.type == "org.kde.plasma.systemtray") modele = w; }); });
 for (var s = 0; s < screenCount; s++) {
     if (pris[s] || s == 0) continue;          // l écran 0 a la barre du modèle (look-and-feel) ; elle est recréée avec les panneaux si besoin
     var barre = new Panel;
@@ -18,13 +24,22 @@ for (var s = 0; s < screenCount; s++) {
     barre.height = 2 * Math.round(gridUnit * 2.125 / 2);
     barre.floating = false;
     barre.opacity = "translucent";
-    barre.addWidget("org.tippos.menu");
+    var menu = barre.addWidget("org.tippos.menu");
+    barre.addWidget("org.tippos.launcher");          // invisible dans cette barre : il sert à la touche Win, qui ouvre le menu sur l écran de la souris
     barre.addWidget("org.kde.plasma.panelspacer");
     var zone = barre.addWidget("org.kde.plasma.systemtray");
     zone.currentConfigGroup = ["General"];
-    zone.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth", "org.kde.plasma.mediacontroller", "org.kde.plasma.keyboardlayout", "org.kde.plasma.keyboardindicator", "org.kde.plasma.manage-inputmethod", "org.kde.kscreen", "org.kde.plasma.weather"]);
-    zone.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume"]);
-    zone.writeConfig("iconSpacing", 3);
-    barre.addWidget("org.tippos.controle");
+    var copie = 0;
+    if (modele) {
+        modele.currentConfigGroup = ["General"];
+        modele.configKeys.forEach(function (k) { zone.writeConfig(k, modele.readConfig(k)); copie++; });
+    }
+    if (!copie) {
+        zone.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth", "org.kde.plasma.mediacontroller", "org.kde.plasma.keyboardlayout", "org.kde.plasma.keyboardindicator", "org.kde.plasma.manage-inputmethod", "org.kde.kscreen", "org.kde.plasma.weather"]);
+        zone.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume"]);
+        zone.writeConfig("iconSpacing", 3);
+    }
+    var controle = barre.addWidget("org.tippos.controle");
+    touches(controle, menu, 1);
     barre.addWidget("org.tippos.horloge");
 }'

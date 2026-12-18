@@ -42,6 +42,36 @@ changer(f"{N}/global/Globals.qml",
  ("                popup.y = y;\n                if (popup.height > 0) {", "                popup.y = y;\n                popup.tipposY = y;\n                if (popup.height > 0) {"),
  ("visible = (popup.y + popup.height <", "visible = (popup.tipposY + popup.height <"),
  ("visible = (popup.y > screenRect.y", "visible = (popup.tipposY > screenRect.y"))
+# ---- Écran : les bulles s'ouvrent sur l'écran de la souris (KWin : écran actif), pas toujours sur l'écran principal ----
+changer(f"{N}/global/Globals.qml", ("import QtQml\n", "import QtQml\nimport org.kde.plasma.plasma5support as P5Support\n"))
+changer(f"{N}/global/Globals.qml",
+ ("    // Sorts plasmoids based on a heuristic to find a suitable plasmoid to follow when placing popups\n    function ratePlasmoids() {\n",
+  """    // TippOS : l'écran actif de KWin (celui de la souris), demandé à chaque nouvelle bulle ; la bulle suit l'élément de cet écran
+    property string tipposEcran: ""
+    function tipposSurEcran(r) {
+        const e = Qt.application.screens;
+        for (let i = 0; i < e.length; i++) if (e[i].name === tipposEcran) return e[i].geometry.x === r.x && e[i].geometry.y === r.y;
+        return false;
+    }
+    function tipposDemander() { if (Qt.application.screens.length > 1) tipposQuestion.connectSource("qdbus-qt6 org.kde.KWin /KWin activeOutputName"); }
+    property var tipposQuestion: P5Support.DataSource {
+        engine: "executable"
+        onNewData: (source, data) => {
+            disconnectSource(source);
+            const n = String(data.stdout || "").trim();
+            if (n !== "" && n !== globals.tipposEcran) { globals.tipposEcran = n; globals.ratePlasmoids(); }
+        }
+    }
+    property Connections tipposQuand: Connections {
+        target: globals.popupNotificationsModel
+        function onRowsAboutToBeInserted() { globals.tipposDemander(); }
+    }
+
+    // Sorts plasmoids based on a heuristic to find a suitable plasmoid to follow when placing popups
+    function ratePlasmoids() {
+"""),
+ ("            // Prefer plasmoids on primary screen\n            if (plasmoid && plasmoid.containment.screen === 0) {\n                ++score;\n            }\n",
+  "            // Prefer plasmoids on primary screen, then (TippOS) the one on the pointer's screen\n            if (plasmoid && plasmoid.containment.screen === 0) {\n                ++score;\n            }\n            if (plasmoid && globals.tipposSurEcran(plasmoid.containment.screenGeometry)) score += 10;\n"))
 changer(f"{N}/NotificationPopup.qml",
  ("    property int popupWidth\n", """    property int popupWidth
     property real tipposY: 0        // place visée (y peut être en train de glisser vers elle)
