@@ -74,7 +74,8 @@ jobs:
           command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends skopeo; }
           R=${REGISTRE,,}
           for nom in $(jq -r '.[].nom' <<< "$VARIANTES"); do
-            D=$(cat "candidats/candidat-$nom/digest"); T=$(cat "candidats/candidat-$nom/tags")
+            F=$(find candidats -path "*candidat-$nom*" -name digest | head -1); [ -n "$F" ] || { echo "pas de candidat pour $nom"; find candidats; exit 1; }   # avec un seul artefact, pas de sous-dossier
+            D=$(cat "$F"); T=$(cat "$(dirname "$F")/tags")
             # « latest » en dernier : les étiquettes de version existent déjà quand les utilisateurs voient la nouvelle image
             for t in $(tr ' ' '\n' <<< "$T" | grep -vx latest; tr ' ' '\n' <<< "$T" | grep -x latest || true); do
               skopeo copy --all --preserve-digests "docker://$R/$nom@$D" "docker://$R/$nom:$t"
