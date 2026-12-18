@@ -41,7 +41,7 @@ pan = lire(R / "build_files/panneaux.py")
 if "plasmoidContainer.applet // TippOS" not in pan and "plasmoidContainer?.applet // TippOS" not in pan: echecs.append("panneaux.py : « Réseaux » reste deux arrêts de tabulation")
 if re.search(r'visualFocus \? 2 : 0; color: "#6a8dff"', pan) or re.search(r'activeFocus \? 2 : 0; color: "#6a8dff"', pan): echecs.append("panneaux.py : anneau de focus #6a8dff seul, trop pâle en thème clair")
 if 'Accessible.name: text !== "" ? text : i18nd("plasma_applet_org.kde.plasma.volume"' not in pan: echecs.append("panneaux.py : bouton muet du son sans nom")
-if pan.count("border { width: b.visualFocus ? 2 : 0; color: (Kirigami") < 3: echecs.append("panneaux.py : boutons sans anneau de focus lisible")
+if pan.count("border { width: b.visualFocus ? 2 : 0; color: (Kirigami") < 3 or "text.replace(/&(?!&)/g" not in pan: echecs.append("panneaux.py : boutons sans anneau de focus lisible")
 h = lire(P / "org.tippos.horloge/contents/ui/main.qml")
 if "annonce: toolTipMainText" not in h or h.count("Accessible.name: appli.annonce") < 1 or "toolTipSubText: F.heure" not in h: echecs.append("horloge : l'annonce doit donner la date et l'heure")
 if echecs:

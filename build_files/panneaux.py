@@ -142,7 +142,7 @@ T.Button {
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     opacity: enabled ? 1 : .3
-    Accessible.name: text
+    Accessible.name: text.replace(/&(?!&)/g, "")
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
     background: Item {
@@ -150,7 +150,7 @@ T.Button {
             anchors { fill: parent; margins: 1 }
             radius: height / 2
             color: Qt.alpha(Kirigami.Theme.textColor, (b.nu ? 0 : .10) + (b.down || b.checked ? .12 : b.hovered ? .08 : 0))
-            border { width: b.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") }
+            border { width: b.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#9bb0ff" : "#3b5bdb") }
         }
     }
     contentItem: Item { TipTrace { anchors.centerIn: parent; nom: b.icon.name; taille: b.taille; opacity: b.nu && !b.hovered && !b.visualFocus && !b.checked ? .45 : 1 } }
@@ -220,7 +220,7 @@ T.Switch {
     Accessible.name: titre
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
-    background: Rectangle { radius: 14; color: Qt.alpha(Kirigami.Theme.textColor, s.down ? .10 : s.hovered ? .05 : 0); border { width: s.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
+    background: Rectangle { radius: 14; color: Qt.alpha(Kirigami.Theme.textColor, s.down ? .10 : s.hovered ? .05 : 0); border { width: s.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#9bb0ff" : "#3b5bdb") } }
     contentItem: Item {
         Column {
             id: textes
@@ -287,8 +287,8 @@ T.TabButton {
     padding: 6
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
-    Accessible.name: text
-    background: Rectangle { radius: height / 2; color: "transparent"; border { width: t.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
+    Accessible.name: text.replace(/&(?!&)/g, "")
+    background: Rectangle { radius: height / 2; color: "transparent"; border { width: t.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#9bb0ff" : "#3b5bdb") } }
     contentItem: TipTexte { text: t.text; px: 13.5; font.weight: 600; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; elide: Text.ElideRight; opacity: t.checked ? 1 : t.hovered ? .85 : .7 }
 }
 '''
@@ -416,9 +416,9 @@ T.Button {
     implicitWidth: Math.ceil(nom.implicitWidth) + 28; implicitHeight: 34
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
-    Accessible.name: text
+    Accessible.name: text.replace(/&(?!&)/g, "")
     Keys.onReturnPressed: click()
-    background: Rectangle { radius: height / 2; color: Qt.alpha(Kirigami.Theme.textColor, b.down ? .22 : b.hovered ? .17 : .10); border { width: b.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
+    background: Rectangle { radius: height / 2; color: Qt.alpha(Kirigami.Theme.textColor, b.down ? .22 : b.hovered ? .17 : .10); border { width: b.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#9bb0ff" : "#3b5bdb") } }
     contentItem: TipTexte { id: nom; text: b.text.replace(/&(?=\\S)/g, ""); px: 13.5; font.weight: 600; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight }
 }
 '''
@@ -431,9 +431,9 @@ T.Button {
     implicitWidth: 200; implicitHeight: 34
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
-    Accessible.name: text
+    Accessible.name: text.replace(/&(?!&)/g, "")
     Keys.onReturnPressed: click()
-    background: Rectangle { radius: 10; color: Qt.alpha(Kirigami.Theme.textColor, b.down ? .13 : b.hovered || b.visualFocus ? .08 : 0); border { width: b.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
+    background: Rectangle { radius: 10; color: Qt.alpha(Kirigami.Theme.textColor, b.down ? .13 : b.hovered || b.visualFocus ? .08 : 0); border { width: b.visualFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#9bb0ff" : "#3b5bdb") } }
     contentItem: Item {
         TipTrace { id: p; x: 13; anchors.verticalCenter: parent.verticalCenter; nom: b.icon.name; taille: 18; opacity: .75 }
         TipTexte { anchors { left: p.right; leftMargin: 17; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } text: b.text; px: 14; elide: Text.ElideRight }
@@ -1161,7 +1161,7 @@ CURSEUR = '''    // TippOS : piste de 24 px, pictogramme dans la partie remplie,
             height: 24; radius: 12
             color: "white"; opacity: .22
         }
-        Rectangle { anchors { fill: parent; margins: -3 } radius: 15; color: "transparent"; border { width: 2; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } visible: control.visualFocus }
+        Rectangle { anchors { fill: parent; margins: -3 } radius: 15; color: "transparent"; border { width: 2; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#9bb0ff" : "#3b5bdb") } visible: control.visualFocus }
     }
     handle: Item {
         x: control.leftPadding + control.visualPosition * (control.availableWidth - width)
@@ -1294,7 +1294,7 @@ BATTERIE = '''PlasmaComponents3.ItemDelegate {
     text: batteryPrettyName
     padding: 16; topPadding: 14; bottomPadding: 14
     Accessible.description: `${percent.text} ${etatTexte.text}`
-    background: TipCarte { border { width: root.activeFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb") } }
+    background: TipCarte { border { width: root.activeFocus ? 2 : 0; color: (Kirigami.Theme.textColor.hslLightness > .5 ? "#9bb0ff" : "#3b5bdb") } }
 
     // TippOS : une carte par batterie. Celle de l'ordinateur montre son chiffre en grand, les autres leur nom.
     contentItem: ColumnLayout {

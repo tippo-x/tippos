@@ -77,7 +77,7 @@ changer(f"{T}/qml/Task.qml",
         z: 20; anchors { fill: parent; margins: 2 }
         visible: task.activeFocus && !task.inPopup
         radius: 12; color: "transparent"
-        border { width: 2; color: Kirigami.Theme.textColor.hslLightness > .5 ? "#6a8dff" : "#3b5bdb" }
+        border { width: 2; color: Kirigami.Theme.textColor.hslLightness > .5 ? "#9bb0ff" : "#3b5bdb" }
     }
 """),
  ("property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect", "property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect && !(task.tasksRoot.tipposLoupe && !task.inPopup)"),
