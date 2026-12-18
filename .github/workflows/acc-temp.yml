@@ -14,9 +14,9 @@ jobs:
           P=system_files/usr/share/plasma/plasmoids
           for v in avant apres; do
             M=(); [ $v = apres ] && for d in controle launcher horloge menu; do M+=(-v "$PWD/$P/org.tippos.$d:/usr/share/plasma/plasmoids/org.tippos.$d:ro"); done
-            sudo docker run --rm --user 0 "${M[@]}" -v "$PWD/acc-temp:/acc:ro" -v "$PWD/sortie:/sortie" -e OUT=/sortie/arbre-$v.txt ghcr.io/tippo-x/tippos-amd:essai bash /acc/run.sh org.tippos.controle org.tippos.launcher org.tippos.horloge || true
+            sudo docker run --rm --user 0 "${M[@]}" -v "$PWD/acc-temp:/acc:ro" -v "$PWD/sortie:/sortie" ghcr.io/tippo-x/tippos-amd:essai bash -c 'for p in controle launcher horloge; do OUT=/sortie/arbre-'$v'-$p.txt bash /acc/run.sh org.tippos.$p; done' || true
           done
-          head -c 3000 sortie/arbre-avant.txt
+          ls sortie
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: arbre, path: sortie }
