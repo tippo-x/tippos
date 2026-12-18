@@ -216,20 +216,20 @@ def visite():
         s.reposer("A")
     fenetre_deplacee("fichiers", "Fichiers (Wayland)", "dolphin", "dolphin"); fenetre_deplacee("jeux", "Jeux (appli TippOS)", "tippos-jeux", "jeux")
     # Applis X11 : Qt forcé sur xcb, plus ce que l'image offre (xterm, xeyes…) ; passe 1 avec le réglage de l'image, passe 2 avec --xwayland
-    d = dans_session("ls /tmp/.X11-unix | head -1 | sed 's/X/:/'") or ":0"; print(f"   DISPLAY X11 : {d}", flush=True)
+    d = dans_session("ls /tmp/.X11-unix | head -1 | sed 's/X/:/'") or ":0"; xa = dans_session("ls -d /run/user/$(id -u)/xauth_* | head -1"); print(f"   DISPLAY X11 : {d}, autorisation : {xa}", flush=True)          # Xwayland refuse les clients sans son fichier d'autorisation
     outils = vm.sh("for c in xterm xeyes xclock xmessage xdpyinfo xrandr xprop steam; do command -v $c || echo \"absent : $c\"; done; flatpak list --app --columns=application 2>/dev/null | head -20") or ""; constats.append("outils X11 : " + outils.replace("\n", " ; "))
     for passe in (1, 2):
         if passe == 2:
             if not o.xwayland: break
             g, c = o.xwayland.split("=")[0].split("/"); v = o.xwayland.split("=", 1)[1]
             print("   réglage X11 :", dans_session(f"kwriteconfig6 --file kwinrc --group {g} --key {c} {v}; qdbus-qt6 org.kde.KWin /KWin reconfigure; sleep 3; pkill Xwayland; sleep 3"), flush=True); time.sleep(5)
-        env = f"--setenv=DISPLAY={d} --setenv=QT_QPA_PLATFORM=xcb --setenv=GDK_BACKEND=x11"
-        constats.append(f"X11 passe {passe} : " + (dans_session(f"DISPLAY={d} xdpyinfo | grep -E 'dimensions|resolution' | tr -s ' ' | tr '\\n' ';'; DISPLAY={d} xrdb -query | grep -i dpi | tr '\\n' ';'; kreadconfig6 --file kwinrc --group Xwayland --key Scale; kreadconfig6 --file kwinrc --group Xwayland --key XwaylandClientsScale", 30) or "?").replace("\n", " ; "))
+        env = f"--setenv=DISPLAY={d} --setenv=XAUTHORITY={xa} --setenv=QT_QPA_PLATFORM=xcb --setenv=GDK_BACKEND=x11"
+        constats.append(f"X11 passe {passe} : " + (dans_session(f"export DISPLAY={d} XAUTHORITY={xa}; xdpyinfo | grep -E 'dimensions|resolution' | tr -s ' ' | tr '\\n' ';'; xrdb -query | grep -i dpi | tr '\\n' ';'; kreadconfig6 --file kwinrc --group Xwayland --key Scale; kreadconfig6 --file kwinrc --group Xwayland --key XwaylandClientsScale", 30) or "?").replace("\n", " ; "))
         # xmessage : un client X11 qui ne sait rien de l'échelle (comme Steam ou un vieux jeu) ; c'est lui qui montre si le système l'agrandit net, flou, ou pas du tout
-        fenetre_deplacee(f"xmessage-p{passe}", f"xmessage, client X11 sans échelle (passe {passe})", "xmessage -geometry 800x400 -center 'Netteté : Hello World 0123456789. Le vif renard brun saute par-dessus le chien paresseux.'", "xmessage", f"--setenv=DISPLAY={d}")
+        fenetre_deplacee(f"xmessage-p{passe}", f"xmessage, client X11 sans échelle (passe {passe})", "xmessage -geometry 800x400 -center 'Netteté : Hello World 0123456789. Le vif renard brun saute par-dessus le chien paresseux.'", "xmessage", f"--setenv=DISPLAY={d} --setenv=XAUTHORITY={xa}")
         fenetre_deplacee(f"x11-fichiers-p{passe}", f"Fichiers en X11 (passe {passe})", "dolphin", "dolphin", env); fenetre_deplacee(f"x11-jeux-p{passe}", f"Jeux en X11 (passe {passe})", "tippos-jeux", "jeux", env)
-        if "xterm" in outils and "absent : xterm" not in outils: fenetre_deplacee(f"xterm-p{passe}", f"xterm (passe {passe})", f"xterm -fa Monospace -fs 14 -geometry 70x20 -e 'echo Netteté Hello World 0123456789; sleep 600'", "xterm", f"--setenv=DISPLAY={d}")
-        if passe == 1 and "absent : xeyes" not in outils and "xeyes" in outils: fenetre_deplacee("xeyes", "xeyes", "xeyes", "xeyes", f"--setenv=DISPLAY={d}")
+        if "xterm" in outils and "absent : xterm" not in outils: fenetre_deplacee(f"xterm-p{passe}", f"xterm (passe {passe})", f"xterm -fa Monospace -fs 14 -geometry 70x20 -e 'echo Netteté Hello World 0123456789; sleep 600'", "xterm", f"--setenv=DISPLAY={d} --setenv=XAUTHORITY={xa}")
+        if passe == 1 and "absent : xeyes" not in outils and "xeyes" in outils: fenetre_deplacee("xeyes", "xeyes", "xeyes", "xeyes", f"--setenv=DISPLAY={d} --setenv=XAUTHORITY={xa}")
 
 def bureau_pret(delai=240):
     attendre(etat_session, delai, "ouverture de la session", 2)
