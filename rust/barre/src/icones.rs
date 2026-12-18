@@ -62,7 +62,7 @@ impl App {
         if e.version != self.zone_vue { self.zone_vue = e.version; self.cache.clear(); self.survol = None }
         let c = self.couleurs;
         for (k, (cible, cx)) in cellules(self.x0, &e).into_iter().enumerate() {
-            let taille = if cible == Cible::Controle { 18. } else { TAILLE };
+            let taille = if cible == Cible::Controle { 16. } else { TAILLE };
             let n = (taille * s).round() as u32;
             if self.survol == Some(k) {
                 let appuye = self.appui_zone.is_some_and(|(a, _)| a == k);
