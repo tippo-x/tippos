@@ -50,6 +50,11 @@ RimSpecular=false
 EdgeLighting=false
 EdgeLightingDock=false
 
+# Changement de bureau virtuel : sans la bande noire de 45 px entre deux bureaux
+[Effect-slide]
+HorizontalGap=0
+VerticalGap=0
+
 [Effect-magiclamp]
 AnimationDuration=250
 
