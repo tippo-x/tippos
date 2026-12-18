@@ -174,36 +174,77 @@ for f in ("Main.qml", "Secours.qml", "Barre.qml", "Rond.qml", "titres.js"): shut
 
 # ---- 3. Le programme : notre écran d'abord, celui de KWin si le nôtre ne s'ouvre pas
 def classe(t): return t.replace("OverviewEffect", "VueTippos").replace("OverviewConfig", "ReglagesVue")
-h = changer("overvieweffect.h", lire(f"{VUE}/overvieweffect.h"), ("    void deactivateNow();\n", "    void deactivateNow();\n    void revenir();\n"),
-            ("    QTimer *m_shutdownTimer;\n", "    QTimer *m_shutdownTimer;\n    bool m_origine = false;\n"))
+h = changer("overvieweffect.h", lire(f"{VUE}/overvieweffect.h"), ("    void deactivateNow();\n", "    void deactivateNow();\n    bool voulue() const;\n    void lancer();\n    void charger();\n    void revenir();\n"),
+            ("    QTimer *m_shutdownTimer;\n", "    QTimer *m_shutdownTimer;\n    bool m_origine = false;\n    bool m_charge = false;\n    QQmlComponent *m_coquille = nullptr;\n    QQmlComponent *m_avance = nullptr;\n"))
 c = lire(f"{VUE}/overvieweffect.cpp")
 charge = bloc("overvieweffect.cpp", c, "    auto delegate = new QQmlComponent(effects->qmlEngine(), this);\n", "}\n\nOverviewEffect::~OverviewEffect()")
 c = changer("overvieweffect.cpp", c,
-    (charge, '''    auto delegate = new QQmlComponent(effects->qmlEngine(), this);
-    connect(delegate, &QQmlComponent::statusChanged, this, [this, delegate]() {
-        if (delegate->isError()) {
-            qWarning() << "Vue TippOS :" << delegate->errorString();
-            revenir();
-        }
-    });
-    delegate->loadFromModule(QStringLiteral("org.tippos.vue"), QStringLiteral("Main"), QQmlComponent::Asynchronous);
-    if (!m_origine) {
-        setDelegate(delegate);
-    }
+    # Rien n'est lu au démarrage de KWin : l'écran, ses modules QML et ses vignettes n'existent qu'à la première ouverture
+    (charge, "    // Vue TippOS : le QML n'est lu qu'à la première ouverture (charger), puis reste en mémoire pour les suivantes\n"),
+    ("            setRunning(true);\n", "            lancer();\n", 2),
+    ("        if (m_overviewState->status() == EffectTogglableState::Status::Inactive) {\n            setRunning(false);\n",
+     "        if (m_overviewState->status() == EffectTogglableState::Status::Inactive) {\n            setRunning(false);\n            // Les vignettes et la scène viennent d'être détruites : rendre au système la mémoire qu'elles ont laissée dans le tas de KWin\n            effects->qmlEngine()->collectGarbage();\n            malloc_trim(0);\n"),
+    ("#include <QAction>\n", "#include <QAction>\n#include <QQmlEngine>\n#include <malloc.h>\n"),
+    ("void OverviewEffect::cycle()\n", '''bool OverviewEffect::voulue() const
+{
+    using S = EffectTogglableState::Status;
+    const auto actif = [](S s) {
+        return s == S::Activating || s == S::Active;
+    };
+    return actif(m_overviewState->status()) || actif(m_gridState->status());
+}
 
-    // Main.qml n'est qu'une coquille : préparer la vraie vue en arrière-plan, pour que le premier Win+W n'attende pas sa lecture
-    auto avance = new QQmlComponent(effects->qmlEngine(), this);
-    avance->loadFromModule(QStringLiteral("org.tippos.vue"), QStringLiteral("Vue"), QQmlComponent::Asynchronous);
-'''),
-    ("void OverviewEffect::cycle()\n", '''void OverviewEffect::revenir()
+// Démarre l'effet si la vue est prête ; sinon la lit en arrière-plan (KWin ne gèle pas) et démarre dès qu'elle l'est
+void OverviewEffect::lancer()
+{
+    if (isRunning()) {
+        return;
+    }
+    if (delegate() && delegate()->isReady()) {
+        setRunning(true);
+        return;
+    }
+    charger();
+}
+
+void OverviewEffect::charger()
+{
+    if (m_charge) {
+        return;
+    }
+    m_charge = true;
+    m_coquille = new QQmlComponent(effects->qmlEngine(), this);
+    // Main.qml n'est qu'une coquille : la vraie vue est lue en même temps, pour que la première ouverture n'attende qu'une fois
+    m_avance = new QQmlComponent(effects->qmlEngine(), this);
+    auto fini = [this]() {
+        if (!m_charge || m_coquille->isLoading() || m_avance->isLoading()) {
+            return;
+        }
+        m_charge = false;
+        if (m_coquille->isError()) {
+            qWarning() << "Vue TippOS :" << m_coquille->errorString();
+            revenir();
+        } else if (!m_origine) {
+            setDelegate(m_coquille);
+        }
+        if (voulue() && delegate() && delegate()->isReady()) {
+            lancer();
+        }
+    };
+    m_coquille->loadFromModule(QStringLiteral("org.tippos.vue"), QStringLiteral("Main"), QQmlComponent::Asynchronous);
+    m_avance->loadFromModule(QStringLiteral("org.tippos.vue"), QStringLiteral("Vue"), QQmlComponent::Asynchronous);
+    connect(m_coquille, &QQmlComponent::statusChanged, this, fini);
+    connect(m_avance, &QQmlComponent::statusChanged, this, fini);
+    fini();
+}
+
+void OverviewEffect::revenir()
 {
     if (m_origine) {
         return;
     }
     m_origine = true;
     qWarning() << "Vue TippOS : reprise de la vue d'ensemble de KWin";
-    m_gridState->deactivate();
-    deactivateNow();
     auto origine = new QQmlComponent(effects->qmlEngine(), this);
     origine->loadFromModule(QStringLiteral("org.kde.kwin.overview"), QStringLiteral("Main"));
     setDelegate(origine);

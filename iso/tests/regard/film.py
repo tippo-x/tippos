@@ -213,6 +213,7 @@ def tout_filmer():
         for n, c in (("fichiers", "dolphin"), ("jeux", "tippos-jeux")): lancer(f"--unit=regard-{n} {c}"); attendre(lambda: any(n[:4] in w[0].lower() or c.split("-")[-1] in w[0].lower() for w in fenetres().values()), 45, f"{c} ne s'ouvre pas", .5)
         coin(); calme(); filmer("alttab-ouvre", "Alt+Tab", R.alt_tab, duree=1.5); filmer("alttab-ferme", "Alt+Tab : choix", lambda: R.appuyer("alt", False), duree=1)
         filmer("vue-ouvre", "Vue d'ensemble", lambda: vm.touche("meta_l", "z"), duree=1.5); filmer("vue-ferme", "Vue d'ensemble : retour", lambda: vm.touche("esc"), duree=1)
+        filmer("vue-ouvre-2", "Vue d'ensemble : deuxième ouverture", lambda: vm.touche("meta_l", "z"), duree=1.5); filmer("vue-ferme-2", "Vue d'ensemble : deuxième retour", lambda: vm.touche("esc"), duree=1)
         filmer("bureau-montre", "Montrer le bureau", lambda: rac("MinimizeAll"), duree=1); filmer("bureau-remet", "Remettre les fenêtres", lambda: rac("MinimizeAll"), duree=1)
     def applis():
         lancer("--unit=regard-aide tippos-aide"); attendre(lambda: any("aide" in w[0].lower() for w in fenetres().values()), 45, "l'Aide ne s'ouvre pas", .5); calme()

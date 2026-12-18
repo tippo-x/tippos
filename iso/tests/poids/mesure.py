@@ -142,6 +142,17 @@ def endurance():
         R["tours"] = i + 1
     vm.capture("apres-les-tours"); print(f"── endurance : {R['tours']} tours, même KWin, écran vivant ; programmes plantés : {plantes()}", flush=True)
     for n in (2, 3): redemarrer(); connexion(n); bureau_pret(); print(f"── connexion {n} réussie", flush=True)
+def vue():
+    """Mémoire de KWin au repos, pendant la vue d'ensemble (Win+W), puis après sa fermeture ; deux ouvertures de suite. Médiane sur les tours."""
+    touche = lambda n: dans_session(f"busctl --user call org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component invokeShortcut s '{n}'")
+    poids = lambda: round(releve("court", 6, "kwin_wayland", delai=40)["kwin_wayland"]["Pss"] / 1024, 1)
+    R["vue"] = {k: [] for k in ("repos", "ouverte", "fermee", "rouverte", "refermee")}; V = R["vue"]
+    for tour in range(o.tours):
+        redemarrer(); bureau_pret(); time.sleep(40); V["repos"].append(poids())
+        touche("Overview"); time.sleep(5); vm.capture(f"vue-ouverte-{tour}"); V["ouverte"].append(poids()); touche("Overview"); time.sleep(6); V["fermee"].append(poids())
+        touche("Overview"); time.sleep(4); vm.capture(f"vue-rouverte-{tour}"); V["rouverte"].append(poids()); touche("Overview"); time.sleep(6); V["refermee"].append(poids())
+        print(f"── tour {tour + 1} :", {k: v[-1] for k, v in V.items()}, "; journal :", vm.sh("journalctl -b --no-pager | grep -a 'Vue TippOS' | tail -3"), flush=True); garder("vue", V)
+    print("── médianes (Mo, KWin) :", {k: statistics.median(v) for k, v in V.items()}, flush=True)
 def attente():
     """L'écran d'attente part-il trop tôt ou trop tard ? Filme la fin : quand s'en va-t-il, et quelque chose bouge-t-il encore après ?"""
     import numpy as np
@@ -156,7 +167,7 @@ def attente():
             # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
             vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
-modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
+modes = {"releve": releve_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "vue": vue, "pr": pr, "endurance": endurance}
 
 def bilan():
     L = []; med = statistics.median
