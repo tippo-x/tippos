@@ -58,7 +58,7 @@ jobs:
         env:
           OUV_ONLY: reglages
           OUV_PHASES: ${{ matrix.variante == 'temps' && 'froid,chaud,sanscache' || 'froid,chaud' }}
-          OUV_ENV: ${{ matrix.variante == 'diag' && 'QT_DEBUG_PLUGINS=1 QSG_INFO=1 QT_LOGGING_RULES=qt.qml.diskcache=true' || '' }}
+          OUV_ENV: ${{ matrix.variante == 'diag' && 'strace -f -ttt -e trace=openat,execve -o /tmp/st-$(date +%s%N).txt' || '' }}
           OUV_DIAG: ${{ matrix.variante == 'diag' && 'iso/tests/poids/diag-reglages.py' || '' }}
         run: mkdir -p sortie && python3 -B iso/tests/poids/mesure.py --disque /tmp/disque/tippos.raw --sortie sortie --mode ouvertures --tours ${{ matrix.variante == 'temps' && 3 || 1 }} --fin "$FIN" | tee sortie/journal.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
