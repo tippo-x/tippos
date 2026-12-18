@@ -4,8 +4,16 @@
 # Mesuré le 2026-12-17 (VM, disque lent) : 150 s de l'allumage au bureau, la connexion n'apparaissait qu'à la 96e seconde, après Internet et un contrôle de santé.
 D=${1:-/usr/lib/systemd/system}; S=/usr/lib/systemd/system
 # 1. Inutiles pour presque tout le monde, et personne ne les attend : arrêtés (chacun reste installé, et se relance à la main)
-INUTILES="input-remapper lvm2-monitor lvm-devices-import mcelog gssproxy sssd rpc-statd-notify kmsconvt@tty1 systemd-homed systemd-homed-activate uresourced vboxservice vmtoolsd vgauthd incus-workaround systemd-pstore ds-inhibit"
+INUTILES="lvm2-monitor lvm-devices-import mcelog gssproxy sssd rpc-statd-notify kmsconvt@tty1 systemd-homed systemd-homed-activate uresourced vboxservice vmtoolsd vgauthd incus-workaround systemd-pstore ds-inhibit"
 for u in $INUTILES; do systemctl disable "$u.service" 2>/dev/null; done
+# Boutons de souris et touches remappés (input-remapper) : son service ne démarre que si quelqu'un l'a déjà réglé.
+#    Avant : éteint pour tous, donc les réglages faits dans l'appli étaient perdus à chaque redémarrage.
+mkdir -p "$D/input-remapper.service.d"; cat > "$D/input-remapper.service.d/10-tippos.conf" <<'U'
+[Unit]
+# /home mène à /var/home ; « | » : une seule des deux suffit
+ConditionPathExistsGlob=|/var/home/*/.config/input-remapper-2/config.json
+ConditionPathExistsGlob=|/home/*/.config/input-remapper-2/config.json
+U
 # 2. Utiles, mais pas avant le bureau : lancés 25 secondes après le démarrage, sans se bousculer
 APRES="tuned.service tuned-ppd.service ModemManager.service smartd.service bootloader-update.service cardwired.service thermald.service intel_lpmd.service lm_sensors.service cups.service cups.path avahi-daemon.service chronyd.service auditd.service firewalld.service tippos-variante.service"
 GARDES="firewalld.service auditd.service"          # sécurité : jamais repoussés
@@ -100,6 +108,22 @@ AccuracySec=1s
 [Install]
 WantedBy=plasma-workspace.target
 U
+# Remplace le lanceur d'input-remapper retiré plus haut : il réapplique les réglages du compte à l'ouverture, seulement pour qui en a fait
+cat > "$G/tippos-input-remapper.service" <<'U'
+[Unit]
+Description=TippOS : boutons et touches remappés (input-remapper), réappliqués à l'ouverture de la session
+ConditionPathExists=%h/.config/input-remapper-2/config.json
+After=graphical-session.target
+[Service]
+Type=oneshot
+TimeoutStartSec=30
+ExecStart=-/usr/bin/input-remapper-control --command stop-all
+ExecStart=/usr/bin/input-remapper-control --command autoload
+Slice=background.slice
+[Install]
+WantedBy=plasma-workspace.target
+U
+systemctl --global enable tippos-input-remapper.service
 [ "$D" = "$S" ] && rm -f /etc/xdg/autostart/org.kde.kdeconnect.daemon.desktop
 systemctl --global enable tippos-kdeconnect.timer
 # Son icône le réveillait à chaque ouverture : elle n'apparaît plus que s'il tourne déjà
