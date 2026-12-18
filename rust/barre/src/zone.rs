@@ -1,10 +1,13 @@
 //! La zone d'icônes : hôte StatusNotifierItem, menus dbusmenu, batterie (UPower), réseau (NetworkManager) et son (pactl).
 //! Tout se passe dans deux fils qui dorment sur un message D-Bus ou une ligne de `pactl subscribe` ; le fil principal n'est réveillé que par un octet sur une paire de sockets.
-use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::unix::net::UnixStream, process::{Command, Stdio}, sync::{Arc, Mutex}, thread};
+use std::{collections::HashMap, io::{BufRead, BufReader, Write}, os::unix::net::UnixStream, process::{Command, Stdio}, sync::{Arc, Mutex, OnceLock, mpsc}, thread};
 use zbus::{blocking::{Connection, MessageIterator}, message::Type as Genre, proxy::CacheProperties, zvariant::{OwnedObjectPath, OwnedValue, Value}};
 
 const OBSERVATEUR: &str = "org.kde.StatusNotifierWatcher";
 const BUS: &str = "org.freedesktop.DBus";
+
+/// Journal bavard (TIPPOS_JOURNAL) : chaque signal D-Bus reçu est écrit, pour voir qui réveille le programme.
+fn journal() -> bool { static J: OnceLock<bool> = OnceLock::new(); *J.get_or_init(|| std::env::var_os("TIPPOS_JOURNAL").is_some()) }
 
 type Pixmap = (i32, i32, Vec<u8>); // largeur, hauteur, ARGB 32 bits dans l'ordre du réseau
 
@@ -84,6 +87,32 @@ fn proprietaire(c: &Connection, nom: &str) -> Option<String> {
     c.call_method(Some(BUS), "/org/freedesktop/DBus", Some(BUS), "GetNameOwner", &(nom,)).ok()?.body().deserialize::<String>().ok()
 }
 
+// ─── Notre propre StatusNotifierWatcher, quand plasmashell (ou kded) n'a pas pris le nom ───
+type Liste = Arc<Mutex<Vec<String>>>;
+struct Observateur { items: Liste, hotes: Liste, tx: mpsc::Sender<String> }
+#[zbus::interface(name = "org.kde.StatusNotifierWatcher")]
+impl Observateur {
+    /// `service` est un chemin (« /SNI1 », l'expéditeur est alors le nom) ou un nom de bus (le chemin est « /StatusNotifierItem »).
+    fn register_status_notifier_item(&self, #[zbus(header)] h: zbus::message::Header<'_>, service: &str) {
+        let cle = if service.starts_with('/') { format!("{}{service}", h.sender().map(|s| s.as_str()).unwrap_or_default()) } else if service.contains('/') { service.to_owned() } else { format!("{service}/StatusNotifierItem") };
+        if cle.starts_with('/') { return } // expéditeur inconnu
+        let nouveau = self.items.lock().is_ok_and(|mut l| if l.contains(&cle) { false } else { l.push(cle.clone()); true });
+        if nouveau { let _ = self.tx.send(cle); }
+    }
+    fn register_status_notifier_host(&self, service: &str) { if let Ok(mut l) = self.hotes.lock() && !l.iter().any(|h| h == service) { l.push(service.to_owned()) } }
+    #[zbus(property)] fn registered_status_notifier_items(&self) -> Vec<String> { self.items.lock().map(|l| l.clone()).unwrap_or_default() }
+    #[zbus(property)] fn is_status_notifier_host_registered(&self) -> bool { true } // la barre est elle-même l'hôte
+    #[zbus(property)] fn protocol_version(&self) -> i32 { 0 }
+}
+/// Prend le nom d'observateur s'il est libre. Vrai si c'est nous.
+fn reclamer(c: &Connection) -> bool {
+    use zbus::fdo::{RequestNameFlags, RequestNameReply};
+    matches!(c.request_name_with_flags(OBSERVATEUR, RequestNameFlags::DoNotQueue.into()), Ok(RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner))
+}
+fn emettre(c: &Connection, membre: &str, valeur: &str) {
+    let _ = c.emit_signal(None::<&str>, "/StatusNotifierWatcher", OBSERVATEUR, membre, &(valeur,));
+}
+
 // ─── Icônes des applis ───
 fn lire_item(c: &Connection, cle: &str) -> Option<Item> {
     let (bus, chemin) = match cle.find('/') { Some(i) => (&cle[..i], &cle[i..]), None => (cle, "/StatusNotifierItem") };
@@ -160,7 +189,20 @@ fn surveiller(c: Connection, e: Partage, r: Arc<UnixStream>) {
     let flux = MessageIterator::from(c.clone()); // ouvert avant les premières lectures : aucun changement n'est perdu
     let hote = format!("org.kde.StatusNotifierHost-{}", std::process::id());
     let _ = c.request_name(hote.as_str());
-    enregistrer(&c, &hote, &e, &r);
+    // Observateur : celui de Plasma s'il existe, sinon le nôtre
+    let (items, hotes): (Liste, Liste) = Default::default();
+    let (tx, rx) = mpsc::channel::<String>();
+    let _ = c.object_server().at("/StatusNotifierWatcher", Observateur { items: items.clone(), hotes, tx });
+    let moi = c.unique_name().map(|n| n.to_string()).unwrap_or_default();
+    let mut proprietaire_nous = reclamer(&c);
+    if journal() { eprintln!("observateur : {}", if proprietaire_nous { "c'est nous" } else { "celui de Plasma" }) }
+    {
+        let (c, e, r) = (c.clone(), e.clone(), r.clone());
+        let _ = thread::Builder::new().name("zone-inscrits".into()).stack_size(512 << 10).spawn(move || {
+            for cle in rx { emettre(&c, "StatusNotifierItemRegistered", &cle); if journal() { eprintln!("observateur : inscrit {cle}") } ajouter(&c, &cle, &e, &r) }
+        });
+    }
+    if !proprietaire_nous { enregistrer(&c, &hote, &e, &r) } else { emettre(&c, "StatusNotifierHostRegistered", "") }
     for m in flux {
         let Ok(m) = m else { continue };
         let h = m.header();
@@ -168,16 +210,26 @@ fn surveiller(c: Connection, e: Partage, r: Arc<UnixStream>) {
         let (interface, membre) = (h.interface().map(|i| i.as_str().to_owned()).unwrap_or_default(), h.member().map(|i| i.as_str().to_owned()).unwrap_or_default());
         let (chemin, expediteur) = (h.path().map(|p| p.as_str().to_owned()).unwrap_or_default(), h.sender().map(|s| s.as_str().to_owned()).unwrap_or_default());
         drop(h);
+        if journal() { eprintln!("dbus : {interface}.{membre} de {expediteur} {chemin}") }
         match (interface.as_str(), membre.as_str()) {
             ("org.kde.StatusNotifierItem", _) => {
                 let cle = e.lock().ok().and_then(|e| e.items.iter().find(|x| x.proprietaire == expediteur && x.chemin == chemin).map(|x| x.cle.clone()));
                 if let Some(cle) = cle { ajouter(&c, &cle, &e, &r) }
             }
-            (OBSERVATEUR, "StatusNotifierItemRegistered") => if let Ok((s,)) = m.body().deserialize::<(String,)>() { ajouter(&c, &s, &e, &r) },
-            (OBSERVATEUR, "StatusNotifierItemUnregistered") => if let Ok((s,)) = m.body().deserialize::<(String,)>() { retirer(&e, &r, |x| x.cle == s) },
+            (OBSERVATEUR, "StatusNotifierItemRegistered") if !proprietaire_nous => if let Ok((s,)) = m.body().deserialize::<(String,)>() { ajouter(&c, &s, &e, &r) },
+            (OBSERVATEUR, "StatusNotifierItemUnregistered") if !proprietaire_nous => if let Ok((s,)) = m.body().deserialize::<(String,)>() { retirer(&e, &r, |x| x.cle == s) },
             (BUS, "NameOwnerChanged") => if let Ok((nom, ancien, nouveau)) = m.body().deserialize::<(String, String, String)>() {
-                if nouveau.is_empty() { retirer(&e, &r, |x| x.proprietaire == ancien || x.bus == nom) }
-                else if nom == OBSERVATEUR { enregistrer(&c, &hote, &e, &r) }
+                if nom == OBSERVATEUR {
+                    if nouveau == moi { continue }
+                    if nouveau.is_empty() { proprietaire_nous = reclamer(&c); if journal() { eprintln!("observateur : parti, {}", if proprietaire_nous { "repris par nous" } else { "pris par un autre" }) } if proprietaire_nous { emettre(&c, "StatusNotifierHostRegistered", "") } else { enregistrer(&c, &hote, &e, &r) } }
+                    else { proprietaire_nous = false; enregistrer(&c, &hote, &e, &r) }
+                } else if nouveau.is_empty() {
+                    retirer(&e, &r, |x| x.proprietaire == ancien || x.bus == nom);
+                    if proprietaire_nous {
+                        let partis: Vec<String> = items.lock().map(|mut l| { let (p, g): (Vec<String>, Vec<String>) = l.drain(..).partition(|s| s.starts_with(&format!("{nom}/"))); *l = g; p }).unwrap_or_default();
+                        for s in partis { emettre(&c, "StatusNotifierItemUnregistered", &s) }
+                    }
+                }
             },
             _ => {}
         }

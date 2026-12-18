@@ -98,6 +98,30 @@ def vues():
     dans_session("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence clair", 60); time.sleep(4); kde_puis_rust("clair"); rust_stop()
     dans_session("systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence sombre", 60); time.sleep(4)
 
+def reveils():
+    """Qui réveille la barre Rust au repos : réveils par fil, puis événements Wayland et signaux D-Bus reçus."""
+    plasma("sans barre ni Dock"); vm.souris(*REPOS); rust(); time.sleep(20); r = pese(0, 45, "tippos-barre", "kwin_wayland", "plasmashell")
+    print("RÉVEILS par fil, 45 s :", json.dumps({k: [v["reveils"], v.get("reveils_par_fil")] for k, v in r.items() if isinstance(v, dict) and "reveils" in v}, ensure_ascii=False), flush=True)
+    rust("-E WAYLAND_DEBUG=1 "); time.sleep(20); dans_session("date +%s > /var/tmp/barre/t0"); time.sleep(40)
+    j = dans_session("journalctl --user -u tippos-barre --no-pager -o cat --since '-40s'") or ""
+    ev = [re.sub(r"^\[[^\]]*\]\s*", "", l) for l in j.splitlines()]
+    from collections import Counter
+    c = Counter(re.sub(r"@\d+", "", re.sub(r"\(.*", "", l))[:90] for l in ev)
+    print("RÉVEILS événements en 40 s :", c.most_common(14), flush=True); print("\n".join(l for l in ev if l.startswith("dbus"))[:2000], flush=True)
+    rust_stop()
+def observateur():
+    """Notre propre StatusNotifierWatcher : on libère celui de KDE, la barre le reprend, les fausses applis se réinscrivent chez elle."""
+    plasma("sans barre ni Dock"); rust(); time.sleep(5)
+    prop = lambda: dans_session("busctl --user list --no-pager | grep -E 'StatusNotifierWatcher|tippos|kded'")
+    print("observateur avant :", prop(), flush=True)
+    print("modules kded :", dans_session("qdbus-qt6 org.kde.kded6 /kded org.kde.kded6.loadedModules"), flush=True)
+    print("déchargé :", dans_session("qdbus-qt6 org.kde.kded6 /kded org.kde.kded6.unloadModule statusnotifierwatcher"), flush=True); time.sleep(8)
+    print("observateur après :", prop(), flush=True)
+    print(dans_session("busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems"), flush=True)
+    vm.souris(*REPOS); garder("observateur-rust")
+    print(dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 25 | grep -v images"), flush=True)
+    rust_stop(); print("rechargé :", dans_session("qdbus-qt6 org.kde.kded6 /kded org.kde.kded6.loadModule statusnotifierwatcher"), flush=True)
+
 def zones(a): return np.concatenate([a[:34, :400].reshape(-1, 3), a[:34, 1760:].reshape(-1, 3), a[1010:1072, 746:1175].reshape(-1, 3)])
 def apparition(arreter, demarrer):
     """Temps entre la demande de lancement et la barre et le Dock complets à l'écran, vu de l'extérieur."""
@@ -147,6 +171,9 @@ def tout():
     time.sleep(10); dans_session("kbuildsycoca6 2>/dev/null", 60); dans_session("systemctl --user stop plasma-plasmashell", 60); sauver("/var/tmp/barre/0.cfg"); print(vm.sh(f"cat {RC}"), flush=True)
     try: vues()
     except Exception: traceback.print_exc()
+    for f in (reveils, observateur):
+        try: f()
+        except Exception: traceback.print_exc()
     if o.mesures: mesures()
 try: tout(); code = 0
 except Exception: traceback.print_exc(); code = 1; vm.eteinte() or vm.capture("echec")

@@ -182,7 +182,8 @@ impl App {
         let base = (22. * s).round() as i32;
         let t = self.texte.ligne_bornee(&self.titre, 14. * s, 600., 320. * s);
         self.texte.ecrire(p, &t, 52. * s, base, c.texte);
-        let t = self.texte.mettre_en_ligne(&self.heure, 14. * s, 600., true);
+        let (jour, heure) = self.heure.rsplit_once('\u{2002}').unwrap_or(("", &self.heure));
+        let t = self.texte.date_heure(jour, heure, 14. * s, 600.);
         self.texte.ecrire(p, &t, l - 14.75 * s - t.largeur, base, c.texte);
         self.x0 = (l - 14.75 * s - t.largeur) / s;
         self.dessiner_zone(p, s);

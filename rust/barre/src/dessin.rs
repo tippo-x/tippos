@@ -182,6 +182,15 @@ impl Texte {
         }
         Ligne { lettres: l, largeur: x, taille, graisse }
     }
+    /// « ven. 18 déc.  03:06 » comme l'horloge de KDE : les chiffres de même largeur seulement dans l'heure, pas dans la date (sinon elle est 9 px plus large).
+    pub fn date_heure(&mut self, jour: &str, heure: &str, taille: f32, graisse: f32) -> Ligne {
+        let mut a = self.mettre_en_ligne(&format!("{jour}\u{2002}"), taille, graisse, false);
+        let b = self.mettre_en_ligne(heure, taille, graisse, true);
+        let x = a.largeur;
+        a.lettres.extend(b.lettres.into_iter().map(|l| Lettre { x: l.x + x, ..l }));
+        a.largeur += b.largeur;
+        a
+    }
     /// Coupe avec « … » au-delà de `max`.
     pub fn ligne_bornee(&mut self, texte: &str, taille: f32, graisse: f32, max: f32) -> Ligne {
         let mut l = self.mettre_en_ligne(texte, taille, graisse, false);
