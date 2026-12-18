@@ -78,7 +78,7 @@ T.AbstractButton {
             color: "transparent"
             fillMode: Image.PreserveAspectCrop
             sourceSize.width: 400
-            source: root.sombre ? "file:///usr/share/wallpapers/TippOS/contents/images_dark/3840x2160.jpg" : root.dessine ? "" : metaData.preview
+            source: root.sombre ? "file:///usr/share/tippos/reglages/apercu-sombre.jpg" : root.dessine ? "" : metaData.preview
         }
         Rectangle {
             anchors.fill: parent
