@@ -71,6 +71,8 @@ static void suivreClavier(QQuickWindow *f) {
 }
 
 int main(int argc, char **argv) {
+    // Rendu sur le fil principal : ces fenêtres sont simples, et le rendu à part (« threaded ») les faisait redessiner sans arrêt (4 cœurs pleins sur une machine sans carte graphique, 0,5 s de plus à l'ouverture)
+    if (!qEnvironmentVariableIsSet("QSG_RENDER_LOOP")) qputenv("QSG_RENDER_LOOP", "basic");
     const double agrandi = agrandissement();
     if (agrandi > 1) qputenv("QT_SCALE_FACTOR", QByteArray::number(agrandi));
     QApplication app(argc, argv);
