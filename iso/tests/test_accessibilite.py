@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Accessibilité : garde-fous statiques sur nos pièces QML.
+- chaque représentation compacte d'un plasmoïde (bouton de la barre) a un rôle, un nom, le focus au clavier et un anneau de focus ;
+- aucune animation infinie qui ignore « réduire les animations » ;
+- les messages d'erreur de l'écran de verrouillage et de connexion sont des alertes pour le lecteur d'écran."""
+import pathlib, re, sys
+R = pathlib.Path(__file__).resolve().parents[2]
+P = R / "system_files/usr/share/plasma/plasmoids"
+def lire(p): return p.read_text(encoding="utf8")
+echecs = []
+for q in ("org.tippos.controle", "org.tippos.launcher", "org.tippos.menu"):
+    s = lire(P / q / "contents/ui/main.qml")
+    for n in ("Accessible.role: Accessible.Button", "Accessible.name:", "activeFocusOnTab: true", "Keys.onPressed", "highlightColor"):
+        if n not in s: echecs.append(f"{q}/main.qml : manque « {n} »")
+for f in (R / "build_files").rglob("*.qml"):
+    s = lire(f)
+    for m in re.finditer(r"loops: Animation\.Infinite", s):
+        ligne = s[:m.start()].count("\n") + 1
+        debut = s[max(0, m.start() - 200):m.start()]
+        if "running:" in debut and "Systeme.animations" not in debut.split("running:")[-1] and f.name != "Attente.qml":
+            echecs.append(f"{f.relative_to(R)}:{ligne} : animation infinie sans Systeme.animations")
+s = lire(P / "org.tippos.launcher/contents/ui/Plein.qml")
+if "Accessible.name: page.tr(\"rechercher\")" not in s: echecs.append("launcher/Plein.qml : champ de recherche sans nom")
+for f in ("system_files/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen/TipposVerrou.qml", "system_files/usr/share/tippos/connexion/Main.qml"):
+    s = lire(R / f)
+    if "Accessible.AlertMessage" not in s: echecs.append(f"{f} : message d'erreur sans rôle d'alerte")
+    if "refus.restart()" in s and "longDuration > 0) refus.restart()" not in s: echecs.append(f"{f} : secousse sans égard pour les animations réduites")
+if echecs:
+    print("\n".join(echecs)); sys.exit(1)
+print("accessibilité : ok")

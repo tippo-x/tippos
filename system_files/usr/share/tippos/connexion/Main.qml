@@ -59,7 +59,7 @@ Item {
             root.notificationMessage = Commun.t("That is not it. Try again.", "Ce n'est pas ça. Réessaie.", "違うようです。もう一度入力してください。", i18nd("plasma_login", "Login Failed"));
             notificationResetTimer.restart();
             root.enCours = false;
-            refus.restart();
+            if (Kirigami.Units.longDuration > 0) refus.restart();
             root.viser();
         }
         function onLoginSucceeded() { root.entre = true; }
@@ -212,6 +212,8 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: centre.height + 14 * root.u
                 width: Math.min(440 * root.u, parent.width - 48)
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 taille: 14

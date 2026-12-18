@@ -38,6 +38,13 @@ PlasmoidItem {
             Layout.preferredWidth: 40
             hoverEnabled: true
             onPressed: systeme.ouvrir()
+            // Clavier et lecteur d'écran
+            activeFocusOnTab: true
+            Accessible.role: Accessible.Button
+            Accessible.name: Qt.locale().name.startsWith("fr") ? "Menu du système" : Qt.locale().name.startsWith("ja") ? "システムメニュー" : "System menu"
+            Accessible.onPressAction: systeme.ouvrir()
+            Keys.onPressed: ev => { if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Space) { systeme.ouvrir(); ev.accepted = true; } }
+            Rectangle { visible: logo.activeFocus; anchors { fill: parent; margins: 3 } radius: height / 2; color: "transparent"; border { width: 2; color: Kirigami.Theme.highlightColor } }
             Rectangle { anchors { fill: parent; margins: 3 } radius: height / 2; color: Kirigami.Theme.textColor; opacity: logo.containsMouse ? .14 : 0; Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } } }
             Kirigami.Icon { anchors.centerIn: parent; width: 22; height: 22; source: "tippos-start"; roundToIconSize: false; animated: false; scale: logo.pressed ? .92 : 1 }
             MenuSysteme { id: systeme; ancre: logo }

@@ -72,5 +72,5 @@ Item {
         Texte { width: parent.width; text: t.titre; px: 15; font.weight: 650; wrapMode: Text.Wrap }
         Texte { width: parent.width; visible: text.length > 0; text: t.detail; px: 13; second: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
     }
-    Icone { id: fleche; visible: !t.ronde && !t.compacte; nom: "chevron"; taille: 18; opacity: zone.containsMouse ? .8 : t.clair ? .5 : .35; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } }
+    Icone { id: fleche; visible: !t.ronde && !t.compacte; nom: "chevron"; taille: 18; opacity: zone.containsMouse ? .8 : .58; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } }
 }

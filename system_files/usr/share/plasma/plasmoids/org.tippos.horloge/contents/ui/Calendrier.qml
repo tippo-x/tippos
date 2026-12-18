@@ -150,7 +150,7 @@ FocusScope {
             Texte {
                 required property int index
                 x: 20 + Math.round((index + .5) * grille.width / 7) - width / 2; y: 86; width: 32; horizontalAlignment: Text.AlignHCenter
-                taille: 12; font.weight: 700; color: vue.encre; opacity: vue.sombre ? .45 : .7
+                taille: 12; font.weight: 700; color: vue.encre; opacity: vue.sombre ? .64 : .7
                 text: vue.loc.standaloneDayName((vue.premier + index) % 7, Locale.NarrowFormat)
             }
         }
