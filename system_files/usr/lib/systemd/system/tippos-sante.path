@@ -1,0 +1,9 @@
+[Unit]
+Description=Une session s'ouvre ou se ferme : la santé du démarrage regarde si le bureau arrive
+
+[Path]
+PathModified=/run/systemd/sessions
+Unit=tippos-sante.service
+
+[Install]
+WantedBy=multi-user.target

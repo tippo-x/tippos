@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=TippOS repairs
+Exec=/usr/libexec/tippos/sante avis
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+NoDisplay=true

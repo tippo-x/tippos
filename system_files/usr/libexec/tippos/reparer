@@ -1,0 +1,59 @@
+#!/usr/bin/python3 -I
+"""Réparations du compte, sans mot de passe et sans toucher aux fichiers de la personne (Documents, Images, navigateur… ne sont jamais lus ici).
+  reparer apparence   range de côté les réglages du bureau (Plasma, thème, raccourcis, fenêtres) dans ~/.local/share/tippos/reglages-avant/<date> ; la prochaine session repart des réglages de TippOS
+  reparer annuler     remet les derniers réglages rangés (ce que fait « Reprendre mon ancienne apparence »)
+  reparer applis      répare les applis Flatpak du compte
+  reparer place       vide les caches du compte (rien de ce qui est écrit à la main)"""
+import glob, os, shutil, subprocess, sys, time
+H = os.path.expanduser("~"); CONF = os.environ.get("XDG_CONFIG_HOME", f"{H}/.config"); DONNEES = os.environ.get("XDG_DATA_HOME", f"{H}/.local/share"); ETAT = os.environ.get("XDG_STATE_HOME", f"{H}/.local/state")
+CACHE = os.environ.get("XDG_CACHE_HOME", f"{H}/.cache"); GARDE = f"{DONNEES}/tippos/reglages-avant"
+# Tout ce qui fait « l'apparence et le comportement du bureau ». Un fichier qui n'existe pas est ignoré.
+MOTIFS = ("plasma*", "kdeglobals", "kdedefaults", "kwinrc", "kwinrulesrc", "kglobalshortcutsrc", "ksplashrc", "kscreenlockerrc", "kcminputrc", "breezerc", "darklyrc", "gtkrc", "gtkrc-2.0", "gtk-3.0", "gtk-4.0",
+          "dolphinrc", "konsolerc", "kactivitymanagerdrc", "kded5rc", "kded6rc", "klipperrc", "krunnerrc", "systemsettingsrc", "powerdevilrc", "powermanagementprofilesrc", "fontconfig", "autostart")
+GARDER = ("plasma-localerc", "plasma-nm")          # la langue et les réseaux ne sont pas de l'apparence
+TEMOINS = ("migration", "horloge", "zone", "police", "raccourcis", "confort.json", "maj")          # témoins de preparer-session : sans eux, TippOS repose ses réglages à l'ouverture de session
+
+def apparence():
+    dossier = f"{GARDE}/{time.strftime('%Y%m%d-%H%M%S')}"; n = 0
+    while os.path.exists(dossier): dossier += "b"
+    for m in MOTIFS:
+        for src in glob.glob(f"{CONF}/{m}"):
+            if os.path.basename(src) in GARDER: continue
+            dest = f"{dossier}/config/{os.path.relpath(src, CONF)}"; os.makedirs(os.path.dirname(dest), exist_ok=True)
+            try: shutil.move(src, dest); n += 1
+            except OSError: pass
+    for src in glob.glob(f"{DONNEES}/plasma*") + glob.glob(f"{CACHE}/plasma*") + glob.glob(f"{CACHE}/ksycoca*") + glob.glob(f"{CACHE}/kwin*"):
+        if src.startswith(DONNEES):
+            dest = f"{dossier}/donnees/{os.path.relpath(src, DONNEES)}"; os.makedirs(os.path.dirname(dest), exist_ok=True)
+            try: shutil.move(src, dest); n += 1
+            except OSError: pass
+        else: shutil.rmtree(src, ignore_errors=True) if os.path.isdir(src) else os.path.exists(src) and os.remove(src)          # caches : rien à garder
+    for t in TEMOINS:
+        try: os.remove(f"{ETAT}/tippos/{t}")
+        except OSError: pass
+    if n: os.makedirs(dossier, exist_ok=True); open(f"{dossier}/LISEZ-MOI.txt", "w").write("Réglages de bureau rangés par TippOS (Réparer l'apparence). Pour les reprendre : Versions, « Reprendre mon ancienne apparence ».\n")
+    return 0
+
+def annuler():
+    d = sorted(glob.glob(f"{GARDE}/*/"))
+    if not d: return 1
+    d = d[-1]; apparence()                                           # la configuration d'aujourd'hui est rangée à son tour : rien ne se perd
+    for racine, cible in ((f"{d}config", CONF), (f"{d}donnees", DONNEES)):
+        for src in glob.glob(f"{racine}/*"):
+            dest = f"{cible}/{os.path.basename(src)}"
+            if os.path.isdir(dest) and not os.path.islink(dest): shutil.rmtree(dest, ignore_errors=True)
+            try: shutil.move(src, dest)
+            except OSError: pass
+    shutil.rmtree(d, ignore_errors=True); return 0
+
+def applis(): return 1 if subprocess.run(["/usr/bin/flatpak", "repair", "--user"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode else 0
+def place():
+    for f in glob.glob(f"{CACHE}/*"):
+        if os.path.basename(f) in ("tippos",): continue
+        try: shutil.rmtree(f) if os.path.isdir(f) and not os.path.islink(f) else os.remove(f)
+        except OSError: pass
+    subprocess.run(["/usr/bin/flatpak", "uninstall", "--user", "--unused", "-y", "--noninteractive"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return 0
+
+if __name__ == "__main__":
+    c = sys.argv[1] if len(sys.argv) == 2 else ""; f = {"apparence": apparence, "annuler": annuler, "applis": applis, "place": place}.get(c)
+    sys.exit(f() if f else __doc__)
