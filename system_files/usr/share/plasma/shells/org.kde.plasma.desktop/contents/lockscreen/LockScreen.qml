@@ -18,6 +18,11 @@ Item {
     implicitWidth: 800
     implicitHeight: 600
 
+    // Le premier dessin arrive en fondu : KWin montre du noir tant que ce programme démarre, et le fond d'écran sautait à l'écran d'un coup
+    opacity: 0
+    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Component.onCompleted: opacity = 1
+
     Loader {
         id: ecran
         readonly property var choix: ["TipposVerrou.qml", "LockScreenUi.qml", "qrc:/fallbacktheme/LockScreen.qml"]
