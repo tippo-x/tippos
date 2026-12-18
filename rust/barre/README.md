@@ -92,3 +92,33 @@ Mesures (même méthode : médiane de 3, PSS, avec les trois fausses applis acti
 
 Reste à faire / non prouvé :
 - Observateur `StatusNotifierWatcher` à fournir nous-mêmes quand plasmashell est parti (aujourd'hui on s'inscrit auprès du sien) ; sous-menus (la flèche `›` est dessinée, le clic ne fait rien) ; infobulles (lues, non affichées) ; Échap et clavier dans le menu ; Wi-Fi : la force n'est relue qu'à un changement d'état de NetworkManager ; icônes d'applis avec `IconThemePath` et Steam, Discord, KDE Connect réels non essayés ; pas de batterie dans la machine d'essai (code non exercé) ; clics des panneaux réseau, son, batterie : pages de réglages, pas de panneau.
+
+## Branche rust-zone2 : réveils, rendu, observateur, sous-menus, infobulles
+
+Même banc, médiane de 3 (run 50216082191, artefact « session »). « Avant » : run 50205324407.
+
+| | Avant | Après |
+|---|---|---|
+| Mémoire du programme (PSS) | 7,7 Mo (pactl compris) | 6,2 à 6,6 Mo, `pactl` encore lancé (repli, voir plus bas) |
+| Mémoire de plasmashell en plus, mêmes fonctions | +101,5 Mo | +98,5 Mo |
+| Réveils par minute, programme | 126 | **126 (non résolu)** ; KDE, mêmes fonctions : 31 à 34 |
+| Écart de rendu de la zone, sombre 100 % | 17,2 / 255 | **1,10** |
+| Écart, clair 100 % | 18,9 | **2,24** |
+| Écart, 125 % puis 150 % | 19,4 puis 17,6 | 6,34 puis 5,51 (2,72 puis 4,32 après le meilleur décalage d'un pixel) |
+| Écart, japonais | non mesuré | non mesuré (capture seule, pas de référence KDE) |
+
+La « part en plus » de plasmashell n'a pas été remesurée par rapport à « sans barre ni Dock » (non rejoué pour tenir dans le temps) : on garde 195,9 Mo du banc précédent comme base. Les valeurs de plasmashell sans barre varient d'un tour à l'autre (161 à 203 Mo).
+
+### Rendu
+- Cause trouvée par mesure sur les captures : KDE ne met les chiffres de même largeur (`tnum`) que dans l'heure, pas dans la date. Avec `tnum` partout, « ven. 18 déc. » mesurait 85,4 px au lieu de 76,1 (HarfBuzz, Google Sans Flex, graisse 600, 14 px). KDE laisse aussi 1 px de plus entre la date et l'heure.
+- Les icônes sont posées au même pixel que KDE à 100 % (positions relevées sur les captures). À 125 et 150 % il reste un demi à un pixel d'écart selon l'icône (arrondi au pixel physique différent) : non corrigé.
+
+### Réveils : pas résolu, ce qui est prouvé
+- Un fil nommé `blocking-1` (le réservoir de fils de la bibliothèque `blocking`, utilisé par zbus) fait 2 réveils par seconde, sur un `futex` à échéance de 500 ms. Le fil principal, les fils D-Bus et `zone-son` ne se réveillent pas au repos (3 réveils en 30 s au total pour eux).
+- Couper la zone, le bus du système ou le son à tour de rôle (`TIPPOS_SANS=`) ne change rien : 66, 63, 60 puis 59 réveils en 30 s. Mais l'essai « tout coupé » crée encore une connexion `Connection::system()` avant de la jeter : il n'a donc pas prouvé qu'une connexion zbus est nécessaire. Le prototype d'origine sans zbus faisait 3 réveils par minute ; la liaison AccessKit (qui utilise zbus) 123.
+- Piste suivante, non essayée : n'ouvrir aucune connexion zbus au repos (ouvrir à la demande), ou parler D-Bus sans zbus.
+
+### Observateur, sous-menus, infobulles
+- `StatusNotifierWatcher` maison dans `zone.rs` : pris avec `DoNotQueue` quand le nom est libre, repris quand son propriétaire part. **Non prouvé** : au banc, `kded6` n'a pas de module `statusnotifierwatcher` chargé (module « smart » seulement dans la liste vue) : le nom reste à Plasma, donc le code d'observateur n'a pas été exercé. Il compile.
+- Sous-menus dbusmenu (survol d'une ligne `›`, fenêtre `xdg_popup` fille) et infobulles (500 ms de survol, texte de l'appli ou état du réseau, du son, de la batterie) : écrits et compilés ; les captures `sous-menu-rust.png` et `bulle-rust.png` du banc n'ont pas été regardées par l'auteur de la branche.
+- Volume par le protocole natif de PulseAudio (`son.rs`) : le banc montre une connexion qui aboutit mais dont la réponse « informations de sortie » n'est pas comprise (journal : `son : None`). Le code rend alors la main à `pactl` (correctif ajouté après ce banc, non rejoué).

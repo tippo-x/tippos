@@ -152,7 +152,8 @@ impl Pulse {
     pub fn ecouter(mut self, mut f: impl FnMut(Option<(u32, bool)>)) {
         if self.abonner().is_none() { return }
         let _ = self.s.set_read_timeout(None); // le fil dort ici jusqu'au prochain événement
-        f(self.lire_volume());
+        let Some(v) = self.lire_volume() else { return }; // réponse non comprise : on laisse la main à `pactl`
+        f(Some(v));
         loop {
             let Some(c) = self.lire() else { return };
             if Pulse::corps_evenement(&c).is_some_and(|b| self.evenement(&b)) { self.change = true }
