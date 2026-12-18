@@ -37,7 +37,7 @@ if [ -n "${SYSTEMES:-}" ]; then
   for i in $SYSTEMES; do for k in 1 2 3 4 5; do skopeo --policy politique.json copy -q --preserve-digests --remove-signatures --retry-times 3 "docker://ghcr.io/tippo-x/$i:$E" "oci:ajout/systeme:$i" && break; [ $k = 5 ] && exit 1; sleep 10; done; done
   du -sh ajout/systeme; COMPLETE=(--add ajout/systeme); NOM=TippOS-complet
   # Applis de base dans la clé (dépôt Flatpak hors ligne) : sans elles, elles sont téléchargées au premier démarrage
-  if [ -n "${LISTE_APPLIS:-}" ]; then bash "$ICI/applis-cle.sh" "$LISTE_APPLIS" ajout/depot-applis && mv ajout/depot-applis/.ostree/repo ajout/applis && du -sh ajout/applis && COMPLETE+=(--add ajout/applis); fi
+  if [ -n "${LISTE_APPLIS:-}" ]; then bash "$ICI/applis-cle.sh" "$LISTE_APPLIS" ajout/depot-applis && mv ajout/depot-applis/.ostree/repo ajout/applis && mv ajout/depot-applis/tippos-liste.txt ajout/applis/ && du -sh ajout/applis && COMPLETE+=(--add ajout/applis); fi
 fi
 NOM=${NOM:-TippOS-installation}
 mkksiso --volid TIPPOS --add ajout/images "${COMPLETE[@]}" -R 'set default="1"' 'set default="0"' -R 'set timeout=60' "search --no-floppy --set=root -l TIPPOS; source /images/tippos/menu.cfg" "$ISO" "$SORTIE/$NOM.iso"
