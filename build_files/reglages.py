@@ -289,6 +289,36 @@ changer(f"{S}/app/CMakeLists.txt", ("    qml/SubCategoryPage.qml\n", "    qml/Su
 changer(f"{S}/CMakeLists.txt", ("    Runner\n", ""), ("add_subdirectory(runner)\n", ""), ("add_subdirectory(appiumtests)\n", ""),
  ("if(KF6DocTools_FOUND)", "if(FALSE)"), ("ki18n_install(po)", "if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/po)\n  ki18n_install(po)\nendif()"))
 
+# ---- Démarrage : un module de réglages n'est chargé (bibliothèque entière, et ses dépendances) qu'au premier besoin ----
+# D'origine, chaque module qui déclare des « données de module » (une quinzaine : tablette, son, Bluetooth, disques…) est chargé dès le lancement.
+changer(f"{S}/app/MenuItem.cpp",
+ ("    std::unique_ptr<KCModuleData> moduleData;\n", "    std::unique_ptr<KCModuleData> moduleData;\n    bool usesModuleData = false;\n    bool moduleDataTried = false;\n"),
+ ("""    if (data.value(QStringLiteral("X-KDE-System-Settings-Uses-ModuleData"), false)) {
+        d->moduleData.reset(loadModuleData(data));
+    }
+""", """    d->usesModuleData = data.value(QStringLiteral("X-KDE-System-Settings-Uses-ModuleData"), false); // TippOS : chargé au premier besoin
+"""),
+ ("""KCModuleData *MenuItem::moduleData() const
+{
+    return d->moduleData.get();
+}
+""", """KCModuleData *MenuItem::moduleData() const
+{
+    if (!d->moduleData && d->usesModuleData && !d->moduleDataTried) {
+        d->moduleDataTried = true;
+        d->moduleData.reset(loadModuleData(d->metaData));
+    }
+    return d->moduleData.get();
+}
+
+KCModuleData *MenuItem::loadedModuleData() const
+{
+    return d->moduleData.get();
+}
+"""))
+changer(f"{S}/app/MenuItem.h", ("    KCModuleData *moduleData() const;\n", "    KCModuleData *moduleData() const;\n    KCModuleData *loadedModuleData() const; // sans le charger\n"))
+changer(f"{S}/app/MenuModel.cpp", ("        if (auto *moduleData = item->moduleData()) {", "        if (auto *moduleData = item->loadedModuleData()) {"))
+
 # ---- Page d'accueil ----
 changer(f"{A}/landingpage.cpp", ("    setButtons(Apply);\n", "    setButtons(NoAdditionalButton); // TippOS : chaque choix s'applique tout de suite\n"))
 os.remove(f"{A}/ui/MostUsedIcon.qml")
