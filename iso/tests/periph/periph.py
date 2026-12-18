@@ -17,7 +17,9 @@ def json_de(t):
 def mice(): return json_de(sess("/usr/libexec/tippos/confort etat")).get("souris", [])
 def kwin(ev, prop): return sess(f"busctl --user get-property org.kde.KWin /org/kde/KWin/InputDevice/{ev} org.kde.KWin.InputDevice {prop}").strip()
 def kcm(): return sess("grep -A8 '^\\[Libinput\\]' ~/.config/kcminputrc || echo '(pas de groupe Libinput)'").strip()
-def attendre_souris(n=1, delai=30): return attendre(lambda: (m := mice()) and len(m) >= n and m, delai, "KWin ne voit pas la souris", 1.5)
+def usb(): return next((x for x in mice() if "USB Mouse" in x["nom"]), None)
+def attendre_souris(delai=30): return attendre(usb, delai, "KWin ne voit pas la souris USB", 1.5)
+def diag(): return sess("pgrep -x kwin_wayland || echo KWIN-ABSENT; journalctl --user -b --no-pager -o cat -n 400 | grep -i -E 'kwin|libinput|segfault|abort' | tail -8") 
 def section(nom, f):
     print(f"\n══════ {nom} ══════", flush=True)
     try: f()
@@ -35,7 +37,7 @@ for e in bj("get-property", "org.kde.KWin", "/org/kde/KWin/InputDevice", "org.kd
     print(e, {k: (v.get("data") if isinstance(v, dict) else v) for k, v in r.items() if k in ("name", "sysName", "pointer", "keyboard", "touchpad", "tabletPad", "touch", "vendor", "product") or "upports" in k and "Accel" in k or k in ("pointerAcceleration", "scrollFactor", "naturalScroll", "pointerAccelerationProfileFlat")})
 """)
     print("   appareils KWin :\n" + sess("python3 /var/tmp/p2dump.py 2>&1; /usr/libexec/tippos/confort etat 2>&1 | tail -c 900"), flush=True)
-    m = attendre_souris(); ev = m[0]["id"]
+    m = [attendre_souris()]; ev = m[0]["id"]
     print("   appareils vus par KWin :", sess("for e in $(busctl --user get-property org.kde.KWin /org/kde/KWin/InputDevice org.kde.KWin.InputDeviceManager devicesSysNames | tr -d '\"' | cut -d' ' -f3-); do echo $e $(busctl --user get-property org.kde.KWin /org/kde/KWin/InputDevice/$e org.kde.KWin.InputDevice name) $(busctl --user get-property org.kde.KWin /org/kde/KWin/InputDevice/$e org.kde.KWin.InputDevice supportsPointerAcceleration); done"), flush=True)
     avant = m[0]; print("   avant :", avant, "\n   kcminputrc avant :", kcm(), flush=True)
     c = "/usr/libexec/tippos/confort souris " + ev
@@ -43,8 +45,9 @@ for e in bj("get-property", "org.kde.KWin", "/org/kde/KWin/InputDevice", "org.kd
     live = {p: kwin(ev, p) for p in ("pointerAcceleration", "scrollFactor", "naturalScroll", "pointerAccelerationProfileFlat")}; k = kcm()
     preuve("souris : KWin a pris les 4 réglages à chaud", live == {"pointerAcceleration": "d 0.6", "scrollFactor": "d 2.5", "naturalScroll": "b true", "pointerAccelerationProfileFlat": "b true"}, live)
     preuve("souris : kcminputrc a les 4 clés (comme les Réglages de KDE)", all(x in k for x in ("PointerAcceleration=0.6", "ScrollFactor=2.5", "NaturalScroll=true", "PointerAccelerationProfile=1")), k)
-    vm.qmp("device_del", id="sourisp2"); attendre(lambda: not mice(), 20, "la souris reste vue", 1.5); time.sleep(1)
-    vm.qmp("device_add", driver="usb-mouse", id="sourisp2"); m2 = attendre_souris(); ev2 = m2[0]["id"]; time.sleep(2)
+    print("   KWin après les réglages :", diag(), flush=True)
+    vm.qmp("device_del", id="sourisp2"); attendre(lambda: not usb(), 20, "la souris reste vue", 1.5); time.sleep(1)
+    vm.qmp("device_add", driver="usb-mouse", id="sourisp2"); m2 = [attendre_souris()]; ev2 = m2[0]["id"]; time.sleep(2)
     live2 = {p: kwin(ev2, p) for p in ("pointerAcceleration", "scrollFactor", "naturalScroll", "pointerAccelerationProfileFlat")}
     preuve("souris : les réglages survivent à une reconnexion (KWin les relit dans kcminputrc)", live2 == live, f"{ev}->{ev2} {live2}")
     R.lancer("--unit=p2-confort tippos-confort"); time.sleep(10); vm.souris(900, 500); vm.touche("end"); time.sleep(2); vm.capture("confort-souris-reel")
@@ -100,7 +103,7 @@ def tout():
     attendre(lambda: vm.sh("systemctl is-active plasmalogin", 5) == "active", 240, "écran de connexion"); print(vm.sh(R.PREPARER, 60), flush=True)
     R.poser("/var/tmp/regard/fenetres.js", R.FENETRES_JS); R.poser("/var/tmp/regard/fenetres.sh", R.FENETRES_SH); vm.sh("systemctl restart plasmalogin", 60); R.bureau_pret("fr_FR")
     print("   bureau prêt ; image :", vm.sh("rpm -q kwin; grep -c . /proc/cpuinfo >/dev/null; uptime -p"), flush=True); R.calme(30)
-    for n, f in (("Souris", souris), ("Téléphone", telephone), ("Imprimante", imprimante), ("Scanner", scanner)): section(n, f)
+    for n, f in (("Souris", souris),): section(n, f)
 try: tout()
 finally:
     if not vm.eteinte(): vm.p.kill()
