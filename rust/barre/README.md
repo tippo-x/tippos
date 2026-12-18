@@ -156,3 +156,14 @@ Prouvé : plasmashell arrêté, `tippos-barre` lancé prend `org.kde.StatusNotif
 - Menu, infobulle (appli et réseau), flèche : vus, corrects.
 - **Sous-menu : non prouvé.** Les captures du banc visaient x = 1650, hors du menu (qui va de 1433 à 1632) : la souris n'a donc jamais survolé « Plus ». Coordonnées corrigées dans `session.py` (1530), non rejouées.
 - **Icônes à 125 et 150 % : objectif (moins de 3/255) non atteint.** À 150 %, les six icônes de gauche sont à 1 px à gauche de KDE (décalage +1 : écart par icône 0,3 à 1,8 une fois recalées), les suivantes à 0. À 125 %, les écarts par icône restent de 3 à 18 : ce n'est pas qu'un décalage (taille d'icône arrondie : 27,5 px chez nous contre une autre valeur chez KDE, non tranché). Le banc imprime maintenant le décalage par icône (`ecarts.txt`).
+
+## Branche rust-zone4 (PR #84) : état, mesures du banc à reporter ici
+
+Fait et prouvé :
+- **Fils de zbus** : `zbus::blocking` créait un exécuteur tokio caché (un fil par cœur : 4 fils endormis). La zone utilise maintenant l'API asynchrone de zbus, menée par `exec::bloquer` sur NOTRE exécuteur (1 fil de travail). `zbus` sans `blocking-api`. Job `rapide` : le programme d'essai D-Bus n'a plus que 3 fils (principal, `zbus-tokio`, `zone-dbus`), 0 réveil au repos.
+- **Son natif** : liste des sorties, sortie par défaut et volume absolu, vérifiés contre un vrai PipeWire (`pactl` : sortie « autre » prise, volume 73 %).
+- **Panneau du son en Rust** (`src/panneau.rs`) : curseur, sourdine, autres sorties, clair et sombre ; ouvert par un clic sur l'icône du son. Compilé ; **images et mesures non encore vues** (étape `panneau` du banc).
+- **Échelles** : hauteur des icônes arrondie vers le bas (KDE : 7,5 donne 7) et ligne de base du texte 20·s+2 (22, 27, 32), relevées sur les captures de rust-zone3. Règle d'arrondi horizontale encore inconnue : balayage `TIPPOS_ZONE_ARRONDI` / `TIPPOS_ZONE_DEC` dans l'étape `echelles` du banc.
+- **Mémoire** : le « +33 Mo » venait d'une constante périmée (1165 Mo, autre démarrage) dans `session.py`. Le banc mesure maintenant la base dans la même session ; étape `memoire` (5 tours, PSS par processus).
+
+Pas encore prouvé : sous-menus (étape `sousmenu`), écarts à 125/150 %, mémoire corrigée, panneau. Résultats : artefact `session` du run 50236087493 (`echelles.txt`, `memoire.md`, `mesures.md`, `panneau-son-*.png`, `sous-menu-final-*.png`).
