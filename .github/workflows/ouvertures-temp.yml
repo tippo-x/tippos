@@ -28,7 +28,7 @@ jobs:
       - name: Écrire l'image sur un disque
         run: sudo bash iso/tests/regard/disque.sh "$IMAGE" /tmp/disque/tippos.raw && sudo chown "$USER" /tmp/disque/tippos.raw && df -h / && ls -lsh /tmp/disque
       - name: Mesurer les ouvertures
-        run: mkdir -p mesures && python3 -B iso/tests/poids/mesure.py --disque /tmp/disque/tippos.raw --sortie mesures --mode ouvertures --tours 3 --fin "$FIN"
+        run: mkdir -p mesures && python3 -B iso/tests/poids/mesure.py --disque /tmp/disque/tippos.raw --sortie mesures --mode boutique --tours 1 --fin "$FIN"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: ouvertures, path: mesures, retention-days: 30 }

@@ -98,6 +98,16 @@ def ouvertures():
         for n in ("fichiers", "terminal"): arreter(n)
         time.sleep(3)
     return r
+def boutique_mode():
+    """Où va le temps de la Boutique : journal horodaté de Bazaar (premier lancement, puis deuxième), cache, réseau, appstream, appels système."""
+    vm.sh(f"rm -f {AUTO}"); redemarrer(); connexion(1); bureau_pret(); time.sleep(25); H = f"/home/{COMPTE}"
+    print("avant :", vm.sh(f"flatpak remotes --system -d; du -sh /var/lib/flatpak/appstream {H}/.cache 2>&1 | tail -5; ls -la {H}/.cache {H}/.local/share 2>&1|head -30; ping -c1 -W3 flathub.org 2>&1|tail -2; curl -sI -m8 https://dl.flathub.org 2>&1|head -2; which strace ltrace perf", 60), flush=True)
+    for k in (1, 2):
+        dans_session(f"systemd-run --user --collect --quiet --unit=diag-{k} -p StandardOutput=journal -p StandardError=journal -E G_MESSAGES_DEBUG=all -E GSK_RENDERER=cairo bazaar window", 20); fin = time.time() + 170
+        while time.time() < fin and k == 1: time.sleep(10)
+        if k == 2: time.sleep(60)
+        print(f"── lancement {k}, journal :", flush=True); print((dans_session(f"journalctl --user -u diag-{k} --no-pager -o short-monotonic | cut -c1-230 | head -150", 60) or "")[:14000], flush=True)
+        print("réseau :", vm.sh("ss -tnp 2>/dev/null | grep -c ESTAB; ss -tnp | grep bazaar | head", 20), "cache :", vm.sh(f"du -sh {H}/.cache/io.github.kolunmi.Bazaar {H}/.var 2>&1; ls -la {H}/.cache/io.github.kolunmi.Bazaar | head -20", 20), flush=True); vm.capture(f"boutique-{k}"); dans_session(f"systemctl --user stop diag-{k}", 20); time.sleep(4)
 def ouvertures_mode():
     vm.sh(f"rm -f {AUTO}")
     for n in range(1, o.tours + 1):
@@ -212,7 +222,7 @@ def attente():
             # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
             vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
-modes = {"releve": releve_mode, "ouvertures": ouvertures_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
+modes = {"releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": boutique_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "pr": pr, "endurance": endurance}
 
 def bilan():
     L = []; med = statistics.median
