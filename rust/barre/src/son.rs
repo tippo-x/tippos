@@ -51,7 +51,7 @@ fn cookie() -> Vec<u8> {
 /// Corps d'une réponse « informations de sortie ».
 fn analyse(r: &[u8]) -> Option<(String, u32, bool, Vec<u32>)> {
     let mut l = Lecteur(r);
-    let nom = l.chaine()??; l.u32()?; l.chaine()?; // nom, rang, description
+    l.u32()?; let nom = l.chaine()??; l.chaine()?; // rang, nom, description (le rang vient en premier)
     l.saute(b'a', 6)?;
     let n = l.nombre_de_voies(b'm')?; l.0 = l.0.get(n..)?; // plan des voies
     l.u32()?; // module

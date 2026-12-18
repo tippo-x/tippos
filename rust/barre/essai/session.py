@@ -62,6 +62,21 @@ def zone_ecart(nom):
     meilleur = min(((ec(dx, dy), dx, dy) for dx in range(-3, 4) for dy in range(-3, 4)), key=lambda e: e[0])
     s = f"zone {nom} : écart moyen {ec(0, 0):.2f}/255 ; au meilleur décalage ({meilleur[1]:+d}, {meilleur[2]:+d}) px : {meilleur[0]:.2f}"
     print("  ", s, flush=True); open(f"{o.sortie}/ecarts.txt", "a").write(s + "\n")
+    # Décalage de chaque icône : les colonnes occupées de la zone KDE, groupées, puis le meilleur décalage horizontal de chaque groupe
+    fond = np.median(a[4:h - 4], axis=1, keepdims=True); act = (np.abs(a[4:h - 4] - fond).max(2) > 40).any(0); runs, debut, trou = [], None, 0
+    for i, v in enumerate(act):
+        if v:
+            if debut is None: debut = i
+            fin, trou = i, 0
+        elif debut is not None:
+            trou += 1
+            if trou > 3: runs.append((debut, fin)); debut = None
+    if debut is not None: runs.append((debut, fin))
+    seg = []
+    for (i, j) in runs:
+        if j - i < 5: continue
+        u = a[4:h - 4, max(0, i - 3):j + 4]; e = min((float(np.abs(u - np.roll(b, dx, 1)[4:h - 4, max(0, i - 3):j + 4]).mean()), dx) for dx in range(-4, 5)); seg.append(f"x={x0 + i} l={j - i + 1} dx={e[1]:+d} ({e[0]:.1f})")
+    s2 = f"zone {nom} : icônes (position, largeur, décalage Rust-KDE) : " + " ; ".join(seg); print("  ", s2, flush=True); open(f"{o.sortie}/ecarts.txt", "a").write(s2 + "\n")
     g = np.concatenate([a, b, np.abs(a - b).clip(0, 255) * 4], 0).clip(0, 255).astype(np.uint8)
     Image.fromarray(g).resize((g.shape[1] * 3, g.shape[0] * 3), Image.NEAREST).save(f"{o.sortie}/zone-{nom}.png")
 def kde_puis_rust(nom, faire=lambda: None, env=""):
@@ -73,13 +88,13 @@ def kde_puis_rust(nom, faire=lambda: None, env=""):
 def clic_droit(x, y):
     vm.souris(x, y); time.sleep(.25)
     for bas in (True, False): vm.qmp("input-send-event", events=[{"type": "btn", "data": {"down": bas, "button": "right"}}]); time.sleep(.1)
-def gestes_zone():
+def gestes_zone(suf=""):
     """Clics sur les fausses applis dans la barre Rust (positions de KDE : disque bleu 1618, haut-parleur 1584, réseau 1652, flèche 1716) : menu, sous-menu, infobulle, clic gauche, flèche des icônes masquées."""
-    clic_droit(1618, 17); time.sleep(2.5); garder("menu-rust"); vm.souris(1650, 61); time.sleep(.5); garder("menu-survol-rust")
-    vm.souris(1650, 160); time.sleep(2); garder("sous-menu-rust"); vm.souris(1650, 61); time.sleep(.5)
+    clic_droit(1618, 17); time.sleep(2.5); garder(f"menu{suf}-rust"); vm.souris(1650, 61); time.sleep(.5); garder(f"menu-survol{suf}-rust")
+    vm.souris(1650, 160); time.sleep(2); garder(f"sous-menu{suf}-rust"); vm.souris(1650, 61); time.sleep(.5)
     vm.clic(1650, 61); time.sleep(1.5)
-    vm.souris(1618, 17); time.sleep(1.5); garder("bulle-rust"); vm.souris(1652, 17); time.sleep(1.5); garder("bulle-reseau-rust"); vm.souris(*REPOS); time.sleep(.5)
-    vm.clic(1584, 17); time.sleep(1); vm.clic(1716, 17); time.sleep(2); garder("fleche-rust"); vm.clic(960, 540); time.sleep(1)
+    vm.souris(1618, 17); time.sleep(1.5); garder(f"bulle{suf}-rust"); vm.souris(1652, 17); time.sleep(1.5); garder(f"bulle-reseau{suf}-rust"); vm.souris(*REPOS); time.sleep(.5)
+    vm.clic(1584, 17); time.sleep(1); vm.clic(1716, 17); time.sleep(2); garder(f"fleche{suf}-rust"); vm.clic(960, 540); time.sleep(1)
     print(dans_session("journalctl --user -u sni-essai --no-pager -o cat -n 15"), flush=True)
     print(dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 15"), flush=True)
 
@@ -113,17 +128,18 @@ def reveils():
             print("SON (journal de la barre) :", dans_session("journalctl --user -u tippos-barre --no-pager -o cat --since=-12s | grep -E '^son'"), flush=True)
     rust_stop()
 def observateur():
-    """Notre propre StatusNotifierWatcher : on libère celui de KDE, la barre le reprend, les fausses applis se réinscrivent chez elle."""
-    plasma("sans barre ni Dock"); rust(); time.sleep(5)
-    prop = lambda: dans_session("busctl --user list --no-pager | grep -E 'StatusNotifierWatcher|tippos|kded'")
-    print("observateur avant :", prop(), flush=True)
-    print("modules kded :", dans_session("qdbus-qt6 org.kde.kded6 /kded org.kde.kded6.loadedModules"), flush=True)
-    print("déchargé :", dans_session("qdbus-qt6 org.kde.kded6 /kded org.kde.kded6.unloadModule statusnotifierwatcher"), flush=True); time.sleep(8)
-    print("observateur après :", prop(), flush=True)
+    """Notre propre StatusNotifierWatcher SANS plasmashell : on arrête plasmashell, la barre prend le nom, les fausses applis se réinscrivent chez elle, puis mêmes gestes (menu, sous-menu, infobulles, flèche) devant cet observateur."""
+    plasma("sans barre ni Dock"); dans_session("systemctl --user stop plasma-plasmashell", 60); time.sleep(3)
+    prop = lambda: dans_session("busctl --user list --no-pager | grep -E 'StatusNotifierWatcher|tippos|kded|plasmashell'")
+    print("observateur, plasmashell arrêté :", prop(), flush=True)
+    rust(); time.sleep(8)
+    print("observateur, barre lancée :", prop(), flush=True)
     print(dans_session("busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems"), flush=True)
     vm.souris(*REPOS); garder("observateur-rust")
-    print(dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 25 | grep -v images"), flush=True)
-    rust_stop(); print("rechargé :", dans_session("qdbus-qt6 org.kde.kded6 /kded org.kde.kded6.loadModule statusnotifierwatcher"), flush=True)
+    try: gestes_zone("-obs")
+    except Exception: traceback.print_exc()
+    print(dans_session("journalctl --user -u tippos-barre --no-pager -o cat -n 40 | grep -v images"), flush=True)
+    rust_stop()
 
 def zones(a): return np.concatenate([a[:34, :400].reshape(-1, 3), a[:34, 1760:].reshape(-1, 3), a[1010:1072, 746:1175].reshape(-1, 3)])
 def apparition(arreter, demarrer):
