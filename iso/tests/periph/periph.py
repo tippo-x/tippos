@@ -25,7 +25,13 @@ def section(nom, f):
 
 def souris():
     vm.qmp("device_add", driver="usb-mouse", id="sourisp2"); time.sleep(6)
-    print("   brut :", sess("busctl --user --json=short get-property org.kde.KWin /org/kde/KWin/InputDevice org.kde.KWin.InputDeviceManager devicesSysNames; busctl --user --json=short call org.kde.KWin /org/kde/KWin/InputDevice/event6 org.freedesktop.DBus.Properties GetAll s org.kde.KWin.InputDevice | head -c 1500; /usr/libexec/tippos/confort etat | head -c 700"), flush=True)
+    R.poser("/var/tmp/p2dump.py", """import json, subprocess
+def bj(*a): return json.loads(subprocess.run(["busctl", "--user", "--json=short", *a], capture_output=True, text=True).stdout)
+for e in bj("get-property", "org.kde.KWin", "/org/kde/KWin/InputDevice", "org.kde.KWin.InputDeviceManager", "devicesSysNames")["data"][0]:
+    r = bj("call", "org.kde.KWin", "/org/kde/KWin/InputDevice/" + e, "org.freedesktop.DBus.Properties", "GetAll", "s", "org.kde.KWin.InputDevice")["data"][0]
+    print(e, {k: (v.get("data") if isinstance(v, dict) else v) for k, v in r.items() if k in ("name", "sysName", "pointer", "keyboard", "touchpad", "tabletPad", "touch", "vendor", "product") or "upports" in k and "Accel" in k or k in ("pointerAcceleration", "scrollFactor", "naturalScroll", "pointerAccelerationProfileFlat")})
+""")
+    print("   appareils KWin :\n" + sess("python3 /var/tmp/p2dump.py 2>&1; /usr/libexec/tippos/confort etat 2>&1 | tail -c 900"), flush=True)
     m = attendre_souris(); ev = m[0]["id"]
     print("   appareils vus par KWin :", sess("for e in $(busctl --user get-property org.kde.KWin /org/kde/KWin/InputDevice org.kde.KWin.InputDeviceManager devicesSysNames | tr -d '\"' | cut -d' ' -f3-); do echo $e $(busctl --user get-property org.kde.KWin /org/kde/KWin/InputDevice/$e org.kde.KWin.InputDevice name) $(busctl --user get-property org.kde.KWin /org/kde/KWin/InputDevice/$e org.kde.KWin.InputDevice supportsPointerAcceleration); done"), flush=True)
     avant = m[0]; print("   avant :", avant, "\n   kcminputrc avant :", kcm(), flush=True)
@@ -52,7 +58,10 @@ def telephone():
     preuve("téléphone : le pare-feu (zone FedoraWorkstation) laisse passer 1714-1764 TCP et UDP, sans rien ouvrir", re.fullmatch(r"6 yes", ouverts), ouverts)
     r = sess("/usr/libexec/tippos/monpc telephone; echo code=$?"); f = []
     try: attendre(lambda: (f.clear(), f.extend(w for w in R.fenetres().values() if "connect" in (w[0] + w[1]).lower()))[1] or f, 40, "pas de fenêtre KDE Connect", 2)
-    except Echec: print("   fenêtres :", list(R.fenetres().values()), sess("pgrep -a kdeconnect"), flush=True)
+    except Echec:
+        print("   fenêtres :", list(R.fenetres().values()), sess("pgrep -a kdeconnect"), flush=True)
+        R.lancer("--unit=p2-kc -p StandardOutput=file:/tmp/kc.log -p StandardError=file:/tmp/kc.log kdeconnect-app"); time.sleep(12)
+        print("   kdeconnect-app lancé à la main :", sess("cat /tmp/kc.log | head -20; pgrep -a kdeconnect-app"), [w for w in R.fenetres().values() if "connect" in (w[0] + w[1]).lower()], flush=True)
     apres = sess("pgrep -a kdeconnectd; systemctl --user is-active tippos-kdeconnect.service; ss -tulnp 2>/dev/null | grep -E ':17(1[4-9]|[2-5][0-9]|6[0-4]) ' | head -4")
     preuve("téléphone : après le clic, kdeconnectd tourne et la fenêtre d'association est ouverte", "kdeconnectd" in apres and "code=0" in r and f, f"{r} | {apres} | {f}")
     vm.capture("telephone-apres-clic")
@@ -67,7 +76,7 @@ nmcli connection add type ethernet ifname $n con-name tp2 ipv4.method manual ipv
     delai = time.monotonic() - t0; print(f"   imprimante vue {delai:.0f} s après la carte réseau :", vu(), flush=True)
     preuve("imprimante : IPP Everywhere simulée découverte par mDNS, elle apparaît seule dans la liste des destinations", "Imprimante" in (vm.sh("lpstat -e") or ""), f"{delai:.0f} s après la carte réseau ; avahi depuis : " + (vm.sh("systemctl show avahi-daemon -p ActiveEnterTimestamp --value; date '+%F %T'") or ""))
     print("   destinations vues par les applis (cupsEnumDests, sans rien ajouter) :", vm.sh("lpstat -e; lpstat -v 2>&1 | head -3; lpstat -p 2>&1 | head -3; grep -v '^#' /etc/cups/cups-browsed.conf | grep -v '^$'"), flush=True)
-    uri = re.search(r"(dnssd://\S+)", vu())[1]
+    uri = re.search(r"(dnssd://\S+_ipp\._tcp\S*)", vu())[1]
     print("   ajout sans pilote :", vm.sh(f"lpadmin -p simulee -E -v '{uri}' -m everywhere 2>&1; lpstat -p simulee; lpoptions -p simulee | head -c 300", 90), flush=True)
     print("   impression :", vm.sh("lp -d simulee /usr/share/cups/data/testprint 2>&1", 30), flush=True)
     attendre(lambda: any(f.endswith((".pdf", ".pwg", ".urf", ".jpg", ".ras")) or "." in f for f in os.listdir("/tmp/p2-spool")) if os.path.isdir("/tmp/p2-spool") else False, 90, "rien n'est arrivé à l'imprimante simulée", 3)

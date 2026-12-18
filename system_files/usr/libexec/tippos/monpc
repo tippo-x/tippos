@@ -340,16 +340,18 @@ def analyser_bootc(texte):
     if not isinstance(b, dict): return None
     return {"version": ((b.get("image") or {}).get("version") or ""), "en_attente": bool(s.get("staged"))}
 
-def secure_boot(efi, octets):
+def secure_boot(efi, octets, variante=""):
     """efi : le PC démarre en UEFI ? octets : contenu du fichier SecureBoot-… d'efivars (4 octets d'attributs puis 1 octet) ou None."""
     if not efi: return ctl("secureboot", "absent", "bios")
     if not octets or len(octets) < 5: return ctl("secureboot", "inconnu", "illisible")
+    if octets[4] != 1 and variante == "tippos-amd-secureboot": return ctl("secureboot", "regarder", "inactif-jeu", None, "passer-jeu")          # Secure Boot coupé : la version jeu (noyau de Bazzite) peut démarrer
     return ctl("secureboot", "ok", "actif" if octets[4] == 1 else "inactif")
 
 def lire_secureboot():
     if not os.path.isdir("/sys/firmware/efi"): return secure_boot(False, None)
     f = glob.glob("/sys/firmware/efi/efivars/SecureBoot-*")
-    try: return secure_boot(True, open(f[0], "rb").read() if f else None)
+    v = lire("/usr/share/tippos/variante").strip()
+    try: return secure_boot(True, open(f[0], "rb").read() if f else None, v)
     except OSError: return secure_boot(True, None)
 
 def analyser_manettes(proc):

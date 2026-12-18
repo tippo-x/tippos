@@ -37,7 +37,7 @@ jobs:
     name: Build and push image
     if: github.event_name != 'pull_request' || github.head_ref != 'installateur'      # déjà fabriquée par le push
     runs-on: ubuntu-26.04
-    # Trois variantes : TippOS choisit la bonne au premier démarrage (/usr/libexec/tippos/variante).
+    # Quatre variantes : l'installateur choisit la bonne, puis TippOS suit la carte graphique (/usr/libexec/tippos/variante).
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +48,9 @@ jobs:
             base: bazzite-nvidia
           - nom: tippos-amd             # AMD et Intel
             base: bazzite
+          - nom: tippos-amd-secureboot  # AMD et Intel, Secure Boot activé : même image, noyau de Fedora (signé) à la place de celui de Bazzite
+            base: bazzite
+            noyau: ghcr.io/ublue-os/akmods:main-45   # pour la même version de Fedora que la base
     env:
       BASE: ghcr.io/ublue-os/${{ matrix.base }}:stable
 
@@ -100,6 +103,22 @@ jobs:
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}
 
+      - name: Poser le noyau signé par Fedora
+        if: matrix.noyau
+        run: bash tests/noyau-signe.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "${{ matrix.noyau }}"
+
+      - name: Bascule d'image (faux PC)
+        if: matrix.nom == 'tippos'
+        run: bash tests/variante.sh
+
+      # Cette image démarre avec Secure Boot activé, sans clé à enregistrer ; le noyau de Bazzite (image témoin) est refusé
+      - name: Démarrer avec Secure Boot
+        if: matrix.noyau
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 ipxe-qemu seabios ovmf mtools dosfstools cpio
+          sudo chmod 666 /dev/kvm
+          bash tests/secure-boot.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}" "${BASE}" "$RUNNER_TEMP/journaux"
+
       # Découpe l'image en morceaux : une mise à jour ne télécharge que ceux qui changent.
       # Essayé le 2026-12-18 : chunkah (« just rechunk ») ferait des mises à jour 2 fois plus petites, mais le PC doit alors réécrire et ré-étiqueter
       # tous les fichiers : 34 Go écrits au lieu de 14 et 2 min de plus à l'installation. Gardé pour plus tard.
@@ -150,13 +169,10 @@ jobs:
           COMPRESSION: --compression-format zstd --compression-level 10 --force-compression
         run: |
           set -euox pipefail
-          if [ "$GITHUB_REF" != refs/heads/main ]; then
-            podman push ${COMPRESSION} --digestfile=/tmp/digestfile "${IMAGE_NAME}:${ALIAS_TAGS%%[[:space:]]*}" "${IMAGE_REGISTRY}/${IMAGE_NAME}:essai"
-          else
-            for tag in ${ALIAS_TAGS}; do
-              podman push ${COMPRESSION} --digestfile=/tmp/digestfile ${IMAGE_NAME}:${tag} ${IMAGE_REGISTRY}/${IMAGE_NAME}:${tag}
-            done
-          fi
+          # installateur : étiquette « essai », signée, jamais « latest ». main : étiquette « candidat » SEULEMENT ; « latest » et les versions ne sont posés que par
+          # publier.yml, sur ce même digest, une fois que l'image a prouvé qu'elle démarre.
+          if [ "$GITHUB_REF" != refs/heads/main ]; then CIBLE=essai; else CIBLE=candidat; fi
+          podman push ${COMPRESSION} --digestfile=/tmp/digestfile "${IMAGE_NAME}:${ALIAS_TAGS%%[[:space:]]*}" "${IMAGE_REGISTRY}/${IMAGE_NAME}:${CIBLE}"
 
           digest=$(< /tmp/digestfile)
 
@@ -186,3 +202,26 @@ jobs:
           # use old bundle format, so we can use newer cosign 3.X.X instead of 2.X.X
           cosign sign -y --new-bundle-format=false --use-signing-config=false --key env://COSIGN_PRIVATE_KEY ${IMAGE_REGISTRY}/${IMAGE_NAME}@${DIGEST}
 
+      # Ce que publier.yml promouvra : le digest signé ci-dessus et les étiquettes (latest, versions) qu'il recevra à la place de :candidat.
+      - name: Noter le candidat
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          DIGEST: ${{ steps.push-image.outputs.digest }}
+          ALIAS_TAGS: ${{ steps.gen-build-tags.outputs.alias_tags }}
+        run: |
+          mkdir -p candidat && echo "${DIGEST}" > "candidat/${IMAGE_NAME}.digest" && echo "${ALIAS_TAGS}" > "candidat/${IMAGE_NAME}.tags" && cat candidat/*
+
+      - name: Garder le candidat pour l'essai
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "candidat-${{ matrix.nom }}", path: candidat, retention-days: 3 }
+
+  # Essai de démarrage puis promotion de :candidat vers :latest, ou alerte (issue GitHub). Seulement sur main ; « installateur » et « essai » ne changent pas.
+  publier:
+    name: Essayer puis publier
+    needs: build_push
+    if: always() && needs.build_push.result != 'skipped' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/publier.yml
+    with: { construction: "${{ needs.build_push.result }}" }
+    permissions: { contents: read, packages: write, issues: write }
+    secrets: inherit
