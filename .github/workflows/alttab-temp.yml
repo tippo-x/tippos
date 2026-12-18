@@ -22,20 +22,19 @@ jobs:
       - run: podman pull -q "${{ inputs.image }}" >/dev/null
       - run: |
           cat > r.sh <<'EOF'
-          file /usr/bin/bazaar /usr/bin/bazaar-daemon; head -c 300 /usr/bin/bazaar-daemon | strings | head -6
-          grep -i "exec" /usr/share/dbus-1/services/io.github.kolunmi.Bazaar.service /usr/share/applications/io.github.kolunmi.Bazaar.desktop
-          which cage Xvfb weston; flatpak remotes --system
-          flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           export XDG_RUNTIME_DIR=/tmp/xr; mkdir -p $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR
           cat > /tmp/in.sh <<'EOS'
-          export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 G_RESOURCE_OVERLAYS=/io/github/kolunmi/Bazaar=/usr/share/tippos/boutique
-          cage -- bazaar > /tmp/cage.log 2>&1 &
-          sleep 15; echo "--- 15 s : fermeture de la fenetre"; ps -eo pid,ppid,ni,cls,etimes,cputimes,comm | grep -i "baza\|cage"
-          busctl --user tree io.github.kolunmi.Bazaar | head -20
-          busctl --user call io.github.kolunmi.Bazaar /io/github/kolunmi/Bazaar/window/1 org.gtk.Actions Activate 'sava{sv}' close 0 0
-          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 10; echo "t=$((15+i*10))"; ps -eo pid,ppid,ni,cls,etimes,cputimes,comm,args | grep -i "baza\|cage" | grep -v grep | cut -c1-150; done
-          tail -5 /tmp/cage.log
+          export G_RESOURCE_OVERLAYS=/io/github/kolunmi/Bazaar=/usr/share/tippos/boutique
+          kwin_wayland --virtual --no-lockscreen --socket wl-t --width 1280 --height 800 > /tmp/kwin.log 2>&1 &
+          sleep 6; export WAYLAND_DISPLAY=wl-t GDK_BACKEND=wayland; tail -3 /tmp/kwin.log
+          bazaar-daemon > /tmp/bz.log 2>&1 &
+          sleep 2; bazaar > /tmp/gui.log 2>&1 &
+          sleep 13; echo "--- 15 s"; ps -eo pid,ppid,ni,cls,etimes,cputimes,comm,args --forest | grep -i "baza\|kwin" | grep -v grep | cut -c1-150
+          busctl --user list | grep -i baza
+          echo "--- fermeture"; busctl --user call io.github.kolunmi.Bazaar /io/github/kolunmi/Bazaar/window/1 org.gtk.Actions Activate 'sava{sv}' close 0 0
+          for i in 1 2 3 4 5 6 7 8 9 10; do sleep 10; echo "t=$((15+i*10))"; ps -eo pid,ppid,ni,cls,etimes,cputimes,comm,args --forest | grep -i "baza" | grep -v grep | cut -c1-150; done
+          tail -5 /tmp/gui.log /tmp/bz.log
           EOS
           dbus-run-session -- bash /tmp/in.sh
           EOF
-          podman run --rm -v $PWD/r.sh:/r.sh:ro "${{ inputs.image }}" bash -x /r.sh 2>&1 | tail -150 | cut -c1-220
+          podman run --rm -v $PWD/r.sh:/r.sh:ro "${{ inputs.image }}" bash /r.sh 2>&1 | tail -120 | cut -c1-220
