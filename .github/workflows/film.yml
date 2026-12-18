@@ -6,6 +6,8 @@ on:
     inputs:
       image: { description: Image à filmer, default: "ghcr.io/tippo-x/tippos-amd:essai" }
       scenes: { description: "Scènes (début des noms, séparés par des virgules ; vide : toutes)", default: "" }
+      blocs: { description: "Groupes joués (noms de fonctions, séparés par des espaces)", default: "" }
+      surcouche: { description: "Un seul composant (début de son titre)", default: "" }
       facteur: { description: Ralenti, default: "8" }
 permissions: { contents: read }
 concurrency: { group: "film-${{ github.ref }}", cancel-in-progress: true }
@@ -13,7 +15,7 @@ jobs:
   film:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
-    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", FILM_SCENES: "${{ inputs.scenes }}", FILM_FACTEUR: "${{ inputs.facteur || '8' }}" }
+    env: { IMAGE: "${{ inputs.image || 'ghcr.io/tippo-x/tippos-amd:essai' }}", FILM_SCENES: "${{ inputs.scenes }}", FILM_BLOCS: "${{ inputs.blocs }}", SURCOUCHE: "${{ inputs.surcouche }}", FILM_FACTEUR: "${{ inputs.facteur || '8' }}" }
     steps:
       - run: |
           [[ $IMAGE =~ ^[a-z0-9][a-zA-Z0-9./:@_-]+$ ]] || { echo "Nom d'image invalide"; exit 1; }

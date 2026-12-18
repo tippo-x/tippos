@@ -196,6 +196,17 @@ class MouvementTippOS {
             return;                                            // c'est apresTaille qui anime
         }
         const b = w.geometry, e = w.screen.geometry;
+        // Plein écran (F11) : la fenêtre grandit ou reprend sa taille avec la même règle que « agrandir », au lieu de sauter avec sa barre de titre
+        const bascule = !!w.fullScreen !== !!w.tipposPlein;
+        w.tipposPlein = !!w.fullScreen;
+        if (bascule) {
+            if (this.ouverture >= 1 && w.visible && (w.normalWindow || w.dialog) && !w.move && !w.resize && w.tipposPosee && Date.now() - w.tipposPosee >= 1000
+                && Math.max(Math.abs(b.x - avant.x), Math.abs(b.y - avant.y), Math.abs(b.width - avant.width), Math.abs(b.height - avant.height)) >= 8) {
+                this.arreterTaille(w);
+                this.glisserTaille(w, avant);
+            }
+            return;
+        }
         const plein = g => g.width >= e.width && g.height >= e.height;
         if (w.tipposTaille && (b.width != avant.width || b.height != avant.height)) {
             this.arreterTaille(w);                             // tirée à la souris pendant l'animation : elle suit la main tout de suite
