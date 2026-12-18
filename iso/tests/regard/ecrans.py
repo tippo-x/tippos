@@ -15,9 +15,11 @@ COMPTE = "essai"
 MODES = {"A": (2560, 1440, 1.5), "B": (1920, 1080, 1.0)}          # écran A = principal (à gauche), écran B à sa droite
 vm = VM("/tmp/ecrans", o.sortie); vues, constats, debut = [], [], time.monotonic(); GEO = {}          # GEO[lettre] = (nom KWin, x, y, largeur logique, hauteur logique, échelle)
 
-FENETRES_JS = """var f = workspace.windowList().filter(w => !w.deleted && !w.minimized).map(w => [String(w.internalId), String(w.resourceClass), String(w.caption), Math.round(w.x), Math.round(w.y), Math.round(w.width), Math.round(w.height), w.output ? String(w.output.name) : ""]);
-var e = workspace.screens.map(s => [String(s.name), s.geometry.x, s.geometry.y, s.geometry.width, s.geometry.height, s.devicePixelRatio]);
-console.error("REGARD-MARQUE " + JSON.stringify({f: f, c: [Math.round(workspace.cursorPos.x), Math.round(workspace.cursorPos.y)], e: e}))"""
+FENETRES_JS = """var f = workspace.windowList().filter(w => !w.deleted && !w.minimized).map(w => [String(w.internalId), String(w.resourceClass), String(w.caption), Math.round(w.x), Math.round(w.y), Math.round(w.width), Math.round(w.height), (function () { try { return String(w.output.name) } catch (x) { return "" } })()]);
+var e = [], c = [0, 0];
+try { e = workspace.screens.map(s => [String(s.name), s.geometry.x, s.geometry.y, s.geometry.width, s.geometry.height, s.devicePixelRatio]) } catch (x) {}
+try { c = [Math.round(workspace.cursorPos.x), Math.round(workspace.cursorPos.y)] } catch (x) {}
+console.error("REGARD-MARQUE " + JSON.stringify({f: f, c: c, e: e}))"""
 FENETRES_SH = r"""m=$1; f=/tmp/regard-$m.js; sed "s/MARQUE/$m/" /var/tmp/regard/fenetres.js > $f
 n=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss $f regard-$m | cut -d' ' -f2); busctl --user call org.kde.KWin /Scripting/Script$n org.kde.kwin.Script run >/dev/null
 busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting unloadScript s regard-$m >/dev/null; rm -f $f"""
@@ -63,13 +65,16 @@ def regler_ecrans():
         nonlocal j; j = json.loads(dans_session("kscreen-doctor -j", 20) or "{}"); return len(j.get("outputs", [])) >= 2 and j
     try: attendre(pret, 60, "deuxième écran", 3)
     except Echec: constats.append("le GPU virtuel ne donne qu'un écran : " + (dans_session("kscreen-doctor -o | sed 's/\\x1b\\[[0-9;]*m//g'", 20) or "")[:300]); raise
-    noms = sorted(x["name"] for x in j["outputs"]); (nA, nB) = noms[:2]; lA, hA, sA = MODES["A"]; lB, hB, sB = MODES["B"]
-    a = [f"output.{nA}.enable", f"output.{nB}.enable", f"output.{nA}.mode.{lA}x{hA}@60", f"output.{nB}.mode.{lB}x{hB}@60", f"output.{nA}.scale.{sA}", f"output.{nB}.scale.{sB}",
-         f"output.{nA}.position.0,0", f"output.{nB}.position.{round(lA / sA)},0", f"output.{nA}.priority.1", f"output.{nB}.priority.2"]
+    sortie = {x["name"]: x for x in j["outputs"]}; noms = sorted(sortie); (nA, nB) = noms[:2]; lA, hA, sA = MODES["A"]; lB, hB, sB = MODES["B"]
+    def mode(n, l, h):          # le mode le plus proche de 60 Hz à cette définition (le GPU virtuel annonce 75 Hz pour la sienne)
+        m = [m for m in sortie[n]["modes"] if m["size"]["width"] == l and m["size"]["height"] == h]
+        if not m: raise Echec(f"{n} ne propose pas {l}x{h} : {[(m['size']['width'], m['size']['height']) for m in sortie[n]['modes']][:12]}")
+        return min(m, key=lambda m: abs(m["refreshRate"] - 60))["id"]
+    a = [f"output.{nA}.mode.{mode(nA, lA, hA)}", f"output.{nB}.mode.{mode(nB, lB, hB)}", f"output.{nA}.scale.{sA}", f"output.{nB}.scale.{sB}", f"output.{nA}.position.0,0", f"output.{nB}.position.{round(lA / sA)},0"]
     print("   kscreen-doctor :", dans_session("kscreen-doctor " + " ".join(a), 40), flush=True)
     def bon():
-        d = {x["name"]: x for x in json.loads(dans_session("kscreen-doctor -j", 20) or "{}").get("outputs", [])}
-        return all(d.get(n, {}).get("enabled") and d[n]["size"]["width"] == l and abs(d[n]["scale"] - s) < .01 for n, (l, h, s) in ((nA, MODES["A"]), (nB, MODES["B"])))
+        e = {w[0]: w for w in etat()["e"]}
+        return nA in e and nB in e and abs(e[nA][5] - sA) < .01 and abs(e[nB][5] - sB) < .01 and abs(e[nA][3] - lA / sA) <= 1 and e[nB][3] == lB and e[nB][1] >= e[nA][3] - 1
     attendre(bon, 40, "réglage des écrans", 2)
     e = {w[0]: w for w in etat()["e"]}
     for k, n in (("A", nA), ("B", nB)): GEO[k] = (n, *e[n][1:5], e[n][5])

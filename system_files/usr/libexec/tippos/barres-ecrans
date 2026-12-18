@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+# Une barre du haut sur chaque écran (comme sur macOS) ; le Dock reste sur l'écran principal.
+# Lancé à l'ouverture de session et à chaque changement d'écrans (tippos-affichage). Un écran qui a déjà sa barre n'est pas touché : le choix de l'utilisateur est respecté.
+for i in 1 2 3 4 5 6 7 8 9 10; do busctl --user --timeout=5 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "print(panels().length)" >/dev/null 2>&1 && break; sleep 2; done
+sleep 1
+exec busctl --user --timeout=20 call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s '
+var pris = {};
+panels().forEach(function (p) { if (p.location == "top") pris[p.screen] = true; });
+for (var s = 0; s < screenCount; s++) {
+    if (pris[s] || s == 0) continue;          // l écran 0 a la barre du modèle (look-and-feel) ; elle est recréée avec les panneaux si besoin
+    var barre = new Panel;
+    barre.screen = s;
+    barre.location = "top";
+    barre.height = 2 * Math.round(gridUnit * 2.125 / 2);
+    barre.floating = false;
+    barre.opacity = "translucent";
+    barre.addWidget("org.tippos.menu");
+    barre.addWidget("org.kde.plasma.panelspacer");
+    var zone = barre.addWidget("org.kde.plasma.systemtray");
+    zone.currentConfigGroup = ["General"];
+    zone.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth", "org.kde.plasma.mediacontroller", "org.kde.plasma.keyboardlayout", "org.kde.plasma.keyboardindicator", "org.kde.plasma.manage-inputmethod", "org.kde.kscreen", "org.kde.plasma.weather"]);
+    zone.writeConfig("shownItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume"]);
+    zone.writeConfig("iconSpacing", 3);
+    barre.addWidget("org.tippos.controle");
+    barre.addWidget("org.tippos.horloge");
+}'
