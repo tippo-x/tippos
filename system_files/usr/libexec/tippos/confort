@@ -134,6 +134,7 @@ def appareils():
         r = kwin_json("call", "org.kde.KWin", f"{KWIN_APPAREILS}/{sys_name}", "org.freedesktop.DBus.Properties", "GetAll", "s", KWIN_IF)
         p = {k: v.get("data") for k, v in (r[0] if r else {}).items() if isinstance(v, dict)}
         if not p.get("pointer") or p.get("touchpad") or p.get("supportsPointerAcceleration") is False: continue
+        if re.search(r"vmmouse", p.get("name", ""), re.I): continue       # pointeur absolu des machines virtuelles VMware : lui écrire un réglage coupait la session (essai du 18/12)
         res.append({"id": sys_name, "nom": p.get("name", sys_name), "groupe": SEP.join(["Libinput", str(p.get("vendor", 0)), str(p.get("product", 0)), p.get("name", "")]),
                     "vitesse": round(float(p.get("pointerAcceleration", 0)), 2), "defilement": round(float(p.get("scrollFactor", 1)), 2),
                     "naturel": bool(p.get("naturalScroll", False)), "plate": bool(p.get("pointerAccelerationProfileFlat", False)),
