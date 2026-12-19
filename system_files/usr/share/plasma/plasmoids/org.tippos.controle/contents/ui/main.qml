@@ -15,6 +15,7 @@ PlasmoidItem {
     toolTipMainText: t("Control Center", "Centre de contrôle", "コントロールセンター"); toolTipSubText: ""
     readonly property string langue: Qt.locale().name.slice(0, 2)
     function t(en, fr, ja) { return langue === "fr" ? fr : langue === "ja" ? ja : en; }
+    property string page: ""                    // "" = le centre ; "perf" = la page des profils d'énergie
     function lancer(c) { exec.connectSource(c); }
     function ouvrir(kcm) { lancer("systemsettings " + kcm); expanded = false; }
     P5Support.DataSource { id: exec; engine: "executable"; onNewData: s => disconnectSource(s) }
@@ -47,10 +48,10 @@ PlasmoidItem {
         readonly property var ref: centre
         // Le verre du thème a déjà sa marge : on la complète à 20 px.
         readonly property int marge: Math.max(0, 20 - detache.margeG)
-        readonly property int hauteur: Math.min(col.implicitHeight + 2 * marge, Screen.height - 84)
+        readonly property int hauteur: Math.min((centre.page === "" ? col.implicitHeight : pagePerf.implicitHeight) + 2 * marge, Screen.height - 84)
         Layout.preferredWidth: detache.largeurUtile; Layout.minimumWidth: detache.largeurUtile; Layout.maximumWidth: detache.largeurUtile
         Layout.preferredHeight: hauteur; Layout.minimumHeight: hauteur; Layout.maximumHeight: hauteur
-        Connections { target: centre; function onExpandedChanged() { if (!centre.expanded) vue.contentY = 0; } }
+        Connections { target: centre; function onExpandedChanged() { if (!centre.expanded) { vue.contentY = 0; centre.page = ""; } } }
 
         // Chaque bloc est isolé : si une interface privée de Plasma change, seul ce bloc disparaît.
         component Bloc: Loader {
@@ -64,12 +65,15 @@ PlasmoidItem {
         Flickable {
             id: vue
             anchors { fill: parent; margins: plein.marge }
-            contentWidth: width; contentHeight: col.implicitHeight
+            contentWidth: width; contentHeight: centre.page === "" ? col.implicitHeight : pagePerf.implicitHeight
             interactive: contentHeight > height + 1
             clip: interactive
             boundsBehavior: Flickable.StopAtBounds
             ColumnLayout {
                 id: col
+                visible: centre.page === ""
+                opacity: visible ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
                 width: vue.width
                 spacing: 12
                 Carte {
@@ -77,7 +81,7 @@ PlasmoidItem {
                     bord: 6; ecart: 0
                     Bloc { fichier: "Reseau.qml" }
                     Bloc { fichier: "Bluetooth.qml" }
-                    Bloc { fichier: "Action.qml"; plus: ({ nom: "perf", titre: centre.t("Performance", "Performances", "パフォーマンス"), detail: centre.t("For games and heavy work", "Pour les jeux et les gros travaux", "ゲームや重い作業向け"), icone: "compteur" }) }
+                    Bloc { fichier: "Action.qml"; plus: ({ nom: "perf", compacte: false, titre: centre.t("Performance", "Performances", "パフォーマンス"), detail: centre.t("For games and heavy work", "Pour les jeux et les gros travaux", "ゲームや重い作業向け"), icone: "compteur" }) }
                 }
                 RowLayout {
                     Layout.fillWidth: true; Layout.topMargin: 6; Layout.bottomMargin: 4
@@ -104,6 +108,7 @@ PlasmoidItem {
                     Bouton { plein: false; nom: "reglages"; taille: 20; bulle: centre.t("Settings", "Réglages", "設定"); onClicked: centre.ouvrir("") }
                 }
             }
+            Performances { id: pagePerf; centre: plein.ref; width: vue.width; visible: centre.page === "perf" }
         }
     }
 }

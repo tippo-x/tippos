@@ -22,8 +22,8 @@ PlasmoidItem {
     PlasmaClock.Clock { id: horloge }
     readonly property date maintenant: horloge.dateTime
     toolTipMainText: maintenant.toLocaleDateString(loc, Locale.LongFormat); toolTipSubText: F.heure(maintenant, loc)
-    // Le lecteur d'écran dit la date ET l'heure (le conteneur de la barre reprend ce nom, pas celui du bouton)
-    readonly property string annonce: toolTipMainText + ", " + toolTipSubText
+    // Le lecteur d'écran dit l'heure ET la date, dans le nom : « 14:32, vendredi 19 décembre 2026 » (le conteneur de la barre reprend ce nom, pas celui du bouton)
+    readonly property string annonce: F.heure(maintenant, loc) + (loc.name.startsWith("ja") ? "、" : ", ") + maintenant.toLocaleDateString(loc, Locale.LongFormat)
     Accessible.role: Accessible.Button; Accessible.name: annonce
 
     Plasmoid.contextualActions: [
