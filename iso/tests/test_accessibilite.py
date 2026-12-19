@@ -43,7 +43,7 @@ if re.search(r'visualFocus \? 2 : 0; color: "#6a8dff"', pan) or re.search(r'acti
 if 'Accessible.name: text !== "" ? text : i18nd("plasma_applet_org.kde.plasma.volume"' not in pan: echecs.append("panneaux.py : bouton muet du son sans nom")
 if pan.count("border { width: b.visualFocus ? 2 : 0; color: (Kirigami") < 3 or "text.replace(/&(?!&)/g" not in pan: echecs.append("panneaux.py : boutons sans anneau de focus lisible")
 h = lire(P / "org.tippos.horloge/contents/ui/main.qml")
-if "annonce: toolTipMainText" not in h or h.count("Accessible.name: appli.annonce") < 1 or "toolTipSubText: F.heure" not in h: echecs.append("horloge : l'annonce doit donner la date et l'heure")
+if "annonce: F.heure(maintenant, loc)" not in h or "toLocaleDateString(loc, Locale.LongFormat)" not in h.split("annonce:")[1].split("\n")[0] or h.count("Accessible.name: appli.annonce") < 1: echecs.append("horloge : l'annonce doit donner la date et l'heure")
 if echecs:
     print("\n".join(echecs)); sys.exit(1)
 print("accessibilité : ok")

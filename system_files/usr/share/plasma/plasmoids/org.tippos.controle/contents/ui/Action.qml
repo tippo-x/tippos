@@ -8,6 +8,7 @@ Tuile {
     property bool montrer: false
     readonly property string outil: "/usr/libexec/tippos/bascule " + nom + " "
     compacte: true
+    onDetails: if (nom === "perf") centre.page = "perf"
     onBascule: { const v = actif; actif = !v; c.connectSource(outil + (v ? "non" : "oui")); }
     function lire() { c.connectSource(outil + "etat"); }
     Component.onCompleted: lire()
