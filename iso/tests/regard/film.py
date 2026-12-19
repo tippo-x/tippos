@@ -216,6 +216,10 @@ def tout_filmer():
         filmer("vue-ouvre-2", "Vue d'ensemble : deuxième ouverture", lambda: vm.touche("meta_l", "z"), duree=1.5); filmer("vue-ferme-2", "Vue d'ensemble : deuxième retour", lambda: vm.touche("esc"), duree=1)
         for k in (3, 4, 5): filmer(f"vue-ouvre-{k}", f"Vue d'ensemble : ouverture {k}", lambda: vm.touche("meta_l", "z"), duree=1.5); filmer(f"vue-ferme-{k}", f"Vue d'ensemble : retour {k}", lambda: vm.touche("esc"), duree=1)
         filmer("bureau-montre", "Montrer le bureau", lambda: rac("MinimizeAll"), duree=1); filmer("bureau-remet", "Remettre les fenêtres", lambda: rac("MinimizeAll"), duree=1)
+    def reglages():       # rien ne doit bouger après l'affichage : première ouverture (sans cache de pertinence) puis deuxième (avec)
+        filmer("reglages-ouvre-1", "Réglages : première ouverture", lambda: lancer("--unit=regard-reglages systemsettings"), duree=10, maxi=40)
+        print("   cache :", dans_session("cat /home/essai/.cache/systemsettings/pertinence.txt | head -40", 20), flush=True); rac("Window Close"); time.sleep(3)
+        filmer("reglages-ouvre-2", "Réglages : deuxième ouverture", lambda: lancer("--unit=regard-reglages2 systemsettings"), duree=10, maxi=40); rac("Window Close")
     def applis():
         lancer("--unit=regard-aide tippos-aide"); attendre(lambda: any("aide" in w[0].lower() for w in fenetres().values()), 45, "l'Aide ne s'ouvre pas", .5); calme()
         w = next(w for w in fenetres().values() if "aide" in w[0].lower()); filmer("aide-page", "Aide : changement de page", lambda: clic(w[2] + 90, w[3] + 200), duree=1); filmer("aide-page2", "Aide : autre page", lambda: clic(w[2] + 90, w[3] + 250), duree=1)
@@ -235,7 +239,7 @@ def tout_filmer():
             print("   session avant :", vm.sh("loginctl list-sessions --no-legend | tr '\\n' ';'; systemctl is-active plasmalogin", 10), flush=True); r = vm.sh("systemctl restart plasmalogin; echo code=$?", 60); print("   restart :", r, flush=True)
             print("   session après :", vm.sh("loginctl list-sessions --no-legend | tr '\\n' ';'; systemctl is-active plasmalogin", 10), flush=True)
         filmer("session", "Écran d'attente vers bureau", relancer, duree=40, maxi=75, repos=6)
-    for f in (menus, enchaine, presse, bulles, notifs, groupe, libre, agrandie, bureaux, droit, dock_survol, fenetre, plusieurs, applis, bienvenue, seance, verrou, theme, retour):
+    for f in (menus, enchaine, presse, bulles, notifs, groupe, libre, agrandie, bureaux, droit, dock_survol, fenetre, plusieurs, reglages, applis, bienvenue, seance, verrou, theme, retour):
         if not BLOCS or f.__name__ in BLOCS: bloc(f)
 
 def preparer():
