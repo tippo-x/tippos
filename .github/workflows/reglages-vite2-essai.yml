@@ -4,7 +4,7 @@ name: Réglages vite 2 (temporaire)
 on:
   push:
     branches: [reglages-vite2]
-    paths: ['.github/workflows/reglages-vite2-essai.yml', 'build_files/reglages/**', 'build_files/reglages.*']
+    paths: ['.github/workflows/reglages-vite2-essai.yml', 'iso/tests/regard/**', 'build_files/reglages/**', 'build_files/reglages.*']
 permissions: { contents: read, packages: write }
 concurrency: { group: "reglages-vite2-${{ github.ref }}", cancel-in-progress: true }
 jobs:
