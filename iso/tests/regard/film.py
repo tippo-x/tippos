@@ -66,12 +66,13 @@ def mesurer(nom, titre, im, t0, pris):
     total = np.abs(z - a).sum() or 1; avance = [1 - float(np.abs(i - z).sum()) / total for _, i in petit]          # 0 au départ, 1 à la fin ; plus de 1 ou un recul = rebond
     ms = [(t - t0) * 1000 / FACTEUR for t, _ in petit]; bouge = [k for k in range(1, len(petit)) if pas[k] > .00002]
     if not bouge: mesures.append(f"{nom:34} RIEN NE BOUGE"); return
-    if total < .1 * max(float(np.abs(i - a).sum()) for _, i in petit):              # départ et arrivée identiques (fenêtre qui part puis revient) : l'avancement se lit au mouvement cumulé
+    aller_retour = total < .5 * max(float(np.abs(i - a).sum()) for _, i in petit)
+    if aller_retour:              # arrivée proche du départ (fenêtre qui part puis revient, pile de notifications, plein écran, mois du calendrier) : l'avancement se lit au mouvement cumulé, et « recul » n'a pas de sens
         cum = np.cumsum(pas); avance = [float(c / (cum[-1] or 1)) for c in cum]
     p95 = next((k for k in range(len(petit)) if avance[k] >= .95), len(petit) - 1); tard = np.zeros(a.shape[:2], bool)
     for k in range(p95 + 1, len(petit)): tard |= np.abs(petit[k][1] - petit[k - 1][1]).max(2) > 14
     ty, tx = np.where(tard); zt = f"tardif {tx.min()*3},{ty.min()*3}-{tx.max()*3},{ty.max()*3} ({tard.mean():.2%})" if tard.sum() > 25 else ""
-    recul = max((max(avance[:k + 1]) - avance[k] for k in range(len(avance))), default=0)
+    recul = max((max(avance[:k + 1]) - avance[k] for k in range(len(avance))), default=0); marque_recul = "aller-retour" if aller_retour else f"{recul:5.1%}"
     lum = [float(i.mean()) for _, i in petit]; noir, k = 0, 0
     while k < len(petit):                                      # plus longue plage d'écran noir (moins de 6/255 en moyenne) entre deux images claires
         if lum[k] < 6:
@@ -80,7 +81,7 @@ def mesurer(nom, titre, im, t0, pris):
             noir = max(noir, (ms[min(e + 1, len(petit) - 1)] - ms[k]) if k > 0 or e + 1 < len(petit) else 0); k = e + 1
         else: k += 1
     zt += f"  noir {noir:.0f} ms (réel {noir * FACTEUR:.0f})" if noir > 60 else ""
-    ligne = f"{nom:34} début {ms[bouge[0]]:6.0f}  95% {ms[p95]:6.0f}  fin {ms[bouge[-1]]:6.0f}  images {len(im):3}/{cam.vus:3}  recul {recul:5.1%}  {zt}"
+    ligne = f"{nom:34} début {ms[bouge[0]]:6.0f}  95% {ms[p95]:6.0f}  fin {ms[bouge[-1]]:6.0f}  images {len(im):3}/{cam.vus:3}  recul {marque_recul:>12}  {zt}"
     mesures.append(ligne); print("── " + ligne, flush=True)
     d = f"{o.sortie}/{nom}"; os.makedirs(d, exist_ok=True); debut, fin = bouge[0] - 1, bouge[-1]; n = 8; l = fin - debut + 1
     # les images de la bande sont prises à intervalles égaux dans le temps : le rythme se lit comme un film
