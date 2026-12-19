@@ -54,11 +54,19 @@ def unites(session):
         d = dict(l.split("=", 1) for l in b.splitlines() if "=" in l)
         if d.get("InactiveExitTimestampMonotonic", "0") != "0": r.append(d)
     return r
+def fils():
+    """Par fil : (programme, nom du fil, réveils) : sert à dire QUEL fil réveille un programme."""
+    r = {}
+    for p in pids():
+        for t in glob.glob(f"/proc/{p}/task/*"):
+            v = champs(lire(t + "/status")).get("voluntary_ctxt_switches")
+            if v is not None: r[(p, os.path.basename(t))] = (lire(f"/proc/{p}/comm").strip(), lire(t + "/comm").strip(), v)
+    return r
 def etat(attente=120):
     pret = f"/run/user/{UID}/tippos-bureau-pret"
     while not os.path.exists(pret): time.sleep(1)
     while time.time() - os.path.getmtime(pret) < attente: time.sleep(1)
-    moi, a, t0, s0 = os.getpid(), activite(), time.monotonic(), lire("/proc/stat"); time.sleep(60); b, t1, s1 = activite(), time.monotonic(), lire("/proc/stat")
+    moi, a, f0, t0, s0 = os.getpid(), activite(), fils(), time.monotonic(), lire("/proc/stat"); time.sleep(60); b, f1, t1, s1 = activite(), fils(), time.monotonic(), lire("/proc/stat")
     sysm = systeme(); hz = os.sysconf("SC_CLK_TCK"); l = []
     for p, v in b.items():
         if p == moi or not (m := memoire(p)): continue
@@ -73,6 +81,8 @@ def etat(attente=120):
               "autostart": sh("grep -H '^Exec=' /etc/xdg/autostart/*.desktop ~/.config/autostart/*.desktop; systemctl --user list-unit-files --state=enabled --no-pager --no-legend", True), "actives": sh("systemctl list-unit-files --state=enabled --no-pager --no-legend"),
               "sessions": sh("loginctl list-sessions --no-legend"), "free": sh("free -m"), "zram": sh("zramctl --noheadings --raw; cat /proc/pressure/memory"), "modules": sh("lsmod | sort -k2 -n -r | head -50"),
               "demande": sh("busctl --user list --no-pager --no-legend | awk '$2 ~ /^[0-9]+$/ {print $1, $3, $8}' | grep -v '^:'", True)}
+    for q in l:                                     # les fils qui réveillent le plus, pour les programmes à plus de 1,5 réveil par seconde
+        if q["reveils"] >= 1.5: q["fils"] = sorted(([k[1], v[1], round((v[2] - f0[k][2]) / (t1 - t0), 1)] for k, v in f1.items() if k[0] == q["pid"] and k in f0), key=lambda x: -x[2])[:6]
     gros = {}
     for q in l:
         if q["nom"] in ("plasmashell", "kwin_wayland"): gros[f"{q['nom']}-{q['uid']}"] = zones(q["pid"])
