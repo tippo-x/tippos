@@ -1,0 +1,6 @@
+# libddcutil (utilisée par PowerDevil pour la luminosité des écrans externes) : ne surveille pas les branchements d'écran en permanence.
+# Son fil de veille se réveille environ 12 fois par seconde au repos (10 pour « display_recheck », 2 pour « sleep_watch »), pour rien sur un portable
+# sans écran externe : cela coûte de l'autonomie. Les écrans déjà branchés à l'ouverture de session restent détectés ; un écran branché ensuite
+# n'a la luminosité par le câble qu'à la prochaine ouverture de session. La commande « ddcutil » n'est pas touchée (section libddcutil seule).
+[libddcutil]
+options: --disable-watch-displays
