@@ -53,6 +53,13 @@ if os.environ.get("OUV_ONLY"): OUVERTURES = tuple(x for x in OUVERTURES if x in 
 PROGRAMMES = {"boutique": "bazaar window", "fichiers": "dolphin --new-window /usr", "reglages": "systemsettings", "terminal": "konsole", "jeux": "tippos-jeux"}
 # OUV_ENV="VAR=valeur" : lance Réglages, le terminal et Jeux avec cette variable (comparer deux réglages sur le même banc)
 if os.environ.get("OUV_ENV"): PROGRAMMES = {k: (f"env {os.environ['OUV_ENV']} {v}" if k in ("jeux", "reglages", "terminal") else v) for k, v in PROGRAMMES.items()}
+def temoin():
+    """Mesure témoin : un calcul fixe dans la machine (médiane de 3 passes, en secondes). Les machines GitHub n'ont pas toutes la même vitesse : diviser les temps d'ouverture par ce nombre permet de comparer deux runs."""
+    v = []
+    for _ in range(3):
+        try: v.append(float((vm.sh("python3 -c 'import time; t = time.perf_counter(); s = 0\nfor i in range(3000000): s += i * i\nprint(round(time.perf_counter() - t, 3))'", 60) or "").strip().split()[-1]))
+        except (ValueError, IndexError): pass
+    return round(statistics.median(v), 3) if v else None
 def ouvertures():
     """Temps entre l'action et l'écran stable pour chaque ouverture : « vu » = l'écran a changé d'au moins 1 %, « stable » = dernier changement avant 2 s de calme (l'écran est
     pris toutes les ~0,2 s ; une petite roue qui tourne, moins de 0,08 % de l'écran, ne compte pas). À froid : première ouverture après la connexion ; à chaud : la deuxième."""
@@ -134,12 +141,12 @@ def boutique_mode():
 def ouvertures_mode():
     vm.sh(f"rm -f {AUTO}")
     for n in range(1, o.tours + 1):
-        redemarrer(); connexion(n); bureau_pret(); time.sleep(25); R[f"releve-{n}"] = {"ouvertures": ouvertures()}; garder(f"ouvertures-{n}", R[f"releve-{n}"])
+        redemarrer(); connexion(n); bureau_pret(); time.sleep(25); R[f"releve-{n}"] = {"temoin": temoin(), "ouvertures": ouvertures()}; garder(f"ouvertures-{n}", R[f"releve-{n}"])
         if os.environ.get("OUV_DIAG"): poser("/var/tmp/poids/diag.py", open(os.environ["OUV_DIAG"], encoding="utf-8").read()); print("diagnostic :", dans_session("python3 /var/tmp/poids/diag.py", 90), flush=True)
 def releve_mode():
     vm.sh(f"rm -f {AUTO}; systemctl --no-pager list-units 'app-flatpak*'")
     for n in range(1, o.tours + 1):
-        redemarrer(); t = connexion(n); bureau_pret(); d = releve("etat", 120); d["entree"] = t; garder(f"releve-{n}", d); vm.capture(f"bureau-{n}"); d["ouvertures"] = ouvertures() if os.environ.get("OUVERTURES", "1") != "0" else {}; garder(f"releve-{n}", d); R[f"releve-{n}"] = d
+        redemarrer(); t = connexion(n); bureau_pret(); d = releve("etat", 120); d["entree"] = t; garder(f"releve-{n}", d); vm.capture(f"bureau-{n}"); d["temoin"] = temoin(); d["ouvertures"] = ouvertures() if os.environ.get("OUVERTURES", "1") != "0" else {}; garder(f"releve-{n}", d); R[f"releve-{n}"] = d
         print(f"── relevé {n} : {d['systeme']['utilise'] // 1024} Mo utilisés, processeur {d['cpu_pct']} %, {d['contextes_s']} réveils/s", flush=True)
     s = releve("scripts", delai=600); garder("scripts", s); R["scripts"] = s
 def comparer(variantes, poser_variante, programme):
@@ -270,9 +277,13 @@ def attente():
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
 modes = {"releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": boutique_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "vue": vue, "vuefonc": vuefonc, "pr": pr, "endurance": endurance}
 
+def multiple(d, n, ph):
+    """Temps d'ouverture rapporté au témoin du même démarrage (« — » si l'un des deux manque)."""
+    s, w = ((d.get("ouvertures") or {}).get(n, {}).get(ph) or {}).get("stable"), d.get("temoin")
+    return f"{s / w:.2f}" if s and w else "—"
 def bilan():
     L = []; med = statistics.median
-    if o.mode == "ouvertures": rs = [R[k] for k in R if k.startswith("releve-")]; L += ["| Quoi | " + " | ".join(f"n° {i + 1}" for i in range(len(rs))) + " |", "|---" * (len(rs) + 1) + "|"] + [f"| Ouvrir {LIBELLES[n]} à {ph} (s) | " + " | ".join(str((d["ouvertures"].get(n, {}).get(ph) or {}).get("stable")) for d in rs) + " |" for n in OUVERTURES for ph in ("froid", "chaud")]
+    if o.mode == "ouvertures": rs = [R[k] for k in R if k.startswith("releve-")]; L += ["| Quoi | " + " | ".join(f"n° {i + 1}" for i in range(len(rs))) + " |", "|---" * (len(rs) + 1) + "|"] + [f"| Ouvrir {LIBELLES[n]} à {ph} (s) | " + " | ".join(str((d["ouvertures"].get(n, {}).get(ph) or {}).get("stable")) for d in rs) + " |" for n in OUVERTURES for ph in ("froid", "chaud")]; L += ["| Témoin : calcul fixe (s) | " + " | ".join(str(d.get("temoin")) for d in rs) + " |"] + [f"| Ouvrir {LIBELLES[n]} à {ph} (× témoin) | " + " | ".join(multiple(d, n, ph) for d in rs) + " |" for n in OUVERTURES for ph in ("froid", "chaud")]
     elif rs := [R[k] for k in R if k.startswith("releve-")]:
         L += ["| Quoi | " + " | ".join(f"n° {i + 1}" for i in range(len(rs))) + " |", "|---" * (len(rs) + 1) + "|"]
         def ligne(n, f):
@@ -287,6 +298,10 @@ def bilan():
         for n in OUVERTURES:
             for ph in ("froid", "chaud"):
                 if any(d.get("ouvertures") for d in rs): ligne(f"Ouvrir {LIBELLES[n]} à {ph} (s)", lambda d: d["ouvertures"][n][ph]["stable"] or "—")
+        ligne("Témoin : calcul fixe (s)", lambda d: d.get("temoin"))          # vitesse de la machine GitHub de ce run ; les lignes « × témoin » permettent de comparer deux runs
+        for n in OUVERTURES:
+            for ph in ("froid", "chaud"):
+                if any(d.get("ouvertures") for d in rs): ligne(f"Ouvrir {LIBELLES[n]} à {ph} (× témoin)", lambda d: multiple(d, n, ph))
         g = {}
         for d in rs:
             t = {}

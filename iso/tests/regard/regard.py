@@ -101,7 +101,11 @@ class Regard:
             s.reposer()
         except Echec as e: print(f"   retour au bureau : {e}", flush=True)
     def bureau(s):
-        try: s.vide = fenetres(); s.base = s.reposer()
+        try:
+            s.vide = fenetres(); s.base = s.reposer()
+            for _ in range(6):          # plasmashell vient peut-être de se relancer : le bureau est encore noir
+                if len(np.unique(s.base[::9, ::9].reshape(-1, 3), axis=0)) >= 100: break
+                time.sleep(5); s.vide = fenetres(); s.base = s.reposer()
         except Echec as e: vues.append((s.serie, "Bureau", None, str(e))); s.base = np.zeros((HAUTEUR, LARGEUR, 3), np.uint8); return
         bords = [w for w in s.vide.values() if w[4] > 300 and (w[3] <= 4 or w[3] + w[5] >= HAUTEUR - 20) and w[5] < 200]
         vide = len(np.unique(s.base[::9, ::9].reshape(-1, 3), axis=0)) < 100; f = s.garder("bureau", s.base)
@@ -173,7 +177,13 @@ def bureau_pret(langue, delai=240):
     attendre(etat_session, delai, "ouverture de la session", 2)
     attendre(lambda: int(re.sub(r"\D", "", dans_session("timeout 5 qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panels().length)'", 10) or "") or 0) >= 2, delai, "barre et Dock", 2)
     attendre(lambda: not vm.sh("pgrep -x ksplashqml", 10), delai, "fin de l'écran d'attente", 1)
-    if f"LANG={langue}" not in (l := vm.sh("tr '\\0' '\\n' < /proc/$(pgrep -x plasmashell | head -1)/environ | grep ^LANG", 10) or ""): raise Echec(f"la session devait être en {langue} : {l}")
+    # plasmashell peut être en train de se relancer (pgrep vide) : on attend qu'il existe ET qu'il ait la bonne langue
+    lu = [""]
+    def langue_prete():
+        lu[0] = vm.sh("p=$(pgrep -x plasmashell | head -1); [ -n \"$p\" ] && tr '\\0' '\\n' < /proc/$p/environ 2>/dev/null | grep ^LANG", 10) or ""
+        return f"LANG={langue}" in lu[0]
+    try: attendre(langue_prete, 90, f"session en {langue}", 2)
+    except Echec: raise Echec(f"la session devait être en {langue} : {lu[0] or 'plasmashell absent ou sans LANG'} (vu après 90 s d'attente)")
 def apparence(a):
     dans_session(f"systemd-run --user --wait --collect --quiet /usr/libexec/tippos/apparence {a}", 60); time.sleep(3); calme(30)
 def note(titre, commande, delai=60):

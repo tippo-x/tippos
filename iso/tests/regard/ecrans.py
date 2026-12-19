@@ -60,6 +60,13 @@ def calme(delai=20, tours=4, marge=.0004):
     while n < tours and time.monotonic() < fin:
         time.sleep(.3); b = deux(); n = n + 1 if all(ecart(a[k], b[k]) < marge for k in a) else 0; a = b
     return a
+def bulle(base, duree=4):
+    """Pour ce qui s'efface tout seul (pastille du volume) : photographie en rafale pendant qu'elle est affichée et garde l'image la plus remplie."""
+    fin, mieux = time.monotonic() + duree, (0, None)
+    while time.monotonic() < fin or mieux[1] is None:
+        i = deux(); e = max(ecart(base[k], i[k]) for k in i)
+        if e > mieux[0] or mieux[1] is None: mieux = (e, i)
+    return mieux[1]
 def regler_ecrans():
     """Pose les définitions, les échelles et la place des deux écrans avec kscreen-doctor, puis lit ce que KWin en a fait."""
     j = None
@@ -137,7 +144,7 @@ class Duo:
     def garder(s, nom, titre, images, raison=""):
         s.n += 1
         for k, im in images.items(): f = f"ecrans/{s.n:02d}-{nom}-{k}.png"; Image.fromarray(im).save(f"{o.sortie}/{f}"); vues.append(("Écran " + ("A, 2560x1440 à 150 %" if k == "A" else "B, 1920x1080 à 100 %"), titre, f, ""))
-    def voir(s, nom, titre, action, fermer=None, fenetre=None, change=.004, delai=25, retour="A", base=True, reposer=True):
+    def voir(s, nom, titre, action, fermer=None, fenetre=None, change=.004, delai=25, retour="A", base=True, reposer=True, image=None):
         """Une scène, photographiée sur les deux écrans. fenetre : largeur et hauteur logiques minimales (classe en option)."""
         t = time.monotonic(); ok, raison = False, ""
         try:
@@ -147,7 +154,7 @@ class Duo:
             if fenetre:
                 l, h, classe = (*fenetre, "")[:3]; attendre(lambda: [w for i, w in fenetres().items() if i not in s.vide and w[4] >= l and w[5] >= h and classe in w[0].lower()], delai, "aucune fenêtre ne s'est ouverte", .4)
             else: attendre(lambda: any(ecart(s.base[k], im) >= change for k, im in deux().items()), delai, "rien n'a changé à l'écran", .4)
-            i = calme(); e = max(ecart(s.base[k], i[k]) for k in i)
+            i = image() if image else calme(); e = max(ecart(s.base[k], i[k]) for k in i)
             if base and e < change: raise Echec(f"les écrans sont restés presque pareils ({e:.2%})")
             s.garder(nom, titre, i); ok = True
         except Echec as e:
@@ -198,7 +205,7 @@ def visite():
     s.voir("clic-droit-B", "Clic droit du bureau B", lambda: (sur("B", 700, 420), time.sleep(.3), [(evenement({"type": "btn", "data": {"down": b, "button": "right"}}), time.sleep(.08)) for b in (True, False)]), fenetre=(120, 100), retour="B")
     s.voir("notification", "Notification (souris sur B)", lambda: (sur("B"), lancer("notify-send -a TippOS -i tippos -t 9000 -h boolean:transient:true 'Tout est prêt' 'Ton bureau est à jour. Rien à faire de ton côté.'")), fenetre=(200, 50),
            fermer=lambda: attendre(lambda: not set(fenetres()) - set(s.vide), 20, "la notification reste", 1), retour="B")
-    s.voir("volume-B", "Volume (souris sur B)", lambda: (sur("B"), lancer("--unit=regard-volume sh -c 'for i in $(seq 60); do busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService volumeChanged i 55; sleep .5; done'")), change=.0005, retour="B")
+    s.voir("volume-B", "Volume (souris sur B)", lambda: (sur("B"), lancer("--unit=regard-volume sh -c 'for i in $(seq 60); do busctl --user call org.kde.plasmashell /org/kde/osdService org.kde.osdService volumeChanged i 55; sleep .5; done'")), change=.0005, retour="B", image=lambda: bulle(s.base))
     # Fenêtres : ouvertes sur A, prises par la barre de titre, déposées sur B, puis ramenées
     def fenetre_deplacee(nom, titre, commande, classe, env=""):
         def ouvrir(): sur("A"); time.sleep(.3); lancer(f"--unit=regard-{nom} {env} {commande}")
