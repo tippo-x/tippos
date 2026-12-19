@@ -280,7 +280,7 @@ modes = {"releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": bouti
 def multiple(d, n, ph):
     """Temps d'ouverture rapporté au témoin du même démarrage (« — » si l'un des deux manque)."""
     s, w = ((d.get("ouvertures") or {}).get(n, {}).get(ph) or {}).get("stable"), d.get("temoin")
-    return f"{s / w:.0f}" if s and w else "—"
+    return f"{s / w:.2f}" if s and w else "—"
 def bilan():
     L = []; med = statistics.median
     if o.mode == "ouvertures": rs = [R[k] for k in R if k.startswith("releve-")]; L += ["| Quoi | " + " | ".join(f"n° {i + 1}" for i in range(len(rs))) + " |", "|---" * (len(rs) + 1) + "|"] + [f"| Ouvrir {LIBELLES[n]} à {ph} (s) | " + " | ".join(str((d["ouvertures"].get(n, {}).get(ph) or {}).get("stable")) for d in rs) + " |" for n in OUVERTURES for ph in ("froid", "chaud")]; L += ["| Témoin : calcul fixe (s) | " + " | ".join(str(d.get("temoin")) for d in rs) + " |"] + [f"| Ouvrir {LIBELLES[n]} à {ph} (× témoin) | " + " | ".join(multiple(d, n, ph) for d in rs) + " |" for n in OUVERTURES for ph in ("froid", "chaud")]

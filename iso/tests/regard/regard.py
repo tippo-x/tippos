@@ -101,7 +101,11 @@ class Regard:
             s.reposer()
         except Echec as e: print(f"   retour au bureau : {e}", flush=True)
     def bureau(s):
-        try: s.vide = fenetres(); s.base = s.reposer()
+        try:
+            s.vide = fenetres(); s.base = s.reposer()
+            for _ in range(6):          # plasmashell vient peut-être de se relancer : le bureau est encore noir
+                if len(np.unique(s.base[::9, ::9].reshape(-1, 3), axis=0)) >= 100: break
+                time.sleep(5); s.vide = fenetres(); s.base = s.reposer()
         except Echec as e: vues.append((s.serie, "Bureau", None, str(e))); s.base = np.zeros((HAUTEUR, LARGEUR, 3), np.uint8); return
         bords = [w for w in s.vide.values() if w[4] > 300 and (w[3] <= 4 or w[3] + w[5] >= HAUTEUR - 20) and w[5] < 200]
         vide = len(np.unique(s.base[::9, ::9].reshape(-1, 3), axis=0)) < 100; f = s.garder("bureau", s.base)
