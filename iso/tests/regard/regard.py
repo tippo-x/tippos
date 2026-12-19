@@ -123,7 +123,8 @@ class Regard:
         s.appli("reglages", "Réglages", "systemsettings", "systemsettings")
         def parcours():           # une catégorie, la recherche, une page (fenêtre centrée de la machine d'essai) ; chaque étape garde son image
             lancer("--unit=regard-reglages2 systemsettings")
-            attendre(lambda: [w for w in fenetres().values() if w[4] >= 400 and w[5] >= 300 and "systemsettings" in w[0].lower()], 45, "Réglages ne s'ouvre pas", .3); time.sleep(6)
+            attendre(lambda: [w for w in fenetres().values() if w[4] >= 400 and w[5] >= 300 and "systemsettings" in w[0].lower()], 45, "Réglages ne s'ouvre pas", .3); time.sleep(2)
+            dans_session("pkill -f io.github.kolunmi.Bazaar; true"); time.sleep(1); vm.clic(960, 196); time.sleep(4)          # la Boutique d'arrière-plan ne doit pas prendre les clics
             for nom, titre, geste in (("reglages-categorie", "Réglages : un groupe", lambda: vm.clic(583, 365)),
                                       ("reglages-recherche", "Réglages : recherche", lambda: (vm.clic(583, 249), [vm.touche(c) for c in "son"])),
                                       ("reglages-page", "Réglages : une page", lambda: vm.clic(583, 300))):
