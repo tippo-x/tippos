@@ -2,8 +2,8 @@
 Trois coûts du lancement d'origine, tous invisibles à l'écran :
  1. chaque page qui déclare « X-KDE-System-Settings-Uses-ModuleData » est chargée (dlopen du module et de toutes ses bibliothèques : libwacom, Bluetooth, KWin…)
     avant que la fenêtre existe, seulement pour savoir si la page est pertinente et si elle a une action auxiliaire (interrupteur). Ici : la liste s'affiche dès
-    l'ouverture AVEC la pertinence du dernier lancement (~/.cache/systemsettings/pertinence.txt) ; les pages qui avaient une action auxiliaire sont chargées tout de
-    suite (peu nombreuses) ; les autres sont vérifiées 3,5 s plus tard, une par tour, et la liste ne bouge que si le matériel a changé depuis. Premier lancement,
+    l'ouverture AVEC la pertinence du dernier lancement (~/.cache/systemsettings/pertinence.txt) ; les pages qui avaient une action auxiliaire VISIBLE (le Bluetooth quand
+    un adaptateur existe) sont chargées tout de suite (leur interrupteur est dans la ligne) ; les autres sont vérifiées 3,5 s plus tard, une par tour, et la liste ne bouge que si le matériel a changé depuis. Premier lancement,
     sans cache : rien n'est masqué ni ajouté cette fois-là (le cache s'écrit pour le suivant), aucun saut ;
  2. l'arbre des catégories relit tous les fichiers .desktop à chaque niveau (plus de 700 lectures pour une trentaine de fichiers). Ici : une lecture chacun ;
  3. l'aperçu du thème sombre est une miniature faite à l'avance (voir reglages.sh).
@@ -119,7 +119,8 @@ void MenuModel::Private::step()
         }
         const QString id = item->metaData().pluginId();
         const bool pertinent = item->moduleData()->isRelevant();
-        const bool auxiliaire = item->moduleData()->auxiliaryAction() != nullptr;
+        const QAction *action = item->moduleData()->auxiliaryAction();
+        const bool auxiliaire = action && action->isVisible(); // seule une action visible (interrupteur dans la ligne) justifie un chargement avant l'ouverture
         actuel.insert(id, {pertinent, auxiliaire});
         const auto connu = cache.constFind(id);
         const bool change = connu != cache.constEnd() && (connu->first != pertinent || (auxiliaire && !connu->second));
