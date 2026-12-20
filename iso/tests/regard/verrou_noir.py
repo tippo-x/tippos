@@ -43,12 +43,12 @@ class Camera(threading.Thread):
 def variantes():
     base = subprocess.run(["git", "show", f"origin/suite:{CHEMIN}"], capture_output=True, text=True, check=True).stdout
     branche = open(CHEMIN, encoding="utf-8").read()
-    v = {"origine": base}
-    if branche != base: v["branche"] = branche
+    v = {"origine": (base, False)}
+    if branche != base: v["branche"] = (branche, False)
     fondu = "    opacity: 0\n    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }\n    Component.onCompleted: opacity = 1\n"
     asynchrone = lambda t: t.replace("        anchors.fill: parent\n        focus: true\n        source: choix[rang]", "        anchors.fill: parent\n        focus: true\n        asynchronous: true\n        source: choix[rang]")
     if fondu in base and asynchrone(base) != base:
-        v["asynchrone"] = asynchrone(base); v["sans-fondu"] = base.replace(fondu, ""); v["async-sans-fondu"] = asynchrone(base).replace(fondu, "")
+        v["asynchrone"] = (asynchrone(base), False); v["cache"] = (base, True); v["cache-async"] = (asynchrone(base), True)
     else: print("variantes non posées", flush=True)
     sonde = base.replace("    Component.onCompleted: opacity = 1\n", """    Component.onCompleted: { opacity = 1; console.warn("VERROU-T complet " + Date.now()); }
     property double sondeDebut: { console.warn("VERROU-T racine " + Date.now()); return Date.now(); }
@@ -57,12 +57,15 @@ def variantes():
     Connections { target: root.Window.window; function onFrameSwapped() { root.sondeImages++; if (root.sondeImages <= 2 || root.sondeFond) { console.warn("VERROU-T image" + root.sondeImages + (root.sondeFond ? "-fond " : " ") + Date.now()); root.sondeFond = false; } } }
     Connections { target: typeof wallpaper === "undefined" ? null : wallpaper; function onLoadingChanged() { console.warn("VERROU-T fond-charge " + wallpaper.loading + " " + Date.now()); if (!wallpaper.loading) root.sondeFond = true; } }
 """).replace("        onLoaded: if (rang === 2)", "        onLoaded: console.warn(\"VERROU-T ui \" + Date.now())\n        onItemChanged: if (rang === 2 && item)")
-    if sonde.count("VERROU-T") == 5: v["sonde"] = sonde
+    if sonde.count("VERROU-T") == 5: v["sonde-cache-async"] = (asynchrone(sonde), True)
     else: print("sonde non posée", flush=True)
     return v
 
-def poser(nom, texte):
-    d = f"/var/tmp/verrou-{nom}"
+def poser(nom, variante):
+    texte, cache = variante; d = f"/var/tmp/verrou-{nom}"
+    # cache : le verrou démarre avec QML_FORCE_DISK_CACHE=1 (son main.cpp pose QML_DISABLE_DISK_CACHE=1, qui coupe aussi le QML précompilé de Qt et KDE)
+    vm.sh(f"""g={GREET}; umount $g 2>/dev/null; [ -e /var/tmp/kscreenlocker_greet-orig ] || cp -a $g /var/tmp/kscreenlocker_greet-orig
+if {'true' if cache else 'false'}; then printf '#!/bin/sh\\nQML_FORCE_DISK_CACHE=1 exec /var/tmp/kscreenlocker_greet-orig "$@"\\n' > /var/tmp/greet-cache; chmod 755 /var/tmp/greet-cache; mount --bind /var/tmp/greet-cache $g; fi""")
     vm.sh(f"umount {DOSSIER} 2>/dev/null; rm -rf {d}; cp -a {DOSSIER} {d}")
     R.poser(f"{d}/LockScreen.qml", texte); vm.sh(f"chmod 644 {d}/LockScreen.qml; mount --bind {d} {DOSSIER}; restorecon -R {d} 2>/dev/null; true")
 
@@ -94,7 +97,7 @@ def verrouiller(nom, tour):
         time.sleep(.05)
         if time.monotonic() - t0 > 5 and time.monotonic() - cam.images[-1][0] > 1.5: break
     im = cam.couper(); r, k = analyser(im, t0); r.update(variante=nom, tour=tour, verrou=R.verrouillee())
-    if nom == "sonde": r["sonde"] = sonde_journal(depuis)
+    if nom.startswith("sonde"): r["sonde"] = sonde_journal(depuis)
     d = f"{o.sortie}/{nom}-{tour}"; os.makedirs(d, exist_ok=True)
     for j in sorted({0, len(im) - 1, *([k, min(k + 1, len(im) - 1)] if k is not None else [])} | set(range(0, len(im), max(1, len(im) // 10)))):
         Image.fromarray(im[j][1][::2, ::2]).save(f"{d}/{(im[j][0] - t0) * 1000:06.0f}.jpg", quality=80)
@@ -113,9 +116,10 @@ try:
 h=/home/essai/.config; mkdir -p $h; printf '[KDE]\\nAnimationDurationFactor={FACTEUR:g}\\n' > $h/kdeglobals; chown -R essai:essai $h; systemctl restart plasmalogin""", 90)
     R.bureau_pret("fr_FR"); time.sleep(8); vm.sh("pkill -f tippos-bienvenue"); calme(30); cam = Camera()
     print("   rendu :", vm.sh("rpm -q kscreenlocker plasma-workspace kwin qt6-qtdeclarative", 10), flush=True)
+    GREET = vm.sh("rpm -ql kscreenlocker | grep '/kscreenlocker_greet$' | head -1", 10) or "/usr/libexec/kscreenlocker_greet"; print("   verrou :", GREET, flush=True)
+    print("   dates des fichiers :", vm.sh(f"stat -c '%Y %n' {DOSSIER}/LockScreen.qml /usr/lib64/qt6/qml/org/tippos/seance/Commun.qml /usr/share/plasma/wallpapers/org.kde.image/contents/ui/main.qml", 10), flush=True)
     v = variantes(); print("   variantes :", list(v), flush=True)
-    for nom in v: R.poser(f"/var/tmp/v-{nom}.qml", v[nom])
-    poser("origine", v["origine"]); verrouiller("origine", "froid")        # premier verrou : rien en cache
+    poser("origine", v["origine"]); verrouiller("origine", "froid"); poser("cache", v["cache"]); verrouiller("cache", "froid")        # premier verrou : rien en cache
     for tour in range(1, TOURS + 1):
         for nom in v:
             if time.time() > o.fin - 120: raise Echec("plus assez de temps")
@@ -128,6 +132,8 @@ finally:
         rs = [r for r in resultats if r["variante"] == nom and r["tour"] != "froid"]
         if rs: lignes.append(f"{nom:12} noir médian {np.median([r['noir'] for r in rs]):5.0f} ms  [{', '.join(str(r['noir']) for r in rs)}]   fond visible {np.median([r['fond'] or 0 for r in rs]):5.0f}   complet {np.median([r['complet'] or 0 for r in rs]):5.0f}")
     lignes += [json.dumps(r, ensure_ascii=False) for r in resultats]
+    try: print("   cache du verrou :", vm.sh("ls -la /home/essai/.cache/kscreenlocker_greet/qmlcache 2>&1 | head; du -sh /home/essai/.cache/kscreenlocker_greet 2>&1", 10), flush=True)
+    except Echec: pass
     try: j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -ai 'kscreenlocker\\|lockscreen\\|VERROU' | tail -n 80", 30) or ""
     except Echec: j = ""
     t = "\n".join([f"{o.image}, animations x{FACTEUR:g}", *lignes]); open(f"{o.sortie}/mesures.txt", "w").write(t + "\n\n═══ journal ═══\n" + j + "\n"); print("\n" + t + "\n" + j)
