@@ -6,7 +6,7 @@ kwin, plasma : coût de chaque ajout, en l'enlevant (session neuve à chaque foi
 import argparse, base64, json, os, re, secrets, statistics, sys, time, traceback
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, f"{ICI}/../../../essais")
 from vm import VM, Echec, attendre
-p = argparse.ArgumentParser(); p.add_argument("--disque", required=True); p.add_argument("--sortie", required=True); p.add_argument("--mode", default="releve"); p.add_argument("--tours", type=int, default=3); p.add_argument("--fin", type=float, default=time.time() + 3000); o = p.parse_args()
+p = argparse.ArgumentParser(); p.add_argument("--disque", required=True); p.add_argument("--sortie", required=True); p.add_argument("--mode", default="releve"); p.add_argument("--tours", type=int, default=3); p.add_argument("--fin", type=float, default=time.time() + 3000); p.add_argument("--part", default="1/1"); o = p.parse_args()
 COMPTE, vm, R = "essai", VM("/tmp/poids", o.sortie), {}
 PASSE = "".join(secrets.choice("bcdefghijklnoprstuvxy") for _ in range(10))          # touches à la même place en AZERTY et en QWERTY ; machine jetable
 AUTO = "/etc/plasmalogin.conf.d/60-poids.conf"
@@ -171,8 +171,10 @@ def plasma():
          "sans icônes du Dock": enlever("org.kde.plasma.icontasks"), "fond uni": 'desktops().forEach(function(d){d.wallpaperPlugin="org.kde.color"})'}
     if o.mode == "zone":
         z = re.search(r"(?m)^extraItems=(.*)", vm.sh(f"cat {f}") or ""); z = z[1].split(",") if z else []; print("zone d'icônes :", z, flush=True)
-        essentiel = [x for x in z if x.split(".")[-1] in ("networkmanagement", "volume", "bluetooth", "battery", "notifications", "devicenotifier", "clipboard", "brightness")]
-        V = {"tel quel": "", **{"sans " + x.split(".")[-1]: ("zone", [y for y in z if y != x]) for x in z if x not in essentiel[:5]}, "l'essentiel": ("zone", essentiel)}
+        print("zone, réglages :", vm.sh(f"grep -n -A12 'plugin=org.kde.plasma.systemtray' {f}; grep -n 'Items=' {f}"), flush=True)
+        i, n = map(int, o.part.split("/")); essentiel = [x for x in z if x.split(".")[-1] in ("networkmanagement", "volume", "notifications", "devicenotifier", "clipboard")]
+        V = {"tel quel": "", **{"sans " + x.split(".")[-1]: ("zone", [y for y in z if y != x]) for x in sorted(z)[i - 1::n]}}
+        if i == n: V["l'essentiel"] = ("zone", essentiel); V["zone vide"] = ("zone", [])
     if o.mode == "malloc": V = {"tel quel": "", "2 réserves": ("env", "MALLOC_ARENA_MAX=2"), "1 réserve": ("env", "MALLOC_ARENA_MAX=1"), "seuil fixe": ("env", "MALLOC_MMAP_THRESHOLD_=131072"), "seuil fixe, rendu 128 Ko": ("env", "MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072"), "2 réserves, seuil fixe": ("env", "MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072"), "QML sans cache JIT": ("env", "QV4_FORCE_INTERPRETER=1")}
     def poser_v(x):
         dans_session("systemctl --user stop plasma-plasmashell"); vm.sh(f"cp -p /var/tmp/poids/applets {f}"); dans_session("systemctl --user reset-failed plasma-plasmashell"); dans_session("systemctl --user start plasma-plasmashell"); attendre(lambda: int(re.sub(r"\D", "", script("print(panels().length)")) or 0) >= 2, 90, "barre et Dock", 1); time.sleep(4)
