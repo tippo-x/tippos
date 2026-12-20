@@ -43,12 +43,12 @@ class Camera(threading.Thread):
 def variantes():
     base = subprocess.run(["git", "show", f"origin/suite:{CHEMIN}"], capture_output=True, text=True, check=True).stdout
     branche = open(CHEMIN, encoding="utf-8").read()
-    v = {"origine": (base, "kde")}
-    if branche != base: v["branche"] = (branche, "kde")
+    v = {"origine": (base, "kde", "")}
+    if branche != base: v["branche"] = (branche, "kde", "")
     fondu = "    opacity: 0\n    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }\n    Component.onCompleted: opacity = 1\n"
     asynchrone = lambda t: t.replace("        anchors.fill: parent\n        focus: true\n        source: choix[rang]", "        anchors.fill: parent\n        focus: true\n        asynchronous: true\n        source: choix[rang]")
     if fondu in base and asynchrone(base) != base:
-        v["asynchrone"] = (asynchrone(base), "kde"); v["async-leger"] = (asynchrone(base), "leger")
+        pass
     else: print("variantes non posées", flush=True)
     sonde = base.replace("    Component.onCompleted: opacity = 1\n", """    Component.onCompleted: { opacity = 1; console.warn("VERROU-T complet " + Date.now()); }
     property double sondeDebut: { console.warn("VERROU-T racine " + Date.now()); return Date.now(); }
@@ -57,7 +57,7 @@ def variantes():
     Connections { target: root.Window.window; function onFrameSwapped() { root.sondeImages++; if (root.sondeImages <= 2 || root.sondeFond) { console.warn("VERROU-T image" + root.sondeImages + (root.sondeFond ? "-fond " : " ") + Date.now()); root.sondeFond = false; } } }
     Connections { target: typeof wallpaper === "undefined" ? null : wallpaper; function onLoadingChanged() { console.warn("VERROU-T fond-charge " + wallpaper.loading + " " + Date.now()); if (!wallpaper.loading) root.sondeFond = true; } }
 """).replace("        onLoaded: if (rang === 2)", "        onLoaded: console.warn(\"VERROU-T ui \" + Date.now())\n        onItemChanged: if (rang === 2 && item)")
-    if sonde.count("VERROU-T") == 5: v["sonde-async"] = (asynchrone(sonde), "kde-sonde"); v["sonde-async-leger"] = (asynchrone(sonde), "leger")
+    if sonde.count("VERROU-T") == 5: v["sonde-diag"] = (asynchrone(sonde), "kde-sonde", DIAG)
     else: print("sonde non posée", flush=True)
     return v
 
@@ -86,8 +86,12 @@ Item {
 """
 META = '{"KPlugin": {"Id": "org.tippos.fondverrou", "Name": "Fond du verrou"}, "KPackageStructure": "Plasma/Wallpaper", "X-Plasma-MainScript": "ui/main.qml"}'
 IMAGE = "/usr/share/plasma/wallpapers/org.kde.image/contents/ui"
+DIAG = "QT_MESSAGE_PATTERN='%{time boot} %{category} %{message}' QT_LOGGING_RULES='kscreenlocker_greet.debug=true;qt.scenegraph.general=true;qt.rhi.general=true;qt.qml.import=true;kf.package=true'"
 def poser(nom, variante):
-    texte, fond = variante; d = f"/var/tmp/verrou-{nom}"
+    texte, fond, env = variante; d = f"/var/tmp/verrou-{nom}"
+    vm.sh(f"g={GREET}; umount $g 2>/dev/null; [ -e /var/tmp/kscreenlocker_greet-orig ] || cp -a $g /var/tmp/kscreenlocker_greet-orig")
+    if env:              # le verrou démarre par un petit script qui pose ces variables (journal horodaté depuis le démarrage de la machine)
+        R.poser("/var/tmp/greet-env", f"#!/bin/sh\nexport {env}\nexec /var/tmp/kscreenlocker_greet-orig \"$@\"\n"); vm.sh(f"mount --bind /var/tmp/greet-env {GREET}")
     # fond : « kde » = org.kde.image ; « kde-sonde » = le même, avec l'heure de sa création dans le journal ; « leger » = LEGER
     vm.sh(f"umount {IMAGE} 2>/dev/null; rm -f /home/essai/.config/kscreenlockerrc")
     if fond == "kde-sonde":
@@ -130,7 +134,11 @@ def verrouiller(nom, tour):
     im = cam.couper(); r, k = analyser(im, t0); r.update(variante=nom, tour=tour, verrou=R.verrouillee())
     finale = im[-1][1][::4, ::4].astype(np.int16); finales.setdefault(nom, finale)
     if "origine" in finales: r["ecart_origine"] = round(float(np.abs(finale - finales["origine"]).mean()), 2)
-    if nom.startswith("sonde"): r["sonde"] = sonde_journal(depuis)
+    if nom.startswith("sonde"):
+        r["sonde"] = sonde_journal(depuis)
+        p = vm.sh("p=$(pgrep -n -f kscreenlocker_greet); echo $(awk '{print $22}' /proc/$p/stat) $(getconf CLK_TCK)", 10) or ""
+        print("   démarrage du verrou (s depuis le démarrage de la machine) :", p, flush=True)
+        print(vm.sh(f"journalctl --no-pager -o short-monotonic --since @{depuis:.0f} | grep -a kscreenlocker_greet | grep -av 'no notify signal' | head -n 200", 20), flush=True)
     d = f"{o.sortie}/{nom}-{tour}"; os.makedirs(d, exist_ok=True)
     for j in sorted({0, len(im) - 1, *([k, min(k + 1, len(im) - 1)] if k is not None else [])} | set(range(0, len(im), max(1, len(im) // 10)))):
         Image.fromarray(im[j][1][::2, ::2]).save(f"{d}/{(im[j][0] - t0) * 1000:06.0f}.jpg", quality=80)

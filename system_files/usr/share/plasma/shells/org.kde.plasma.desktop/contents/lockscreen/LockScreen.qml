@@ -30,6 +30,9 @@ Item {
         property int rang: 0
         anchors.fill: parent
         focus: true
+        // Chargé à côté : le fond d'écran (posé sous cet écran par kscreenlocker) s'affiche sans attendre l'heure, le champ et les boutons.
+        // Le verrou recompile tout son QML à chaque Win+L ; synchrone, cela retardait la première image d'environ 120 ms, sur du noir.
+        asynchronous: true
         source: choix[rang]
         onStatusChanged: if (status === Loader.Error) Qt.callLater(suivant)
         function suivant() {                   // une boucle : d'une erreur à l'autre, « status » ne change pas et n'avertit donc pas

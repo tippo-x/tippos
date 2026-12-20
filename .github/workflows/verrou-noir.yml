@@ -10,7 +10,7 @@ jobs:
   mesure:
     runs-on: ubuntu-26.04
     timeout-minutes: 55
-    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai", VERROU_TOURS: "3", VERROU_FACTEUR: "1" }
+    env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai", VERROU_TOURS: "5", VERROU_FACTEUR: "1" }
     steps:
       - run: echo "FIN=$(( $(date +%s) + 48 * 60 ))" >> "$GITHUB_ENV"; df -h /; free -h
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
