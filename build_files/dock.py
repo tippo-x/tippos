@@ -72,6 +72,23 @@ changer(f"{T}/qml/Task.qml",
     }
     // L'aperçu ne se remplit que s'il est permis au moment où la souris arrive ; le silence levé juste après, il s'ouvrait sans contenu
     onActiveChanged: if (active && containsMouse) task.updateMainItemBindings()
+    // Aperçus sans attente : Plasma attend 700 ms (PlasmaToolTips/Delay de plasmarc, commun à toutes les infobulles de la session) avant d'ouvrir
+    // l'infobulle. Ici, 100 ms suffisent à ne rien ouvrir quand la souris ne fait que traverser le Dock ; c'est une attente, pas une animation :
+    // le réglage de vitesse ne la change pas. Si une infobulle est déjà ouverte, Plasma passe tout de suite à la nouvelle icône (aboutToShow
+    // arrive alors aussitôt et arrête la minuterie). hideToolTip() arrête celle de Plasma, qui sinon rouvrirait l'infobulle à 700 ms.
+    Timer {
+        id: tipposTot
+        interval: 100
+        onTriggered: if (task.containsMouse && task.active) { task.hideToolTip(); task.showToolTip(); }
+    }
+    onAboutToShow: tipposTot.stop()
+    Connections {
+        target: task
+        function onContainsMouseChanged(): void {
+            if (task.containsMouse && !task.inPopup) tipposTot.restart();
+            else tipposTot.stop();
+        }
+    }
     // Accessibilité : la loupe remplace la surbrillance ; au clavier, rien n'indiquait donc l'icône choisie. Anneau net, contrasté en clair comme en sombre (aucune animation).
     Rectangle {
         z: 20; anchors { fill: parent; margins: 2 }
