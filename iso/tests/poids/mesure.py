@@ -152,7 +152,7 @@ def releve_mode():
 def comparer(variantes, poser_variante, programme):
     m = {v: [] for v in variantes}
     for tour in range(o.tours):
-        for v, x in variantes.items():
+        for v, x in (list(variantes.items()) if tour % 2 == 0 else list(variantes.items())[::-1]):          # un tour sur deux à l'envers : la dérive de la mémoire au fil du temps s'annule
             if time.time() > o.fin: return m
             try: poser_variante(x); r = releve("court", 40, "plasmashell", "kwin_wayland", "kded6", delai=90); assert programme in r; m[v].append({k: (w["Pss"] if isinstance(w, dict) else w) for k, w in r.items()} | {"cpu": r.get(programme, {}).get("cpu_total")}); print(f"── {tour + 1} {v} : {m[v][-1]}", flush=True)
             except (Echec, AssertionError) as e: print(f"── {tour + 1} {v} : MANQUÉ, {e!r}", flush=True); m[v].append(None)
@@ -175,6 +175,12 @@ def plasma():
         i, n = map(int, o.part.split("/")); essentiel = [x for x in z if x.split(".")[-1] in ("networkmanagement", "volume", "notifications", "devicenotifier", "clipboard")]
         V = {"tel quel": "", **{"sans " + x.split(".")[-1]: ("zone", [y for y in z if y != x]) for x in sorted(z)[i - 1::n]}}
         if i == n: V["l'essentiel"] = ("zone", essentiel); V["zone vide"] = ("zone", [])
+    if o.mode == "zone2":
+        z = re.search(r"(?m)^extraItems=(.*)", vm.sh(f"cat {f}") or ""); z = z[1].split(",") if z else []; print("zone d'icônes :", z, flush=True)
+        sans = lambda *l: ("zone", [y for y in z if y.split(".")[-1] not in l]); g = ["weather"]
+        V = {"tel quel": ""}
+        for x in ("dwellclicker", "printmanager", "brightness"): V["sans " + ", ".join(g)] = sans(*g); g = g + [x]
+        V["sans " + ", ".join(g)] = sans(*g); V["sans " + ", ".join(g) + ", kscreen, battery"] = sans(*g, "kscreen", "battery")
     if o.mode == "malloc": V = {"tel quel": "", "2 réserves": ("env", "MALLOC_ARENA_MAX=2"), "1 réserve": ("env", "MALLOC_ARENA_MAX=1"), "seuil fixe": ("env", "MALLOC_MMAP_THRESHOLD_=131072"), "seuil fixe, rendu 128 Ko": ("env", "MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072"), "2 réserves, seuil fixe": ("env", "MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072"), "QML sans cache JIT": ("env", "QV4_FORCE_INTERPRETER=1")}
     def poser_v(x):
         dans_session("systemctl --user stop plasma-plasmashell"); vm.sh(f"cp -p /var/tmp/poids/applets {f}"); dans_session("systemctl --user reset-failed plasma-plasmashell"); dans_session("systemctl --user start plasma-plasmashell"); attendre(lambda: int(re.sub(r"\D", "", script("print(panels().length)")) or 0) >= 2, 90, "barre et Dock", 1); time.sleep(4)
@@ -277,7 +283,7 @@ def attente():
             # le bureau est « vu » dès que l'écran ressemble à la fin à 5 % près (fondu compris) ; ce qui change ensuite est un élément arrivé après coup
             vu = next((t for (t, v), (_, w) in zip(e, e[1:] + e[-1:]) if v < .05 and w < .05), None); j = vm.sh("journalctl -b --no-pager -o short-monotonic | grep -a 'bureau prêt' | tail -1")
             R["attente"].append({"calme": calme, "vu": vu, "dernier_changement": bouge(.0006), "apres_coup": max([v for t, v in e if vu and t > vu + .5], default=0), "journal": j}); print("──", R["attente"][-1], flush=True); garder("attente", R["attente"])
-modes = {"releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": boutique_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "malloc": plasma, "attente": attente, "verre": verre, "vue": vue, "vuefonc": vuefonc, "pr": pr, "endurance": endurance}
+modes = {"releve": releve_mode, "ouvertures": ouvertures_mode, "boutique": boutique_mode, "kwin": kwin, "plasma": plasma, "zone": plasma, "zone2": plasma, "malloc": plasma, "attente": attente, "verre": verre, "vue": vue, "vuefonc": vuefonc, "pr": pr, "endurance": endurance}
 
 def multiple(d, n, ph):
     """Temps d'ouverture rapporté au témoin du même démarrage (« — » si l'un des deux manque)."""
