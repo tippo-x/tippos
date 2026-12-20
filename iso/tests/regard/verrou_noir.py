@@ -43,12 +43,12 @@ class Camera(threading.Thread):
 def variantes():
     base = subprocess.run(["git", "show", f"origin/suite:{CHEMIN}"], capture_output=True, text=True, check=True).stdout
     branche = open(CHEMIN, encoding="utf-8").read()
-    v = {"origine": (base, False)}
-    if branche != base: v["branche"] = (branche, False)
+    v = {"origine": (base, "kde")}
+    if branche != base: v["branche"] = (branche, "kde")
     fondu = "    opacity: 0\n    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }\n    Component.onCompleted: opacity = 1\n"
     asynchrone = lambda t: t.replace("        anchors.fill: parent\n        focus: true\n        source: choix[rang]", "        anchors.fill: parent\n        focus: true\n        asynchronous: true\n        source: choix[rang]")
     if fondu in base and asynchrone(base) != base:
-        v["asynchrone"] = (asynchrone(base), False); v["cache"] = (base, True); v["cache-async"] = (asynchrone(base), True)
+        v["asynchrone"] = (asynchrone(base), "kde"); v["async-leger"] = (asynchrone(base), "leger")
     else: print("variantes non posées", flush=True)
     sonde = base.replace("    Component.onCompleted: opacity = 1\n", """    Component.onCompleted: { opacity = 1; console.warn("VERROU-T complet " + Date.now()); }
     property double sondeDebut: { console.warn("VERROU-T racine " + Date.now()); return Date.now(); }
@@ -57,15 +57,46 @@ def variantes():
     Connections { target: root.Window.window; function onFrameSwapped() { root.sondeImages++; if (root.sondeImages <= 2 || root.sondeFond) { console.warn("VERROU-T image" + root.sondeImages + (root.sondeFond ? "-fond " : " ") + Date.now()); root.sondeFond = false; } } }
     Connections { target: typeof wallpaper === "undefined" ? null : wallpaper; function onLoadingChanged() { console.warn("VERROU-T fond-charge " + wallpaper.loading + " " + Date.now()); if (!wallpaper.loading) root.sondeFond = true; } }
 """).replace("        onLoaded: if (rang === 2)", "        onLoaded: console.warn(\"VERROU-T ui \" + Date.now())\n        onItemChanged: if (rang === 2 && item)")
-    if sonde.count("VERROU-T") == 5: v["sonde-cache-async"] = (asynchrone(sonde), True)
+    if sonde.count("VERROU-T") == 5: v["sonde-async"] = (asynchrone(sonde), "kde-sonde"); v["sonde-async-leger"] = (asynchrone(sonde), "leger")
     else: print("sonde non posée", flush=True)
     return v
 
+LEGER = """import QtQuick
+// Fond du verrou sans la pile d'images de org.kde.image (QtQuick.Controls) : la même photo, recadrée pareil
+Item {
+    id: root
+    property var configuration
+    property string pluginName
+    property color accentColor: "transparent"
+    readonly property bool loading: image.status === Image.Loading
+    readonly property double sondeT: { console.warn("VERROU-T papier " + Date.now()); return 0; }
+    Component.onCompleted: console.warn("VERROU-T papier-complet " + Date.now())
+    Rectangle { anchors.fill: parent; color: "black" }
+    Image {
+        id: image
+        anchors.fill: parent
+        asynchronous: true
+        cache: false
+        autoTransform: true
+        fillMode: Image.PreserveAspectCrop
+        sourceSize: Qt.size(root.width * Screen.devicePixelRatio, root.height * Screen.devicePixelRatio)
+        source: "file:///usr/share/wallpapers/TippOS/contents/" + (Application.styleHints.colorScheme === Qt.ColorScheme.Light ? "images" : "images_dark") + "/3840x2160.jpg"
+    }
+}
+"""
+META = '{"KPlugin": {"Id": "org.tippos.fondverrou", "Name": "Fond du verrou"}, "KPackageStructure": "Plasma/Wallpaper", "X-Plasma-MainScript": "ui/main.qml"}'
+IMAGE = "/usr/share/plasma/wallpapers/org.kde.image/contents/ui"
 def poser(nom, variante):
-    texte, cache = variante; d = f"/var/tmp/verrou-{nom}"
-    # cache : le verrou démarre avec QML_FORCE_DISK_CACHE=1 (son main.cpp pose QML_DISABLE_DISK_CACHE=1, qui coupe aussi le QML précompilé de Qt et KDE)
-    vm.sh(f"""g={GREET}; umount $g 2>/dev/null; [ -e /var/tmp/kscreenlocker_greet-orig ] || cp -a $g /var/tmp/kscreenlocker_greet-orig
-if {'true' if cache else 'false'}; then printf '#!/bin/sh\\nQML_FORCE_DISK_CACHE=1 exec /var/tmp/kscreenlocker_greet-orig "$@"\\n' > /var/tmp/greet-cache; chmod 755 /var/tmp/greet-cache; mount --bind /var/tmp/greet-cache $g; fi""")
+    texte, fond = variante; d = f"/var/tmp/verrou-{nom}"
+    # fond : « kde » = org.kde.image ; « kde-sonde » = le même, avec l'heure de sa création dans le journal ; « leger » = LEGER
+    vm.sh(f"umount {IMAGE} 2>/dev/null; rm -f /home/essai/.config/kscreenlockerrc")
+    if fond == "kde-sonde":
+        vm.sh(f"""rm -rf /var/tmp/papier; cp -a {IMAGE} /var/tmp/papier; f=/var/tmp/papier/main.qml
+sed -i 's|^    id: root$|&\\n    readonly property double sondeT: {{ console.warn("VERROU-T papier " + Date.now()); return 0; }}|; s|^    Component.onCompleted: {{$|&\\n        console.warn("VERROU-T papier-complet " + Date.now());|' $f; grep -c VERROU-T $f; mount --bind /var/tmp/papier {IMAGE}""")
+    if fond == "leger":
+        p = "/home/essai/.local/share/plasma/wallpapers/org.tippos.fondverrou"
+        vm.sh(f"mkdir -p {p}/contents/ui"); R.poser(f"{p}/contents/ui/main.qml", LEGER); R.poser(f"{p}/metadata.json", META)
+        vm.sh(f"printf '[Greeter]\\nWallpaperPlugin=org.tippos.fondverrou\\n' > /home/essai/.config/kscreenlockerrc; chown -R essai:essai /home/essai/.local /home/essai/.config/kscreenlockerrc; chmod 644 {p}/contents/ui/main.qml {p}/metadata.json")
     vm.sh(f"umount {DOSSIER} 2>/dev/null; rm -rf {d}; cp -a {DOSSIER} {d}")
     R.poser(f"{d}/LockScreen.qml", texte); vm.sh(f"chmod 644 {d}/LockScreen.qml; mount --bind {d} {DOSSIER}; restorecon -R {d} 2>/dev/null; true")
 
@@ -97,6 +128,8 @@ def verrouiller(nom, tour):
         time.sleep(.05)
         if time.monotonic() - t0 > 5 and time.monotonic() - cam.images[-1][0] > 1.5: break
     im = cam.couper(); r, k = analyser(im, t0); r.update(variante=nom, tour=tour, verrou=R.verrouillee())
+    finale = im[-1][1][::4, ::4].astype(np.int16); finales.setdefault(nom, finale)
+    if "origine" in finales: r["ecart_origine"] = round(float(np.abs(finale - finales["origine"]).mean()), 2)
     if nom.startswith("sonde"): r["sonde"] = sonde_journal(depuis)
     d = f"{o.sortie}/{nom}-{tour}"; os.makedirs(d, exist_ok=True)
     for j in sorted({0, len(im) - 1, *([k, min(k + 1, len(im) - 1)] if k is not None else [])} | set(range(0, len(im), max(1, len(im) // 10)))):
@@ -107,7 +140,7 @@ def verrouiller(nom, tour):
     except Echec as e: print("   ", e, flush=True)
     time.sleep(2); calme(15)
 
-resultats = []
+resultats, finales = [], {}
 try:
     os.makedirs("/tmp/regard", exist_ok=True); vm.demarrer([(o.disque, "Disque")], ram="8G"); attendre(lambda: vm.sh("echo oui", 5) == "oui", 240, "démarrage du système")
     attendre(lambda: vm.sh("systemctl is-active plasmalogin", 5) == "active", 240, "écran de connexion"); vm.sh(R.PREPARER, 60)
@@ -119,7 +152,7 @@ h=/home/essai/.config; mkdir -p $h; printf '[KDE]\\nAnimationDurationFactor={FAC
     GREET = vm.sh("rpm -ql kscreenlocker | grep '/kscreenlocker_greet$' | head -1", 10) or "/usr/libexec/kscreenlocker_greet"; print("   verrou :", GREET, flush=True)
     print("   dates des fichiers :", vm.sh(f"stat -c '%Y %n' {DOSSIER}/LockScreen.qml /usr/lib64/qt6/qml/org/tippos/seance/Commun.qml /usr/share/plasma/wallpapers/org.kde.image/contents/ui/main.qml", 10), flush=True)
     v = variantes(); print("   variantes :", list(v), flush=True)
-    poser("origine", v["origine"]); verrouiller("origine", "froid"); poser("cache", v["cache"]); verrouiller("cache", "froid")        # premier verrou : rien en cache
+    poser("origine", v["origine"]); verrouiller("origine", "froid")        # premier verrou : rien en cache
     for tour in range(1, TOURS + 1):
         for nom in v:
             if time.time() > o.fin - 120: raise Echec("plus assez de temps")
