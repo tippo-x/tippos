@@ -1,11 +1,6 @@
 name: Poids de la zone d'icônes (temporaire, retiré à la fin)
 on:
-  workflow_dispatch:
-    inputs:
-      mode: { default: zone }
-      parts: { default: '["1/3","2/3","3/3"]' }
-      branches: { default: '["suite"]' }
-      tours: { default: '3' }
+  push: { branches: [zone-poids], paths: ['.github/workflows/zone-poids.yml', 'iso/tests/poids/**'] }
 permissions: { contents: read, packages: read }
 jobs:
   fiches:
@@ -19,15 +14,15 @@ jobs:
           echo "== touches média :"; grep -rlas "playpausemedia\|mediacontrol" /usr/lib64/qt6/plugins /usr/lib64/qt6/qml /usr/lib64/lib*.so* /usr/bin/plasmashell 2>/dev/null | head
           echo "== klipper :"; grep -rlas "org.kde.klipper" /usr/lib64/qt6/plugins/plasma /usr/lib64/lib*.so* 2>/dev/null | head'
   poids:
-    name: ${{ inputs.mode }} ${{ matrix.branche }} ${{ matrix.part }}
+    name: zone ${{ matrix.branche }} ${{ matrix.part }}
     runs-on: ubuntu-26.04
     timeout-minutes: 85
     defaults: { run: { shell: bash } }
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.parts) }}
-        branche: ${{ fromJSON(inputs.branches) }}
+        part: ["1/3", "2/3", "3/3"]
+        branche: [suite]
     env: { IMAGE: "ghcr.io/tippo-x/tippos-amd:essai" }
     steps:
       - run: echo "FIN=$(( $(date +%s) + 76 * 60 ))" >> "$GITHUB_ENV"; echo "LIBRE=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" >> "$GITHUB_ENV"
@@ -42,7 +37,7 @@ jobs:
           if git diff --quiet "$(git merge-base origin/suite "origin/${{ matrix.branche }}")" "origin/${{ matrix.branche }}" -- system_files; then echo "Rien à changer dans l'image"; else
           sudo bash iso/tests/poids/image.sh "$IMAGE" localhost/mesure:1 origin/suite "origin/${{ matrix.branche }}" && echo "IMAGE=localhost/mesure:1" >> "$GITHUB_ENV"; fi
       - run: sudo bash iso/tests/regard/disque.sh "$IMAGE" /tmp/disque/tippos.raw && sudo chown "$USER" /tmp/disque/tippos.raw
-      - run: python3 -B iso/tests/poids/mesure.py --disque /tmp/disque/tippos.raw --sortie mesures --mode ${{ inputs.mode }} --tours ${{ inputs.tours }} --part ${{ matrix.part }} --fin "$FIN"
+      - run: python3 -B iso/tests/poids/mesure.py --disque /tmp/disque/tippos.raw --sortie mesures --mode zone --tours 3 --part ${{ matrix.part }} --fin "$FIN"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: "${{ inputs.mode }}-${{ matrix.branche }}-${{ strategy.job-index }}", path: mesures, retention-days: 14 }
+        with: { name: "zone-${{ matrix.branche }}-${{ strategy.job-index }}", path: mesures, retention-days: 14 }
