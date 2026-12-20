@@ -11,7 +11,7 @@ from PIL import Image
 import regard as R
 from regard import vm, o, LARGEUR, HAUTEUR, Echec, attendre, fenetres, calme, dans_session, lancer
 NOM = os.environ.get("VIGNETTES_NOM", "image"); DELAIS = os.environ.get("VIGNETTES_DELAIS", "").split(); TOURS = int(os.environ.get("VIGNETTES_TOURS", "5"))
-lignes, temps = [], {}
+lignes, temps, temps_w = [], {}, {}
 
 class Camera(threading.Thread):
     """Deuxième fil QMP : photographie sans arrêt (copie de film.py)."""
@@ -77,23 +77,38 @@ def un_essai(variante, n, x, y, haut, zone):
         d = f"{o.sortie}/{NOM}-{variante}"; os.makedirs(d, exist_ok=True)
         for t, i in im: Image.fromarray(i[y0 - 40:min(HAUTEUR, y1 + 120), x0:x1]).save(f"{d}/{(t - t0) * 1000:05.0f}.jpg", quality=88)
 
-def diagnostic(x, y, haut):
-    """Où passent les 600 ms entre showToolTip() et la première image : temps de rendu de Qt et messages Wayland de plasmashell, autour d'un repère."""
-    dans_session("systemctl --user set-environment QSG_RENDER_TIMING=1 WAYLAND_DEBUG=client"); dans_session("systemctl --user restart plasma-plasmashell", 60)
-    time.sleep(20); calme(30)
-    for v in ("1", "image", "1", "image"):
-        regler(v); vm.souris(x, haut); time.sleep(1.5); calme(8, tours=3)
-        dans_session(f"logger -t VIGNETTE debut-{v}"); vm.souris(x, y); time.sleep(2.5); dans_session(f"logger -t VIGNETTE fin-{v}")
-    dans_session("systemctl --user unset-environment QSG_RENDER_TIMING WAYLAND_DEBUG")
-    j = vm.sh("journalctl -b --no-pager -o short-monotonic --since '-3min' | grep -a -E 'VIGNETTE|plasmashell' | grep -a -v -E 'wl_callback@[0-9]+\\.done|wl_display@1\\.delete_id' | tail -n 12000", 60) or ""
-    open(f"{o.sortie}/{NOM}-diag.txt", "w").write(j); print("   diagnostic :", len(j.splitlines()), "lignes", flush=True)
+def wayland(x, y, haut, variantes):
+    """Côté plasmashell, à la milliseconde (horodatage de WAYLAND_DEBUG) : de l'arrivée de la souris sur le Dock (wl_pointer.enter) à la demande
+    d'ouverture de l'infobulle (get_xdg_surface), puis à sa première image envoyée à KWin (commit). Sans la lenteur de KWin dans la machine virtuelle."""
+    dans_session("systemctl --user set-environment WAYLAND_DEBUG=client"); dans_session("systemctl --user restart plasma-plasmashell", 60); time.sleep(20); calme(30)
+    for n in range(-1, TOURS):
+        for v in variantes:
+            regler(v); vm.souris(x, haut); time.sleep(1.5); calme(8, tours=3)
+            dans_session(f"logger -t VIGNETTE debut {v} {n}"); vm.souris(x, y); time.sleep(2.2); dans_session(f"logger -t VIGNETTE fin {v} {n}")
+    dans_session("systemctl --user unset-environment WAYLAND_DEBUG"); dans_session("systemctl --user restart plasma-plasmashell", 60)
+    j = vm.sh("journalctl -b --no-pager -o cat -t VIGNETTE -t plasmashell | grep -a -E 'VIGNETTE|^debut|^fin|wl_pointer#[0-9]+\\.enter\\(|get_xdg_surface|wl_surface#[0-9]+\\.commit\\(\\)' | tail -n 20000", 90) or ""
+    open(f"{o.sortie}/{NOM}-wayland.txt", "w").write(j)
+    import re
+    heure = lambda l: (lambda m: int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]))(re.search(r"\[(\d+):(\d+):([\d.]+)\]", l))
+    seg, res = None, {}
+    for l in j.splitlines() + ["debut fin"]:
+        if l.startswith("debut ") or l.startswith("fin "):
+            if seg and seg[1] >= 0 and seg[2] is not None:
+                res.setdefault(seg[0], []).append(((seg[3] - seg[2]) * 1000 if seg[3] else None, (seg[5] - seg[2]) * 1000 if seg[5] else None))
+                lignes.append(f"{seg[0]:>6} #{seg[1]} wayland : ouverture demandée {res[seg[0]][-1][0] or -1:5.0f} ms, première image {res[seg[0]][-1][1] or -1:5.0f} ms après l'arrivée sur le Dock")
+            seg = None
+            if l.startswith("debut ") and len(l.split()) == 3: _, v, n = l.split(); seg = [v, int(n), None, None, None, None]
+            continue
+        if not seg: continue
+        if seg[2] is None and ".enter(" in l and "wl_pointer" in l: seg[2] = heure(l)
+        elif seg[2] is not None and seg[3] is None and "get_xdg_surface" in l: seg[3] = heure(l); seg[4] = re.search(r"wl_surface#(\d+)", l)[1]
+        elif seg[3] is not None and seg[5] is None and f"wl_surface#{seg[4]}.commit()" in l and "mesa egl" in l: seg[5] = heure(l)
+    for v, l in res.items():
+        a = [x for x, _ in l if x is not None]; b = [x for _, x in l if x is not None]
+        if a and b: temps_w[v] = (statistics.median(a), statistics.median(b), len(l))
 
 try:
     preparer(); cam = Camera(); essai = R.Regard("vignettes", "vignettes"); essai.bureau()
-    if os.environ.get("VIGNETTES_DIAG"):
-        for k in range(3): lancer(f"--unit=regard-g{k} dolphin --new-window"); time.sleep(2)
-        attendre(lambda: sum("dolphin" in w[0].lower() or "fichiers" in w[0].lower() for w in fenetres().values()) >= 3, 60, "trois fenêtres de Fichiers", .5)
-        d = dock(); diagnostic(int(d[2] + 40 + 68), int(min(HAUTEUR - 45, d[3] + d[5] / 2)), d[3] - 380); raise Echec("diagnostic seulement")
     for k in range(3): lancer(f"--unit=regard-g{k} dolphin --new-window"); time.sleep(2)
     attendre(lambda: sum("dolphin" in w[0].lower() or "fichiers" in w[0].lower() for w in fenetres().values()) >= 3, 60, "trois fenêtres de Fichiers", .5)
     d = dock(); x, y = int(d[2] + 40 + 68), int(min(HAUTEUR - 45, d[3] + d[5] / 2)); haut = d[3] - 380
@@ -105,11 +120,13 @@ try:
         for v in ["image", *DELAIS]:
             if time.time() > o.fin: raise Echec("plus assez de temps")
             regler(v); un_essai(v, n, x, y, haut, zone)
+    wayland(x, y, haut, ["image", *DELAIS])
 except Echec as e: lignes.append(f"interrompu : {e}")
 except Exception: traceback.print_exc(); lignes.append("interrompu : erreur du pilote")
 finally:
     bilan = [f"{NOM} ({o.image}) : médianes sur {TOURS} tours"]
     for v, l in temps.items(): bilan.append(f"  Delay={v:>6} : apparaît {statistics.median(a for a, _ in l):5.0f} ms, complet {statistics.median(c for _, c in l):5.0f} ms  (apparaît : {', '.join(f'{a:.0f}' for a, _ in l)})")
+    for v, (a, b, n) in temps_w.items(): bilan.append(f"  Delay={v:>6} : plasmashell demande l'ouverture {a:4.0f} ms après l'arrivée sur le Dock, première image {b:4.0f} ms ({n} tours)")
     t = "\n".join(bilan + lignes); print("\n" + t, flush=True); open(f"{o.sortie}/{NOM}.txt", "w").write(t + "\n")
     if (r := os.environ.get("GITHUB_STEP_SUMMARY")): open(r, "a").write("```\n" + t + "\n```\n")
     if not vm.eteinte(): vm.p.kill()
