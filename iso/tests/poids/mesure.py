@@ -154,7 +154,7 @@ def comparer(variantes, poser_variante, programme):
     for tour in range(o.tours):
         for v, x in variantes.items():
             if time.time() > o.fin: return m
-            try: poser_variante(x); r = releve("court", 40, "plasmashell", "kwin_wayland", "kded6", delai=90); assert programme in r; m[v].append({k: (w["Pss"] if isinstance(w, dict) else w) for k, w in r.items()} | {"cpu": r.get(programme, {}).get("cpu_total")}); print(f"── {tour + 1} {v} : {m[v][-1]}", flush=True)
+            try: poser_variante(x); r = releve("court", 40, "plasmashell", "kwin_wayland", "kded6", delai=150); assert programme in r; m[v].append({k: (w["Pss"] if isinstance(w, dict) else w) for k, w in r.items()} | {"cpu": r.get(programme, {}).get("cpu_total"), "reveils": r.get(programme, {}).get("reveils"), "fils": r.get(programme, {}).get("fils")}); print(f"── {tour + 1} {v} : {m[v][-1]}", flush=True)
             except (Echec, AssertionError) as e: print(f"── {tour + 1} {v} : MANQUÉ, {e!r}", flush=True); m[v].append(None)
             garder(o.mode, m)
     return m
@@ -312,7 +312,8 @@ def bilan():
     for k in ("kwin", "plasma"):
         if k in R:
             q = "kwin_wayland" if k == "kwin" else "plasmashell"; T = R[k]["tel quel"]; v = {n: [x[q] / 1024 for x in l if x] for n, l in R[k].items()}; e = {n: med([(x[q] - y[q]) / 1024 for x, y in zip(l, T) if x and y] or [0]) for n, l in R[k].items()}
-            L += ["", f"| Variante | {q} (Mo) | Écart | Calcul à l'ouverture (s) | Mesures |", "|---|---|---|---|---|"] + [f"| {n} | {med(l):.1f} | {e[n]:+.1f} | {med([x['cpu'] for x in R[k][n] if x]):.1f} | {' '.join(f'{x:.0f}' for x in l)} |" for n, l in v.items() if l]
+            rv = lambda n: med([x["reveils"] for x in R[k][n] if x and x.get("reveils") is not None] or [float("nan")])
+            L += ["", f"| Variante | {q} (Mo) | Écart | Réveils/s au repos | Calcul à l'ouverture (s) | Mesures |", "|---|---|---|---|---|---|"] + [f"| {n} | {med(l):.1f} | {e[n]:+.1f} | {rv(n):.2f} | {med([x['cpu'] for x in R[k][n] if x]):.1f} | {' '.join(f'{x:.0f}' for x in l)} |" for n, l in v.items() if l]
     t = "\n".join(L) + "\n"; open(f"{o.sortie}/bilan-{o.mode}.md", "w").write(t); print(t)
     if (f := os.environ.get("GITHUB_STEP_SUMMARY")): open(f, "a").write(t)
 code = 0

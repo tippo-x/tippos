@@ -88,11 +88,14 @@ def etat(attente=120):
         if q["nom"] in ("plasmashell", "kwin_wayland"): gros[f"{q['nom']}-{q['uid']}"] = zones(q["pid"])
     return {"systeme": sysm, "cpu_pct": round(100 * (sum(d[:8]) - d[3] - d[4]) / max(1, sum(d[:8])), 2), "contextes_s": round((ctx(s1) - ctx(s0)) / (t1 - t0)), "interruptions_s": round((it(s1) - it(s0)) / (t1 - t0)), "coeurs": os.cpu_count(),
             "processus": sorted(l, key=lambda x: -x["Pss"]), "pss_total": sum(x["Pss"] for x in l), "detail": gros, "unites": unites(False), "unites_session": unites(True), "dehors": dehors}
-def court(attente, noms):
-    time.sleep(float(attente)); r = {}
+def court(attente, noms, fenetre=30):
+    """Mémoire de quelques programmes après l'attente, puis leurs réveils et leur calcul pendant `fenetre` secondes (au repos), avec les fils qui réveillent le plus."""
+    time.sleep(float(attente)); r = {}; a, f0, t0 = activite(), fils(), time.monotonic(); time.sleep(fenetre); b, f1, t1 = activite(), fils(), time.monotonic()
     for p in pids():
         n = lire(f"/proc/{p}/comm").strip()
-        if n in noms and os.stat(f"/proc/{p}").st_uid == UID: r[n] = {**memoire(p), "cpu_total": activite()[p][0] / 100}
+        if n in noms and p in a and p in b and os.stat(f"/proc/{p}").st_uid == UID:
+            r[n] = {**memoire(p), "cpu_total": b[p][0] / 100, "reveils": round((b[p][1] - a[p][1]) / (t1 - t0), 2), "cpu_repos": round((b[p][0] - a[p][0]) / (t1 - t0), 2),
+                    "fils": sorted(([v[1], round((v[2] - f0[k][2]) / (t1 - t0), 2)] for k, v in f1.items() if k[0] == p and k in f0), key=lambda x: -x[1])[:5]}
     return {**r, "utilise": systeme()["utilise"]}
 LANCER = """import json,os,resource,subprocess,sys,time
 t=time.monotonic(); c=subprocess.run(sys.argv[1:],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=60).returncode; d=time.monotonic()-t; r=resource.getrusage(resource.RUSAGE_CHILDREN)
