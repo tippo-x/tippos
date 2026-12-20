@@ -77,8 +77,23 @@ def un_essai(variante, n, x, y, haut, zone):
         d = f"{o.sortie}/{NOM}-{variante}"; os.makedirs(d, exist_ok=True)
         for t, i in im: Image.fromarray(i[y0 - 40:min(HAUTEUR, y1 + 120), x0:x1]).save(f"{d}/{(t - t0) * 1000:05.0f}.jpg", quality=88)
 
+def diagnostic(x, y, haut):
+    """Où passent les 600 ms entre showToolTip() et la première image : temps de rendu de Qt et messages Wayland de plasmashell, autour d'un repère."""
+    dans_session("systemctl --user set-environment QSG_RENDER_TIMING=1 WAYLAND_DEBUG=client"); dans_session("systemctl --user restart plasma-plasmashell", 60)
+    time.sleep(20); calme(30)
+    for v in ("1", "image", "1", "image"):
+        regler(v); vm.souris(x, haut); time.sleep(1.5); calme(8, tours=3)
+        dans_session(f"logger -t VIGNETTE debut-{v}"); vm.souris(x, y); time.sleep(2.5); dans_session(f"logger -t VIGNETTE fin-{v}")
+    dans_session("systemctl --user unset-environment QSG_RENDER_TIMING WAYLAND_DEBUG")
+    j = vm.sh("journalctl -b --no-pager -o short-monotonic --since '-3min' | grep -a -E 'VIGNETTE|plasmashell' | grep -a -v -E 'wl_callback@[0-9]+\\.done|wl_display@1\\.delete_id' | tail -n 12000", 60) or ""
+    open(f"{o.sortie}/{NOM}-diag.txt", "w").write(j); print("   diagnostic :", len(j.splitlines()), "lignes", flush=True)
+
 try:
     preparer(); cam = Camera(); essai = R.Regard("vignettes", "vignettes"); essai.bureau()
+    if os.environ.get("VIGNETTES_DIAG"):
+        for k in range(3): lancer(f"--unit=regard-g{k} dolphin --new-window"); time.sleep(2)
+        attendre(lambda: sum("dolphin" in w[0].lower() or "fichiers" in w[0].lower() for w in fenetres().values()) >= 3, 60, "trois fenêtres de Fichiers", .5)
+        d = dock(); diagnostic(int(d[2] + 40 + 68), int(min(HAUTEUR - 45, d[3] + d[5] / 2)), d[3] - 380); raise Echec("diagnostic seulement")
     for k in range(3): lancer(f"--unit=regard-g{k} dolphin --new-window"); time.sleep(2)
     attendre(lambda: sum("dolphin" in w[0].lower() or "fichiers" in w[0].lower() for w in fenetres().values()) >= 3, 60, "trois fenêtres de Fichiers", .5)
     d = dock(); x, y = int(d[2] + 40 + 68), int(min(HAUTEUR - 45, d[3] + d[5] / 2)); haut = d[3] - 380
